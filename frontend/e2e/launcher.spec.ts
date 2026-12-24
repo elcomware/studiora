@@ -1,0 +1,140 @@
+import axe from "axe-core";
+import { expect, test, type Page } from "@playwright/test";
+
+async function create(page: Page, name: string, starter: string) {
+  await page.goto("/");
+  await page.getByRole("region", { name: "Start with a layout" }).getByRole("button", { name: starter, exact: true }).click();
+  await page.getByLabel("Project name", { exact: true }).fill(name);
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+  await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+}
+
+test("shows each project as its own saved, styled home page", async ({ page }) => {
+  await create(page, "Cover proof", "Use Simple business starter");
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
+  await heading.click();
+  const field = page.getByRole("complementary", { name: "Inspector" }).getByLabel("Text", { exact: true }).first();
+  await field.fill("Seen on the launcher");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("button", { name: "← Projects" }).click();
+
+  const details = page.getByRole("region", { name: "Project details" });
+  const cover = details.locator(".project-cover iframe").contentFrame();
+  await expect(cover.getByText("Seen on the launcher", { exact: true })).toBeVisible();
+  // Raw HTML was the reported fault: the design's own styles must apply.
+  const authored = await cover.locator("body").evaluate((body) => ({
+    margin: getComputedStyle(body).marginTop,
+    sheet: [...body.ownerDocument.styleSheets].some((sheet) => sheet.cssRules.length > 20),
+    scripts: body.ownerDocument.scripts.length,
+  }));
+  expect(authored).toEqual({ margin: "0px", sheet: true, scripts: 0 });
+  const [frame, box] = [await details.locator(".project-cover iframe").boundingBox(), await details.locator(".project-cover").boundingBox()];
+  expect(Math.abs(frame!.width - box!.width)).toBeLessThan(3);
+  expect(frame!.height).toBeGreaterThanOrEqual(box!.height - 3);
+
+  // The picture is decoration: Tab goes from the card to the next control.
+  await page.locator(".desk-project-card").first().focus();
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("IFRAME");
+  }
+});
+
+test("draws only the project pictures near the view", async ({ page }) => {
+  await create(page, "Bounded covers", "Use Agency starter");
+  const recent = await page.evaluate(() => location.search);
+  const dir = new URLSearchParams(recent).get("studio")!;
+  await page.goto("about:blank");
+  let covers = 0;
+  await page.route("**/call/*", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.startsWith('{"projectId"')) covers++;
+    if (body.startsWith('[{"id"') && body.includes('"openedAt"')) {
+      const first = JSON.parse(body).find((item: { dir: string }) => item.dir === dir);
+      const many = Array.from({ length: 20 }, (_, index) => ({ ...first, dir: index ? `${dir}/../${dir.split("/").pop()}${"/.".repeat(index)}` : dir, name: `Project ${index + 1}` }));
+      await route.fulfill({ response, body: JSON.stringify(many) });
+      return;
+    }
+    await route.fulfill({ response, body });
+  });
+  await page.setViewportSize({ width: 1024, height: 640 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "My projects", exact: true }).click();
+  await expect(page.locator(".desk-project-card")).toHaveCount(20);
+  await expect(page.locator(".desk-project-card").first().locator(".project-cover[data-drawn]")).toHaveCount(1);
+  await page.waitForTimeout(500);
+  expect(await page.locator(".project-cover iframe").count()).toBeLessThanOrEqual(12);
+  expect(covers).toBeLessThan(20);
+  await page.locator(".desk-project-card").last().scrollIntoViewIfNeeded();
+  await expect(page.locator(".desk-project-card").first().locator("iframe")).toHaveCount(0);
+});
+
+test("changes language and preferences without opening a project", async ({ page }) => {
+  await create(page, "Language proof", "Use Portfolio starter");
+  await page.getByRole("button", { name: "← Projects" }).click();
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.getByLabel("Interface language", { exact: true }).selectOption("fr");
+  await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await expect(page.getByRole("article", { name: "Petite entreprise" })).toContainText("Un menu, une page d’accueil");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
+
+  const open = page.getByRole("button", { name: "Préférences", exact: true });
+  await open.press("Enter");
+  const dialog = page.getByRole("dialog", { name: "Préférences" });
+  await dialog.getByLabel("Ouvrir le dernier projet dans Studio au démarrage").check();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeFocused();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("studiora.prefs")!))).toMatchObject({ interfaceLocale: "fr", reopenLast: true });
+
+  for (const [width, height] of [[1440, 900], [1024, 640], [390, 760]]) {
+    await page.setViewportSize({ width, height });
+    for (const view of ["Accueil", "Mes projets", "Nouveau projet"]) {
+      await page.getByRole("button", { name: view, exact: true }).click();
+      await expect(page.locator("main h1")).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth), `${view} at ${width}`).toBeLessThanOrEqual(width);
+      const clipped = await page.locator(".project-desk button").evaluateAll((buttons) => buttons
+        .filter((button) => button.checkVisibility() && button.scrollWidth > button.clientWidth + 1).map((button) => button.textContent));
+      expect(clipped, `${view} at ${width}`).toEqual([]);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  for (const view of ["Accueil", "Mes projets"]) {
+    await page.getByRole("button", { name: view, exact: true }).click();
+    await expect(page.locator(".project-cover[data-drawn]").first()).toBeVisible();
+    await page.evaluate(axe.source);
+    const problems = await page.evaluate(async () => {
+      const { axe } = window as typeof window & { axe: { run: (context: unknown, options: unknown) => Promise<{ violations: { id: string }[] }> } };
+      return (await axe.run({ exclude: [".project-cover iframe"] }, { resultTypes: ["violations"] })).violations.map(({ id }) => id);
+    });
+    expect(problems, view).toEqual([]);
+  }
+});
+
+test.describe("on a French computer", () => {
+  test.use({ locale: "fr-FR" });
+  test("starts in French until another language is chosen", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
+    await page.getByLabel("Langue de l’interface", { exact: true }).selectOption("en");
+    await page.reload();
+    await expect(page.getByRole("heading", { level: 1, name: "Welcome to Studiora" })).toBeVisible();
+  });
+});
+
+test("keeps typing in the project name while the folder button is pressed", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project", exact: true }).click();
+  const name = page.getByLabel("Project name", { exact: true });
+  await name.pressSequentially("Baker");
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).hover();
+  await page.mouse.down();
+  await page.keyboard.type("y");
+  await page.mouse.up();
+  await expect(name).toHaveValue("Bakery");
+  await expect(page.getByText(/\/bakery$/)).toBeVisible();
+});

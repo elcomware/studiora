@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - uses: actions/setup-node@v4
         with: { node-version: "24" }
       - name: Install native window and accessibility dependencies
@@ -129,6 +130,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - name: Install native test dependencies
         run: |
           sudo apt-get update

@@ -84,6 +84,17 @@ export interface LibraryItem {
 }
 
 /**
+ * ProjectCover is a project's saved home page as the canvas shows it. The
+ * launcher draws it as the project's picture. Frame is nil when there is
+ * nothing to draw: a plugin, or a design without pages.
+ */
+export interface ProjectCover {
+    "projectId": string;
+    "kind": project$0.Kind;
+    "frame"?: ports$0.CanvasFrame | null;
+}
+
+/**
  * TargetChoice is one row of "Export as…".
  */
 export interface TargetChoice {

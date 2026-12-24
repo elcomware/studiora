@@ -23,6 +23,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - name: Build the embedded frontend
         working-directory: frontend
         run: bun install --frozen-lockfile && bun run build
@@ -39,6 +40,7 @@ jobs:
       - uses: actions/setup-go@v5
         with: { go-version-file: go.mod }
       - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
       - name: Scan the Go module graph and Linux server symbols
         env: { CGO_ENABLED: "0" }
         run: |

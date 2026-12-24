@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Desktop, errorMessage, type RecentEntry, type StarterInfo } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
+import { ProjectCover } from "./ProjectCover";
 import { StarterCover } from "./StarterCover";
+import { starterCopy } from "./starterCopy";
 
 const copy = {
   en: {
@@ -60,64 +62,64 @@ export default function Welcome({ onStart, recent, onProject, onBrowse, onResume
   }
 
   return <section className="launcher-welcome" aria-labelledby="launcher-title">
-    <div className="launcher-home-main">
-      <header className="launcher-hero">
-        <span className="desk-kicker">{words.desk}</span>
-        <h1 id="launcher-title">{words.title}</h1>
-        <p>{words.intro}</p>
-        <div className="launcher-blueprint" aria-hidden="true"><i /><i /><i /><i /></div>
-      </header>
-      <section className="launcher-recent" aria-labelledby="launcher-recent-title">
-        <div className="desk-section-title">
-          <h2 id="launcher-recent-title">{words.recent}</h2>
-          <button type="button" className="link" onClick={onBrowse}>{words.all}</button>
-        </div>
-        {recent.length ? <ul className="desk-recent-grid">
-          {recent.slice(0, 3).map((item) => <li key={item.dir}>
-            <button type="button" className="desk-project-link" onClick={() => onProject(item.dir)}>
-              <span className="desk-project-mark" aria-hidden="true"><Icon name="page" size={19} /></span>
-              <span><strong>{item.name}</strong>{Number.isFinite(Date.parse(item.openedAt)) &&
-                <small>{date.format(new Date(item.openedAt))}</small>}</span>
-            </button>
-          </li>)}
-        </ul> : <p className="desk-empty">{words.empty}</p>}
-      </section>
-      <section className="launcher-starters" aria-labelledby="launcher-starters-title">
-        <div className="desk-section-title">
-          <div><h2 id="launcher-starters-title">{words.layouts}</h2><p>{words.subtitle}</p></div>
-          {!!starters && starters.length > 5 && <button type="button" className="link" aria-expanded={allLayouts}
-            aria-controls="launcher-layouts" onClick={() => setAllLayouts((value) => !value)}>
-            {allLayouts ? (locale === "fr" ? "Réduire" : "Show fewer") : words.allLayouts(number.format(starters.length))}
-          </button>}
-        </div>
-        {failed ? <p><span role="alert">{words.loadError}</span>{" "}
-          <button type="button" className="link" onClick={() => setRetries((value) => value + 1)}>{text("wizard.retry")}</button></p>
-          : !starters ? <p className="muted">{text("project.loading")}</p>
-          : <div id="launcher-layouts" className="launcher-starter-grid">
-            {(allLayouts ? starters : starters.slice(0, 5)).map(({ id, name, description }) =>
-              <article className="launcher-starter" key={id} aria-label={name}>
-                <div className="launcher-starter-preview" aria-hidden="true">
-                  <StarterCover id={id} />
-                </div>
-                <div className="launcher-starter-copy">
-                  <button type="button" aria-label={words.use(name)} onClick={() => onStart(id)}>
-                    <span>{name}</span><Icon name="forward" size={16} />
-                  </button>
-                  <p>{description}</p>
-                </div>
-              </article>)}
-          </div>}
-      </section>
-    </div>
+    <header className="launcher-hero">
+      <span className="desk-kicker">{words.desk}</span>
+      <h1 id="launcher-title">{words.title}</h1>
+      <p>{words.intro}</p>
+      <div className="launcher-blueprint" aria-hidden="true"><i /><i /><i /><i /></div>
+    </header>
     {last && <aside className="launcher-last" aria-label={words.last}>
-      <p className="desk-kicker">{words.last}</p>
-      <div className="launcher-last-art" aria-hidden="true"><Icon name="page" size={45} /></div>
-      <h2>{last.name}</h2>
-      <p className="launcher-last-path" title={last.dir}>{last.dir.split(/[\\/]/).filter(Boolean).pop() ?? last.dir}</p>
-      <button type="button" className="primary" onClick={() => void resume()} disabled={opening}>
-        {opening ? words.opening : text("project.openStudio")}
-      </button>
-      {error && <p className="banner error" role="alert">{error}</p>}
+      <ProjectCover key={last.dir} dir={last.dir} />
+      <div className="launcher-last-copy">
+        <p className="desk-kicker">{words.last}</p>
+        <h2>{last.name}</h2>
+        <p className="launcher-last-path" title={last.dir}>{last.dir.split(/[\\/]/).filter(Boolean).pop() ?? last.dir}</p>
+        <button type="button" className="primary" onClick={() => void resume()} disabled={opening}>
+          {opening ? words.opening : text("project.openStudio")}
+        </button>
+        {error && <p className="banner error" role="alert">{error}</p>}
+      </div>
     </aside>}
+    <section className="launcher-recent" aria-labelledby="launcher-recent-title">
+      <div className="desk-section-title">
+        <h2 id="launcher-recent-title">{words.recent}</h2>
+        <button type="button" className="link" onClick={onBrowse}>{words.all}</button>
+      </div>
+      {recent.length ? <ul className="desk-card-grid">
+        {recent.slice(0, 4).map((item) => <li key={item.dir}>
+          <button type="button" className="desk-project-card" onClick={() => onProject(item.dir)}>
+            <ProjectCover dir={item.dir} />
+            <span className="desk-project-copy"><strong>{item.name}</strong>{Number.isFinite(Date.parse(item.openedAt)) &&
+              <small>{date.format(new Date(item.openedAt))}</small>}</span>
+          </button>
+        </li>)}
+      </ul> : <p className="desk-empty">{words.empty}</p>}
+    </section>
+    <section className="launcher-starters" aria-labelledby="launcher-starters-title">
+      <div className="desk-section-title">
+        <div><h2 id="launcher-starters-title">{words.layouts}</h2><p>{words.subtitle}</p></div>
+        {!!starters && starters.length > 5 && <button type="button" className="link" aria-expanded={allLayouts}
+          aria-controls="launcher-layouts" onClick={() => setAllLayouts((value) => !value)}>
+          {allLayouts ? (locale === "fr" ? "Réduire" : "Show fewer") : words.allLayouts(number.format(starters.length))}
+        </button>}
+      </div>
+      {failed ? <p><span role="alert">{words.loadError}</span>{" "}
+        <button type="button" className="link" onClick={() => setRetries((value) => value + 1)}>{text("wizard.retry")}</button></p>
+        : !starters ? <p className="muted">{text("project.loading")}</p>
+        : <div id="launcher-layouts" className="launcher-starter-grid">
+          {(allLayouts ? starters : starters.slice(0, 5)).map((item) => starterCopy(locale, item)).map(({ id, name, description }) =>
+            <article className="launcher-starter" key={id} aria-label={name}>
+              <div className="launcher-starter-preview" aria-hidden="true">
+                <StarterCover id={id} />
+              </div>
+              <div className="launcher-starter-copy">
+                <button type="button" aria-label={words.use(name)} onClick={() => onStart(id)}>
+                  <span>{name}</span><Icon name="forward" size={16} />
+                </button>
+                <p>{description}</p>
+              </div>
+            </article>)}
+        </div>}
+    </section>
   </section>;
 }

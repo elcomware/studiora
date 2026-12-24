@@ -6,6 +6,19 @@
 import * as project$0 from "../domain/project/models.js";
 
 /**
+ * CanvasFrame carries only the content/style of a read-only canvas document.
+ * The editor owns the document's origin, script policy and navigation.
+ */
+export interface CanvasFrame {
+    "body": string;
+    "css": string;
+    "customCss": string;
+    "class": string;
+    "language": string;
+    "direction": string;
+}
+
+/**
  * Capability is an adapter-owned description for one addressable feature.
  * Note describes what a visitor gets and, where needed, what the author can do.
  */

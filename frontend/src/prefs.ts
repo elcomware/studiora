@@ -55,7 +55,11 @@ export function parsePrefs(raw: string | null): Prefs {
 const listeners = new Set<(p: Prefs) => void>();
 
 export function getPrefs(s: Store | null = store()): Prefs {
-  return parsePrefs(s?.getItem(KEY) ?? null);
+  const raw = s?.getItem(KEY) ?? null;
+  const prefs = parsePrefs(raw);
+  // Until something is chosen, follow the computer's own language.
+  if (!raw && typeof navigator !== "undefined" && /^fr\b/i.test(navigator.language)) prefs.interfaceLocale = "fr";
+  return prefs;
 }
 
 export function setPrefs(patch: Partial<Prefs>, s: Store | null = store()): Prefs {

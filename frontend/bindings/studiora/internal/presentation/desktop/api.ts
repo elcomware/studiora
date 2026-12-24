@@ -222,6 +222,13 @@ export function Preview(req: projects$0.CreateRequest): $CancellablePromise<$mod
 }
 
 /**
+ * ProjectCover renders a project's saved home page for the launcher.
+ */
+export function ProjectCover(dir: string): $CancellablePromise<studio$0.ProjectCover> {
+    return $Call.ByID(2167106976, dir);
+}
+
+/**
  * ReadVersion opens a kept version for inspection, not for publication.
  */
 export function ReadVersion(dir: string, id: string): $CancellablePromise<design$0.Document> {
