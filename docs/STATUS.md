@@ -6,6 +6,32 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## Studio screen walkthrough (24 December 2026)
+
+Every ribbon tab, command, dialog, File pane and inspector pane was opened in
+English and French, mainly at 1440 and 1024 pixels wide, and fixed where it was
+cut, misaligned or untranslated.
+
+- Ribbon: labels wrap at whole words, insert commands show a short label and
+  keep "Add …" as their accessible name and tooltip, the export note no
+  longer covers text, and font sizes, description list, wave divider and Focus
+  canvas have their own icons. The Editor tab was partly English in French.
+- Bottom bar: one row at 1024 pixels, with icons that keep their names. It no
+  longer restyles the Canvas width dialog.
+- Dialogs: an icon on every settings dialog, full-width forms, one row per
+  site colour, small drawings for the container choices.
+- Inspector: tabs and screen sizes fit in French, checkboxes sit beside their
+  label, element types have their own icon, and measured values read "28.8px"
+  or "transparent" and appear once.
+- **Fading divider**: it painted nothing on the canvas or in exported sites,
+  because the gradient was sized to an empty padding box. Fixed in
+  `internal/adapters/targets/stylecss/divider.css`.
+
+Evidence: `frontend/e2e/studio-polish.spec.ts`, the painted-pixel check in
+`divider-gallery.spec.ts`, `ribbon.test.ts` (no ribbon label left in English)
+and `StyleEditor.test.ts`. Checked in Chromium only, not in the native
+WebKitGTK window. `verify:fresh` was not run: the container has no Docker.
+
 ## WordPress preset colours and image widths (24 December 2026)
 
 WordPress puts hyphens between letters and digits when it names the custom
@@ -55,6 +81,7 @@ buttons or sideways scrolling at 1440, 1024 and 390 in French) and
 in a real WebKitGTK window on Ubuntu 24.04 with a virtual display, in English
 and French. This is not a check on the owner's Linux Mint computer or of an
 installed package.
+
 
 ## Linux test package (24 December 2026)
 

@@ -1452,7 +1452,7 @@ test("switches the desktop interface to French without translating the site", as
   const authorText = page.getByRole("textbox", { name: "Texte", exact: true });
   await expect(authorText).toHaveText("What we do");
   await authorText.fill("Bread and pastries");
-  await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  await expect(page.getByText("Tout est enregistré")).toBeVisible();
   await expect(frame.getByRole("heading", { name: "Bread and pastries" })).toBeVisible();
 
   await page.reload();

@@ -181,7 +181,7 @@
 
 .inspector .inspector-tabs {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, .88fr) minmax(0, 1.38fr) minmax(0, .9fr);
+  grid-template-columns: repeat(4, auto);
   gap: 0;
   padding: 0;
 }
@@ -226,6 +226,8 @@
   font-size: 12px;
   font-weight: 600;
 }
+/* Two classes, so the older plain .style-editor rules cannot remove the inset. */
+.property-section > summary, .style-editor .property-section > summary { padding: 4px 8px; font-size: 12px; }
 .property-section > summary::-webkit-details-marker { display: none; }
 .property-section > summary:hover, .property-section[open] > summary { background: var(--hover); }
 .property-section > summary > .icon { color: var(--muted); }
@@ -259,7 +261,7 @@
 .spacing-modes button[aria-pressed="true"] { color: var(--accent); background: var(--pressed); border-color: var(--pressed-line); }
 
 .inspector-icons input[type="search"], .icon-library-controls input[type="search"] { width: 100%; min-width: 0; }
-.icon-quick-results { max-height: 12rem; overflow-y: auto; }
+.icon-quick-results { max-height: 12rem; overflow: hidden auto; }
 .icon-library-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 10px; }
 .icon-library-controls label { display: grid; gap: 4px; }
 .icon-library-results .inspector-icon-options { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
@@ -281,4 +283,5 @@
 .outline-row-card > .outline-page-meta { margin-inline-start: calc(6px + var(--outline-icon) + var(--outline-gap)); }
 .outline-row-card > .outline-node-meta { margin-inline-start: calc(6px + var(--outline-icon) + var(--outline-gap)); }
 .outline-row-card:has(> .active, > .row:hover, > [data-group-range]) { background: var(--hover); }
+.outline-row-card:has(> .active) { background: var(--pressed); }
 .outline-group-actions { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }

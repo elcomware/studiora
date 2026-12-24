@@ -246,7 +246,7 @@ test("empty canvas section suggests legal content without writing until chosen",
   await frenchSearch.fill("titre");
   await frenchSearch.press("Enter");
   await expect(box.getByRole("heading")).toHaveCount(1);
-  await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  await expect(page.getByText("Tout est enregistré")).toBeVisible();
   await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes[0].children?.[0]?.type).toBe("heading");
   await page.reload();
   await expect(box.getByRole("heading")).toHaveCount(1);
@@ -267,7 +267,7 @@ test("empty canvas section suggests legal content without writing until chosen",
   await filledSearch.press("Enter");
   await expect(box.locator("h2 + dl dt")).toHaveCount(1);
   await expect(box.locator("dl dd")).toHaveCount(1);
-  await expect(page.getByText("Toutes les modifications sont enregistrées")).toBeVisible();
+  await expect(page.getByText("Tout est enregistré")).toBeVisible();
   const stored = (await call("LoadWorkspace", project)).design.pages[0].nodes[0].children as DNode[];
   expect(stored.map(node => node.type)).toEqual(["heading", "description-list"]);
   await page.reload();

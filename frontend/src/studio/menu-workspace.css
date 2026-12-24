@@ -31,7 +31,7 @@
   border: 1px solid var(--line);
   border-radius: 2px;
   padding: 4px 7px;
-  background: var(--surface);
+  background-color: var(--surface);
   color: var(--text);
 }
 .menu-find { grid-column: 1; grid-row: 1; }

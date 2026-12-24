@@ -34,6 +34,10 @@
   line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
-@container (min-width: 320px) {
+@container (min-width: 260px) {
+  .style-editor .device-switch.style-scopes { grid-template-columns: repeat(4, auto); }
+  .style-editor .style-scopes button { padding-inline: 3px; }
+}
+@container (min-width: 420px) {
   .style-editor .device-switch.style-scopes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
