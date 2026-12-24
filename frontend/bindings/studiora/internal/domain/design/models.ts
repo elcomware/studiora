@@ -102,6 +102,21 @@ export interface Document {
      * EditorTray stays in Studio saves and private history only.
      */
     "editorTray"?: HeldSectionContent[] | null;
+
+    /**
+     * ListStyles are project-private editor appearance snapshots.
+     */
+    "listStyles"?: SavedListStyle[] | null;
+
+    /**
+     * DividerStyles are private project-local styles for linked line rules.
+     */
+    "dividerStyles"?: SharedDividerStyle[] | null;
+
+    /**
+     * ListStyleDefaults are explicit editor preferences for newly made lists.
+     */
+    "listStyleDefaults"?: ListStyleDefaults | null;
 }
 
 export interface Font {
@@ -139,6 +154,29 @@ export interface Issue {
     "code"?: string;
     "blocking"?: boolean;
     "disposition"?: string;
+}
+
+export interface ListStyleAppearance {
+    "marker"?: string;
+    "color"?: string;
+    "scale"?: string;
+    "gap"?: string;
+    "align"?: string;
+    "numberStyle"?: string;
+}
+
+/**
+ * ListStyleDefaults points only at catalog entries of the matching root kind.
+ * It never supplies content or changes the meaning of an existing node.
+ */
+export interface ListStyleDefaults {
+    "bullets"?: string;
+    "numbers"?: string;
+}
+
+export interface ListStyleLevel {
+    "bullets"?: ListStyleAppearance | null;
+    "numbers"?: ListStyleAppearance | null;
 }
 
 /**
@@ -341,8 +379,13 @@ export enum NodeType {
     NodeTableCell = "table-cell",
 
     /**
+     * A bounded authored collection projected from published pages.
+     */
+    NodePublishedPageList = "published-page-list",
+
+    /**
      * Batch S4
-     * children must be slide nodes; props: transition, interval, autoplay, arrows, dots
+     * children must be slide nodes; props: playback and navigation controls
      */
     NodeSlideshow = "slideshow",
 
@@ -559,6 +602,29 @@ export enum ProductField {
 };
 
 /**
+ * SavedListStyle contains no authored content and references no list node.
+ * Its levels are scoped to existing native list kinds, not to page positions.
+ */
+export interface SavedListStyle {
+    "id": string;
+    "name": string;
+    "levels": ListStyleLevel[] | null;
+}
+
+/**
+ * SharedDividerStyle is a private, project-local appearance for line rules.
+ * Linked nodes also carry the resolved values for ordinary renderer output.
+ */
+export interface SharedDividerStyle {
+    "id": string;
+    "name": string;
+    "style"?: string;
+    "thickness"?: string;
+    "token"?: string;
+    "fixedColor"?: string;
+}
+
+/**
  * Site holds website-wide settings every target applies (S5, atlas
  * General › Website Preferences, Favicons, Theme Thumbnail, CSS,
  * JavaScript). Every field is optional.
@@ -602,6 +668,7 @@ export interface Site {
     "customJs"?: string;
     "seo"?: SiteSEO | null;
     "storefront"?: StorefrontLayouts | null;
+    "scrollbar"?: SiteScrollbar | null;
 }
 
 /**
@@ -611,6 +678,15 @@ export interface Site {
 export interface SiteSEO {
     "baseUrl"?: string;
     "shareImage"?: string;
+}
+
+/**
+ * SiteScrollbar colours are palette references for the public viewport.
+ * An unset colour or inadequate contrast retains the platform default.
+ */
+export interface SiteScrollbar {
+    "thumb"?: string;
+    "track"?: string;
 }
 
 export interface Size {
@@ -705,6 +781,11 @@ export interface Tokens {
      * ScrollToTop adds a "back to top" button to every page. Optional (R2).
      */
     "scrollToTop"?: boolean;
+
+    /**
+     * ScrollToTopStyle changes the enabled button; empty preserves the classic circle.
+     */
+    "scrollToTopStyle"?: string;
 
     /**
      * Elements override the default look of elements (keys: ElementKeys)

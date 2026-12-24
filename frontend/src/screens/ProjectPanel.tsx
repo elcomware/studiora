@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { Desktop, errorMessage, type Workspace } from "../api";
+import { Desktop, errorMessage, type StarterInfo, type Workspace } from "../api";
 import { SettingHelp } from "../studio/SettingHelp";
+import { ProjectCover } from "./ProjectCover";
+import { starterCopy } from "./starterCopy";
 
 export default function ProjectPanel(props: { dir: string; onForget: () => void; onOpenStudio: (dir: string) => void }) {
   const { text, locale } = useText();
   const [ws, setWs] = useState<Workspace | null>(null);
+  const [starters, setStarters] = useState<StarterInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -13,6 +16,8 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
     Desktop.LoadWorkspace(props.dir)
       .then(setWs)
       .catch((e) => setError(errorMessage(e)));
+    // Only the starter's name depends on this; its ID stands in for it.
+    Desktop.Starters().then((list) => setStarters(list ?? []), () => undefined);
   }, [props.dir]);
 
   async function openStudio() {
@@ -41,6 +46,7 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
   }
 
   const m = ws.manifest;
+  const starter = starters.find((item) => item.id === m.starter.id);
   const home = ws.targets?.find((t) => t.home);
   const others = (ws.targets ?? []).filter((t) => !t.home && t.usable);
   const pins = Object.entries(m.pins ?? {})
@@ -48,6 +54,7 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
     .join(" · ");
   return (
     <section className="panel">
+      <ProjectCover dir={props.dir} />
       <header>
         <h1>{m.name}</h1>
         <p className="muted">
@@ -68,7 +75,7 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
           <dt>{text("project.slug")}</dt>
           <dd>{m.slug}</dd>
           <dt>{text("project.starter")}</dt>
-          <dd>{m.starter.id}</dd>
+          <dd>{starter ? starterCopy(locale, starter).name : m.starter.id}</dd>
         </dl>
       </header>
 

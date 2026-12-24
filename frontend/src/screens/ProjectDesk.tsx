@@ -2,12 +2,16 @@ import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import type { RecentEntry } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
+import { interfaceLocales, isInterfaceLocale } from "../i18n/messages";
+import { setPrefs } from "../prefs";
+import { ProjectCover } from "./ProjectCover";
 import brandLogo from "../assets/studiora-logo.png";
 import "./launcher-welcome.css";
 
 const Welcome = lazy(() => import("./Welcome"));
 const NewProject = lazy(() => import("./NewProject"));
 const ProjectPanel = lazy(() => import("./ProjectPanel"));
+const PrefsDialog = lazy(() => import("../PrefsDialog"));
 
 export type DeskView = { kind: "home" } | { kind: "projects" } | { kind: "new"; starter?: string } |
   { kind: "project"; dir: string };
@@ -22,6 +26,7 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
   const { text, locale, date } = useText();
   const fr = locale === "fr";
   const [filter, setFilter] = useState("");
+  const [prefsOpen, setPrefsOpen] = useState(false);
   const focusDetailsOnMobile = useRef(false);
   const shownDir = view.kind === "project" ? view.dir : "";
   const detailsRef = useCallback((element: HTMLDivElement | null) => {
@@ -59,6 +64,16 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
           }}><Icon name="new" size={16} />{text("project.new")}</button>
           <button type="button" onClick={onOpenExisting}><Icon name="open" size={16} />{text("project.openFolder")}</button>
         </nav>
+        <div className="desk-preferences">
+          <label htmlFor="desk-locale">{text("prefs.locale")}</label>
+          <select id="desk-locale" value={locale} onChange={(event) => {
+            const next = event.target.value;
+            if (isInterfaceLocale(next)) setPrefs({ interfaceLocale: next });
+          }}>
+            {Object.entries(interfaceLocales).map(([id, info]) => <option key={id} value={id} lang={id}>{info.label}</option>)}
+          </select>
+          <button type="button" onClick={() => setPrefsOpen(true)}><Icon name="settings" size={16} />{text("prefs.title")}</button>
+        </div>
       </aside>
 
       <main className="content">
@@ -81,21 +96,21 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
               <span className="desk-kicker">{fr ? "BIBLIOTHÈQUE" : "LIBRARY"}</span>
               <h1 id="desk-projects-title">{projectsLabel}</h1>
               <p>{fr ? "Retrouvez vos projets récemment ouverts." : "Find your recently opened projects."}</p>
+              {!!recent.length && <label className="desk-filter">
+                <Icon name="search" size={17} />
+                <input type="search" aria-label={filterLabel} placeholder={filterLabel}
+                  value={filter} onChange={(event) => setFilter(event.target.value)} />
+              </label>}
             </header>
             <div className="desk-library-grid">
               <div className="desk-library-list">
-                {!!recent.length && <label className="desk-filter">
-                  <Icon name="search" size={17} />
-                  <input type="search" aria-label={filterLabel} placeholder={filterLabel}
-                    value={filter} onChange={(event) => setFilter(event.target.value)} />
-                </label>}
-                {displayedProjects.length ? <ul className="desk-library-rows">
+                {displayedProjects.length ? <ul className="desk-card-grid">
                   {displayedProjects.map((item) => <li key={item.dir}>
-                    <button type="button" className="desk-project-link"
+                    <button type="button" className="desk-project-card"
                       aria-current={view.kind === "project" && view.dir === item.dir ? "true" : undefined}
                       onClick={() => selectProject(item.dir)}>
-                      <span className="desk-project-mark" aria-hidden="true"><Icon name="page" size={20} /></span>
-                      <span><strong>{item.name}</strong><small>{item.dir}</small></span>
+                      <ProjectCover dir={item.dir} />
+                      <span className="desk-project-copy"><strong>{item.name}</strong><small title={item.dir}>{item.dir}</small></span>
                       {Number.isFinite(Date.parse(item.openedAt)) && <time dateTime={item.openedAt}>{date.format(new Date(item.openedAt))}</time>}
                     </button>
                   </li>)}
@@ -111,6 +126,7 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
           </section>}
         </Suspense>
       </main>
+      {prefsOpen && <Suspense fallback={null}><PrefsDialog onClose={() => setPrefsOpen(false)} /></Suspense>}
     </div>
   );
 }
