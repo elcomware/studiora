@@ -21,10 +21,10 @@ import (
 // element styles (mostly :root :where(...), specificity 0,1,0).
 
 var styleOpts = stylecss.Options{ColumnAlignmentImportant: true, Vars: stylecss.Vars{
-	Color:   func(s string) string { return "var(--wp--preset--color--" + s + ")" },
-	Font:    func(s string) string { return "var(--wp--preset--font-family--" + s + ")" },
-	Size:    func(s string) string { return "var(--wp--preset--font-size--" + s + ")" },
-	Spacing: func(s string) string { return "var(--wp--preset--spacing--" + s + ")" },
+	Color:   func(s string) string { return presetVar("color", s) },
+	Font:    func(s string) string { return presetVar("font-family", s) },
+	Size:    func(s string) string { return presetVar("font-size", s) },
+	Spacing: func(s string) string { return presetVar("spacing", s) },
 }}
 
 var wpElementSelectors = map[string]string{
@@ -143,7 +143,7 @@ func customCSS(d *design.Document) string {
 `)
 	}
 	if t.ScrollToTop {
-		b.WriteString(totop.CSS(":root ", "var(--wp--preset--color--"+t.Base.Text+")", "var(--wp--preset--color--"+t.Base.Background+")", t.ScrollToTopStyle))
+		b.WriteString(totop.CSS(":root ", presetVar("color", t.Base.Text), presetVar("color", t.Base.Background), t.ScrollToTopStyle))
 	}
 	b.WriteString(`:root .is-layout-constrained > .wp-block-post-content:where(:has(> :is(.wp-block-group, .wp-block-columns):is(.alignwide, .alignfull))) { max-width: none; }
 `)
@@ -173,6 +173,7 @@ func customCSS(d *design.Document) string {
 		}
 	}
 	linkReach(&b, t)
+	writeFigureWidths(&b, d)
 	for _, r := range stylecss.Collect(d) {
 		sel := nodeSelector(r.Node, r.Class)
 		item := sel
