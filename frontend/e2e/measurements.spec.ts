@@ -676,8 +676,20 @@ test("uses exact custom colours while keeping the palette and inherited controls
   await inspector.getByRole("textbox", { name: "Hex code" }).press("Escape");
   await expect(background).toBeFocused();
 
-  await background.click();
   const format = inspector.getByRole("combobox", { name: "Format", exact: true });
+  // Move on before the next animation frame, as on a slow computer: the
+  // picker must not pull the focus back to its first field.
+  await background.evaluate(async (opener: HTMLElement) => {
+    opener.click();
+    await Promise.resolve();
+    opener.closest(".precision-colour")!.querySelector("select")!.focus();
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+  });
+  await expect(format).toBeFocused();
+  await format.press("Escape");
+  await expect(background).toBeFocused();
+
+  await background.click();
   await format.focus();
   await format.selectOption("RGB");
   await page.waitForTimeout(50); // detect focus stolen on the next animation frame
