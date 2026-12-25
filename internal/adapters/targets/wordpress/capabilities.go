@@ -60,7 +60,7 @@ func capabilities() []ports.Capability {
 	for _, kind := range []string{"heading", "paragraph", "button", "image", "columns", "column", "list", "list-item", "separator", "table", "table-row", "table-cell", "site-title", "site-logo", "site-tagline", "page-title"} {
 		explicit = append(explicit, ports.Capability{Feature: "node." + kind, Support: ports.CapabilityNative})
 	}
-	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityEmulated, "This element is translated to the destination's available blocks or generated markup; its editing controls can differ."))
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityEmulated, "It becomes the closest WordPress blocks or generated markup, so its controls in the WordPress editor can differ."))
 	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityEmulated, "The theme carries the styling through generated CSS where the selected block supports it."))
 	return capabilitycatalog.Add(explicit, capabilitycatalog.Tokens(ports.CapabilityNative, ""))
 }

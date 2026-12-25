@@ -95,6 +95,7 @@ const ImageSourceDialog = lazy(() => import("./ImageSourceDialog"));
 const ExportDialog = lazy(() => import("./ExportDialog"));
 const LiveStatusDialogs = lazy(() => import("./LiveStatusDialogs"));
 import { sectionSelection } from "./sectionModel";
+import "./canvas-bar.css";
 
 
 const ElementSource = lazy(() => import("./ElementSource"));
@@ -205,6 +206,7 @@ export function Studio(props: StudioProps) {
   const [device, setDevice] = useState(1280);
   const [zoom, setZoom] = useState<number | null>(null);
   const [scale, setScale] = useState(1);
+  const [actionSlot, setActionSlot] = useState<HTMLElement | null>(null);
   const placeGuide = useRef<((axis: keyof Guides) => void)>();
 
   const stepZoom = (direction: -1 | 1) => {
@@ -1199,7 +1201,7 @@ export function Studio(props: StudioProps) {
       label: text(label), icon, pressed: device === width, run: () => setDevice(width),
     })) },
     { label: "Workspace", commands: [
-      { id: "view-focus", label: "Focus canvas", icon: "focus", pressed: canvasFocus, run: toggleCanvasFocus },
+      { id: "view-focus", label: "Focus canvas", icon: "focus", tip: "studio.focusCanvasTip", pressed: canvasFocus, run: toggleCanvasFocus },
       { id: "view-outline", label: "Page outline", icon: "page", small: true, pressed: !canvasFocus && showPages,
         run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
@@ -1216,7 +1218,7 @@ export function Studio(props: StudioProps) {
         } },
     ] },
     { label: "Canvas aids", commands: [
-      { id: "view-rulers", label: "Rulers", icon: "width", small: true, pressed: view.rulers, run: () => toggleCanvasView("rulers") },
+      { id: "view-rulers", label: "Rulers", icon: "width", small: true, tip: "studio.rulersTip", pressed: view.rulers, run: () => toggleCanvasView("rulers") },
       { id: "view-guides", label: "Guides", icon: "columns", small: true, pressed: view.guidesOn, run: () => toggleCanvasView("guidesOn") },
       { id: "view-add-vertical-guide", label: "Add vertical guide", icon: "columns", small: true,
         disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("x") },
@@ -1742,6 +1744,7 @@ export function Studio(props: StudioProps) {
                 contextCommands={contextCommands}
                 onDeleteAt={deleteNode}
                 onMoveAt={openMove}
+                actionSlot={actionSlot}
                 dragMove={dragMove}
                 onKeyDown={onKey}
                 rulers={view.rulers}
@@ -1788,69 +1791,48 @@ export function Studio(props: StudioProps) {
               </Suspense>
             )}
             <div className="device-tabs" role="group" aria-label={text("studio.canvasWidth")}>
-              {devices.map((d) => (
-                <button
-                  key={d.label}
-                  aria-pressed={device === d.width}
-                  onClick={() => setDevice(d.width)}
-                  title={text("studio.fitWidth", { width: number.format(d.width) })}
-                >
-                  <Icon name={d.icon} size={16} /> <span>{text(d.label)}</span>
+              <div className="canvas-devices">
+                {devices.map((d) => (
+                  <button key={d.label} type="button" aria-pressed={device === d.width} onClick={() => setDevice(d.width)}
+                    title={text("studio.fitWidth", { width: number.format(d.width) })}>
+                    <Icon name={d.icon} size={15} /> <span>{text(d.label)}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="canvas-action-dock" ref={setActionSlot} />
+              <div className="canvas-view-tools">
+                <button type="button" className="view-toggle" aria-pressed={view.rulers} data-command="toggle-rulers"
+                  onClick={() => toggleCanvasView("rulers")} title={text("studio.rulersTip")}>
+                  <Icon name="width" size={15} /> <span>{text("prefs.rulers")}</span>
                 </button>
-              ))}
-              <span className="grow" />
-              <button
-                className="view-toggle"
-                aria-pressed={view.rulers}
-                data-command="toggle-rulers"
-                onClick={() => toggleCanvasView("rulers")}
-                title={text("studio.rulersTip")}
-              >
-                <Icon name="width" size={13} /> <span>{text("prefs.rulers")}</span>
-              </button>
-              <button
-                className="view-toggle"
-                aria-pressed={view.guidesOn}
-                data-command="toggle-guides"
-                onClick={() => toggleCanvasView("guidesOn")}
-                title={text("studio.guidesTip")}
-              >
-                <Icon name="columns" size={13} /> <span>{text("prefs.guides")}</span>
-                {view.guides.x.length + view.guides.y.length
-                  ? ` (${number.format(view.guides.x.length + view.guides.y.length)})`
-                  : ""}
-              </button>
-              <button
-                className="view-toggle"
-                aria-pressed={view.gridOn}
-                data-command="toggle-grid"
-                onClick={() => toggleCanvasView("gridOn")}
-                title={text("studio.gridTip")}
-              >
-                <Icon name="table" size={13} /> <span>{text("studio.grid")}</span>
-              </button>
-              <button
-                className="view-toggle"
-                type="button"
-                aria-pressed={canvasFocus}
-                onClick={toggleCanvasFocus}
-                title={text("studio.focusCanvasTip")}
-              >
-                <Icon name="focus" size={13} /> <span>{text("studio.focusCanvas")}</span>
-              </button>
-              <Suspense fallback={null}>
-                <CanvasWidthControl width={device} disabled={!page} onChange={setDevice} />
-              </Suspense>
-              <div className="canvas-zoom" role="group" aria-label={text("studio.zoom")}>
-                <button type="button" aria-label={text("studio.zoomOut")} title={text("studio.zoomOut")}
-                  disabled={!page || (zoom ?? Math.round(scale * 100)) <= zoomLevels[0]} onClick={() => stepZoom(-1)}>−</button>
-                <select aria-label={text("studio.zoomLevel")} value={zoom ?? "fit"} disabled={!page}
-                  onChange={(event) => setZoom(event.target.value === "fit" ? null : Number(event.target.value))}>
-                  <option value="fit">{text("studio.zoomFit", { level: number.format(Math.round(scale * 100)) })}</option>
-                  {zoomLevels.map((level) => <option key={level} value={level}>{number.format(level)}%</option>)}
-                </select>
-                <button type="button" aria-label={text("studio.zoomIn")} title={text("studio.zoomIn")}
-                  disabled={!page || (zoom ?? Math.round(scale * 100)) >= zoomLevels[zoomLevels.length - 1]} onClick={() => stepZoom(1)}>+</button>
+                <button type="button" className="view-toggle" aria-pressed={view.guidesOn} data-command="toggle-guides"
+                  onClick={() => toggleCanvasView("guidesOn")} title={text("studio.guidesTip")}>
+                  <Icon name="columns" size={15} /> <span>{text("prefs.guides")}</span>
+                  {!!(view.guides.x.length + view.guides.y.length) &&
+                    <small>{` (${number.format(view.guides.x.length + view.guides.y.length)})`}</small>}
+                </button>
+                <button type="button" className="view-toggle" aria-pressed={view.gridOn} data-command="toggle-grid"
+                  onClick={() => toggleCanvasView("gridOn")} title={text("studio.gridTip")}>
+                  <Icon name="table" size={15} /> <span>{text("studio.grid")}</span>
+                </button>
+                <button type="button" className="view-toggle" aria-pressed={canvasFocus}
+                  onClick={toggleCanvasFocus} title={text("studio.focusCanvasTip")}>
+                  <Icon name="focus" size={15} /> <span>{text("studio.focusCanvas")}</span>
+                </button>
+                <Suspense fallback={null}>
+                  <CanvasWidthControl width={device} disabled={!page} onChange={setDevice} />
+                </Suspense>
+                <div className="canvas-zoom" role="group" aria-label={text("studio.zoom")}>
+                  <button type="button" aria-label={text("studio.zoomOut")} title={text("studio.zoomOut")}
+                    disabled={!page || (zoom ?? Math.round(scale * 100)) <= zoomLevels[0]} onClick={() => stepZoom(-1)}><Icon name="minus" size={13} /></button>
+                  <select aria-label={text("studio.zoomLevel")} title={text("studio.zoomLevel")} value={zoom ?? "fit"} disabled={!page}
+                    onChange={(event) => setZoom(event.target.value === "fit" ? null : Number(event.target.value))}>
+                    <option value="fit">{text("studio.zoomFit", { level: number.format(Math.round(scale * 100)) })}</option>
+                    {zoomLevels.map((level) => <option key={level} value={level}>{number.format(level)}%</option>)}
+                  </select>
+                  <button type="button" aria-label={text("studio.zoomIn")} title={text("studio.zoomIn")}
+                    disabled={!page || (zoom ?? Math.round(scale * 100)) >= zoomLevels[zoomLevels.length - 1]} onClick={() => stepZoom(1)}><Icon name="new" size={13} /></button>
+                </div>
               </div>
             </div>
           </main>
