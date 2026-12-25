@@ -104,7 +104,7 @@
 }
 
 @media (max-width: 760px) {
-  .workspace { --workspace-outline: min(220px, 44vw); --workspace-inspector: min(280px, 46vw); }
+  .workspace { --workspace-outline: min(220px, 44vw); --workspace-inspector: min(var(--inspector-width, 280px), 280px, 46vw); }
 }
 
 /* Key tips overlay the current tab row rather than changing its geometry. */

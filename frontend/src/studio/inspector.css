@@ -106,3 +106,13 @@
 .value-origin-row[data-used] { color: var(--accent); }
 .value-origin-row[data-used] b { font-weight: 700; }
 .value-origin-row button { display: grid; place-items: center; inline-size: 24px; block-size: 24px; min-block-size: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; }
+
+/* A panel dragged wider puts its settings side by side. */
+@container (min-width: 350px) {
+  .inspector .field.property-row:not([data-half]) { grid-template-columns: 112px minmax(0, 1fr); }
+}
+@container (min-width: 460px) {
+  .inspector .property-section-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 18px; }
+  .inspector .property-section-fields > .property-row:not([data-half]) { grid-column: span 2; grid-template-columns: 84px minmax(0, 1fr); }
+  .inspector .spacing-editor { max-inline-size: 380px; }
+}
