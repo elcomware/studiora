@@ -18,3 +18,4 @@
 | [0014](0014-wordpress-theme-assets.md) | The WordPress theme ships design assets (image patterns, a theme stylesheet for backgrounds) | Accepted |
 | [0015](0015-posts-in-the-design.md) | Posts are designed with template nodes; their content stays in the CMS | Proposed |
 | [0016](0016-tool-led-ribbon.md) | The ribbon follows tools, and the selection brings its own tab | Accepted |
+| [0020](0020-languages-on-the-page.md) | A page can hold its words in several languages; targets get one page for each | Accepted |

@@ -174,6 +174,21 @@ class Studiora_Content {
 					delete_post_meta( $post_id, $meta );
 				}
 			}
+			$language = is_array( $page['language'] ?? null ) ? $page['language'] : array();
+			$language_fields = array(
+				'language'      => $language['tag'] ?? '',
+				'language_name' => $language['name'] ?? '',
+				'direction'     => $language['direction'] ?? '',
+				'group'         => $language['group'] ?? '',
+				'home'          => empty( $language['home'] ) ? '' : '1',
+			);
+			foreach ( $language_fields as $key => $value ) {
+				if ( is_string( $value ) && '' !== $value ) {
+					update_post_meta( $post_id, '_studiora_page_' . $key, wp_slash( $value ) );
+				} else {
+					delete_post_meta( $post_id, '_studiora_page_' . $key );
+				}
+			}
 			if ( ! empty( $page['front'] ) && 'publish' === $status ) {
 				$front = $post_id;
 			}

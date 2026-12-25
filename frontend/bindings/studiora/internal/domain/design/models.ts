@@ -73,6 +73,17 @@ export interface ContentLocale {
     "tag": string;
     "label": string;
     "direction"?: string;
+
+    /**
+     * OnPage keeps this language on the pages themselves, as translations of
+     * their words, instead of on a separate page version (schema 29).
+     */
+    "onPage"?: boolean;
+
+    /**
+     * Hidden is a language still being prepared: exports leave it out.
+     */
+    "hidden"?: boolean;
 }
 
 /**
@@ -214,6 +225,11 @@ export interface MenuItem {
     "groupTitle"?: string;
     "panel"?: MenuPanel | null;
     "items"?: MenuItem[] | null;
+
+    /**
+     * Translations say the item in the languages of its page (schema 29).
+     */
+    "translations"?: Translations;
 }
 
 /**
@@ -260,6 +276,12 @@ export interface Node {
     "type": NodeType;
     "props"?: { [_ in string]?: string } | null;
     "children"?: Node[] | null;
+
+    /**
+     * Translations hold the words of the element in other languages (schema
+     * 29); its look, place and children are shared by all of them.
+     */
+    "translations"?: Translations;
 }
 
 /**
@@ -368,7 +390,7 @@ export enum NodeType {
     NodeListItem = "list-item",
 
     /**
-     * props: downloadSelection
+     * props: downloadSelection, downloadLabels, downloadSize, downloadDate
      */
     NodeDownloadList = "download-list",
     NodeDescriptionList = "description-list",
@@ -400,7 +422,7 @@ export enum NodeType {
     NodeIcon = "icon",
 
     /**
-     * children must be table-row nodes; props: caption, header, rowHeaders
+     * children must be table-row nodes; props: caption, header, rowHeaders, lines, lineColor, captionPlacement, captionAlign
      */
     NodeTable = "table",
 
@@ -429,6 +451,26 @@ export enum NodeType {
      * one slide, any content; only inside slideshow
      */
     NodeSlide = "slide",
+
+    /**
+     * a question, children must be choice-option nodes (schema 28)
+     */
+    NodeChoice = "choice",
+
+    /**
+     * one answer; props: text, value (sent instead of the text), chosen
+     */
+    NodeChoiceOption = "choice-option",
+
+    /**
+     * children must be tab nodes; props: tabsStyle, tabsPlacement, tabsColor (schema 28)
+     */
+    NodeTabs = "tabs",
+
+    /**
+     * one tab, any content; props: text, open
+     */
+    NodeTab = "tab",
 
     /**
      * a named area filled in the CMS (widget area, region, position); props: name, label
@@ -500,6 +542,16 @@ export enum NodeType {
     NodeBreadcrumbs = "breadcrumbs",
 
     /**
+     * any content with form-field and choice nodes in it (schema 28); props: text (the send button)
+     */
+    NodeForm = "form",
+
+    /**
+     * one question of a form; props: text, fieldType, fieldRequired, fieldHelp
+     */
+    NodeFormField = "form-field",
+
+    /**
      * optional contact delivery; labels and a privacy page reference
      */
     NodeContactForm = "contact-form",
@@ -553,6 +605,11 @@ export interface Page {
      */
     "belongsTo"?: string;
     "seo"?: PageSEO | null;
+
+    /**
+     * Translations say this page in the languages it holds (schema 29).
+     */
+    "translations"?: Translations;
     "nodes": Node[] | null;
 }
 
@@ -841,6 +898,26 @@ export interface Tokens {
      */
     "elements"?: { [_ in string]?: { [_ in string]?: string } | null } | null;
 }
+
+/**
+ * Translation is what one language says in place of the original words. It
+ * sits beside them, so it moves, copies and goes with what it belongs to.
+ */
+export interface Translation {
+    "words": { [_ in string]?: string } | null;
+
+    /**
+     * From keeps the original each word was written from. When the original
+     * no longer reads the same, the translation needs another look.
+     */
+    "from"?: { [_ in string]?: string } | null;
+}
+
+/**
+ * Translations are keyed by language tag. One for a language the site no
+ * longer has stays, unused, so that adding the language again brings it back.
+ */
+export type Translations = { [_ in string]?: Translation } | null;
 
 /**
  * WriterCopy is a local list entry. It never includes private draft text.

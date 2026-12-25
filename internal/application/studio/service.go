@@ -176,8 +176,9 @@ func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Documen
 	return SaveResult{Design: saved}, nil
 }
 
-// source gathers what targets compile.
-func (s *Service) source(ctx context.Context, m project.Manifest, dir string, preview bool) (ports.Source, error) {
+// source gathers what targets compile. The author's own previews also show the
+// languages still being prepared.
+func (s *Service) source(ctx context.Context, m project.Manifest, dir string, preview, prepared bool) (ports.Source, error) {
 	l := project.Layout{Root: dir}
 	src := ports.Source{ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview, Year: s.Clock.Now().Year()}
 	if m.Kind.HasDesign() {
@@ -185,7 +186,7 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir string, pr
 		if err != nil {
 			return src, err
 		}
-		active := d.PublishedDesign()
+		active := d.PublishedDesign().EachLanguage(prepared)
 		src.Design = &active
 		src.Version = d.Meta.Version
 		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
@@ -272,7 +273,7 @@ func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]by
 	c, hit := s.preview[projectID]
 	s.mu.Unlock()
 	if !hit || c.revision != d.Revision {
-		src, err := s.source(ctx, m, dir, true)
+		src, err := s.source(ctx, m, dir, true, true)
 		if err != nil {
 			return nil, err
 		}
@@ -315,11 +316,32 @@ func (s *Service) Compatibility(ctx context.Context, dir, targetID string) ([]de
 	if err != nil {
 		return nil, err
 	}
-	issues := target.Compatibility(src)
-	if issues == nil {
-		issues = []design.Issue{}
-	}
+	issues := s.issues(ctx, dir, target, src)
 	return issues, nil
+}
+
+// issues names the author's own pages, however many languages each became.
+func (s *Service) issues(ctx context.Context, dir string, target ports.Target, src ports.Source) []design.Issue {
+	out := []design.Issue{}
+	seen := map[design.Issue]bool{}
+	add := func(found []design.Issue) {
+		for _, issue := range found {
+			if src.Design != nil {
+				issue.Path = src.Design.OriginPath(issue.Path)
+			}
+			if !seen[issue] {
+				seen[issue] = true
+				out = append(out, issue)
+			}
+		}
+	}
+	add(target.Compatibility(src))
+	if src.Design != nil {
+		if d, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir}); err == nil {
+			add(d.PublishedDesign().UntranslatedIssues())
+		}
+	}
+	return out
 }
 
 func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Manifest, ports.Target, ports.Source, error) {
@@ -336,7 +358,7 @@ func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Ma
 	if err != nil {
 		return m, nil, ports.Source{}, err
 	}
-	src, err := s.source(ctx, m, dir, false)
+	src, err := s.source(ctx, m, dir, false, false)
 	src.TargetVersion = target.Info().EffectiveCapabilityVersion(m.Pins, m.Target == targetID)
 	if err == nil {
 		err = s.prepareInlineMedia(ctx, project.Layout{Root: dir}, target, &src)
@@ -381,10 +403,7 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	if err != nil {
 		return ExportResult{}, err
 	}
-	res := ExportResult{Artifacts: []export.Artifact{}, Issues: target.Compatibility(src)}
-	if res.Issues == nil {
-		res.Issues = []design.Issue{}
-	}
+	res := ExportResult{Artifacts: []export.Artifact{}, Issues: s.issues(ctx, dir, target, src)}
 	for _, issue := range res.Issues {
 		if issue.Blocking {
 			if issue.Code == "section-sample-copy" {
@@ -450,7 +469,7 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 	if err != nil {
 		return err
 	}
-	src, err := s.source(ctx, m, dir, false)
+	src, err := s.source(ctx, m, dir, false, true)
 	if err != nil {
 		return err
 	}

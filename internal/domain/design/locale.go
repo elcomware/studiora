@@ -11,6 +11,11 @@ type ContentLocale struct {
 	Tag       string `json:"tag"`
 	Label     string `json:"label"`
 	Direction string `json:"direction,omitempty"`
+	// OnPage keeps this language on the pages themselves, as translations of
+	// their words, instead of on a separate page version (schema 29).
+	OnPage bool `json:"onPage,omitempty"`
+	// Hidden is a language still being prepared: exports leave it out.
+	Hidden bool `json:"hidden,omitempty"`
 }
 
 func (d Document) DefaultContentLanguage() string {
@@ -64,6 +69,9 @@ func (d Document) PageRoute(p Page) string {
 		if primary, ok := d.Page(p.TranslationOf); ok && primary.Home {
 			return prefix
 		}
+		if p.Address != "" {
+			return prefix + p.Address + "/"
+		}
 		return prefix + p.Slug + "/"
 	}
 	return p.Slug + "/"
@@ -104,6 +112,12 @@ func (v *validator) localizedPages() {
 				v.add(at+".tag", "duplicate locale %q", locale.Tag)
 			}
 			locales[tag] = locale
+			if (locale.OnPage || locale.Hidden) && v.doc.Schema < TranslationSchemaVersion {
+				v.add(at, "a language on the page requires schema %d", TranslationSchemaVersion)
+			}
+			if locale.Hidden && !locale.OnPage {
+				v.add(at+".hidden", "only a language on the page can be prepared out of sight")
+			}
 			if strings.TrimSpace(locale.Label) == "" {
 				v.add(at+".label", "a visitor-facing label is required")
 			}

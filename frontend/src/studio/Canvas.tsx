@@ -23,6 +23,7 @@ import type { DragMove } from "./dragMove";
 import "./canvas-view.css";
 import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
 import { copyElement, readCopy, type Words } from "./canvasCopy";
+import { pageWords } from "./translations";
 import { onWritingKey } from "./writingKeys";
 import type { Command } from "./Ribbon";
 import { createPortal } from "react-dom";
@@ -62,6 +63,9 @@ const overlayCSS = `
 [data-move-axis="inline"][data-move-target="after"], [data-move-axis="inline-reverse"][data-move-target="before"] {
   box-shadow: 3px 0 0 #3858e9 !important;
 }
+[data-studiora-word] { text-decoration: underline dotted 2px #7c6bd6 !important; text-underline-offset: .22em !important; }
+[data-studiora-word="check"] { text-decoration-style: wavy !important; text-decoration-thickness: 1px !important; }
+img[data-studiora-word], figure[data-studiora-word], [data-studiora-word]:has(> img) { text-decoration: none !important; box-shadow: inset 0 0 0 2px #7c6bd6 !important; }
 [data-studiora-issue] { outline: 2px solid #dc2626 !important; outline-offset: 2px; }
 `;
 
@@ -94,6 +98,8 @@ export function Canvas(props: {
   design: Doc;
   pageId: string;
   view: PostView;
+  // The language to show the page in, when it holds several; "" is its own.
+  language?: string;
   selected: string;
   issuePaths: string[];
   // width is the device width the page is laid out at; when the stage is
@@ -180,13 +186,13 @@ export function Canvas(props: {
   const startWriting = (path: string, at?: { x: number; y: number }, hit?: Element | null) => {
     const live = current.current;
     const shown = appliedView.current;
-    if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view) return;
+    if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view || shown.language !== live.language) return;
     const host = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
     // A tab's name is drawn in the row of tabs, apart from what it shows.
     const label = document?.querySelector(`[data-studiora-tab][data-studiora="${CSS.escape(path)}"]`);
     const found = host && copyElement(host, hit) || label && copyElement(label, hit);
-    const copy = found && readCopy(live.design, live.pageId, path, found.field);
-    const rendered = found && readCopy(shown.design, shown.pageId, path, found.field);
+    const copy = found && readCopy(live.design, live.pageId, path, found.field, live.language);
+    const rendered = found && readCopy(shown.design, shown.pageId, path, found.field, shown.language);
     if (!found || !copy || copy.text !== rendered?.text || copy.rich !== rendered.rich) return;
     setContext(null);
     writingRef.current.begin({ ...found, path, copy, label: text("writing.text"), at, quiet: hostInput });
@@ -209,10 +215,10 @@ export function Canvas(props: {
   useLayoutEffect(() => {
     const active = writingRef.current.session.current;
     if (active && active.path !== props.selected) writingRef.current.finish(false);
-  }, [props.selected, props.pageId, props.view]);
+  }, [props.selected, props.pageId, props.view, props.language]);
   const displayedDesign = () => {
     const shown = appliedView.current, wanted = current.current;
-    return shown?.design === wanted.design && shown.pageId === wanted.pageId && shown.view === wanted.view ? shown.design : undefined;
+    return shown?.design === wanted.design && shown.pageId === wanted.pageId && shown.view === wanted.view && shown.language === wanted.language ? shown.design : undefined;
   };
   const moveAt = (path: string) => {
     const design = displayedDesign();
@@ -244,7 +250,17 @@ export function Canvas(props: {
       const label = el.querySelector("span");
       if (key && label && label.textContent !== text(key)) label.textContent = text(key);
     });
-    const { issuePaths, selected } = current.current;
+    const { issuePaths, selected, design, pageId, language } = current.current;
+    const page = language && !current.current.previewOnly ? design.pages?.find((item) => item.id === pageId) : undefined;
+    doc.querySelectorAll("[data-studiora-word]").forEach((el) => el.removeAttribute("data-studiora-word"));
+    for (const word of page ? pageWords(design, page, language!) : []) {
+      if (word.state === "ready") continue;
+      const menu = word.field.startsWith("menu:"), host = word.path && !menu && doc.querySelector(`[data-studiora="${CSS.escape(word.path)}"]`);
+      const texts = menu || !word.path ? doc.querySelectorAll(`[data-studiora-text="${CSS.escape(word.field)}"]`)
+        : host ? [[...host.querySelectorAll("[data-studiora-text], [data-studiora-list-copy], [data-studiora-label-copy]")]
+          .find((el) => el.closest("[data-studiora]") === host && (el.getAttribute("data-studiora-text") ?? "text") === word.field) ?? host] : [];
+      texts.forEach((el) => el.setAttribute("data-studiora-word", word.state));
+    }
     settleDisclosures(doc, selected);
     settleTabs(doc, selected);
     doc.querySelectorAll("[data-studiora-selected],[data-studiora-issue]").forEach((el) => {
@@ -458,9 +474,9 @@ export function Canvas(props: {
         // The React state can change between dispatch and the next animation
         // frame. Do not show an older snapshot even in that small interval.
         const next = current.current;
-        if (draft.design !== next.design || draft.pageId !== next.pageId || draft.view !== next.view) return;
+        if (draft.design !== next.design || draft.pageId !== next.pageId || draft.view !== next.view || draft.language !== next.language) return;
         const previous = appliedView.current;
-        if (writingRef.current.session.current && (previous?.pageId !== draft.pageId || previous?.view !== draft.view))
+        if (writingRef.current.session.current && (previous?.pageId !== draft.pageId || previous?.view !== draft.view || previous?.language !== draft.language))
           writingRef.current.finish(false);
         updateCanvas(doc, result, !next.previewOnly);
         originalDirection.current = result.direction;
@@ -552,15 +568,16 @@ export function Canvas(props: {
     }
   }) : undefined, [hostInput]);
 
-  const { design, pageId, view } = props;
+  const { design, pageId, view, language } = props;
   useEffect(() => { setContext(null); }, [pageId, view]);
-  const lastEdit = useRef({ design, pageId, view, selected: props.selected });
+  const lastEdit = useRef({ design, pageId, view, language, selected: props.selected });
   useLayoutEffect(() => {
     const previous = lastEdit.current;
     const path = props.selected;
-    lastEdit.current = { design, pageId, view, selected: path };
+    lastEdit.current = { design, pageId, view, language, selected: path };
     if (writingRef.current.session.current?.path === path || !document || !path || path !== previous.selected || previous.design === design ||
       previous.pageId !== pageId || previous.view !== view ||
+      language || previous.language !== language || appliedView.current?.language !== language ||
       appliedView.current?.pageId !== pageId || appliedView.current.view !== view) return;
     const before = getNode(previous.design, path), after = getNode(design, path);
     if (!after || before?.type !== after.type || !["heading", "paragraph", "list-item"].includes(after.type) ||
@@ -572,13 +589,13 @@ export function Canvas(props: {
       el.textContent = after.props?.text ?? "";
       requestMeasure.current?.();
     }
-  }, [document, design, pageId, view, props.selected]);
+  }, [document, design, pageId, view, language, props.selected]);
 
   useEffect(() => {
     if (!document) return;
-    const id = requestAnimationFrame(() => worker.current?.submit({ design, pageId, view }));
+    const id = requestAnimationFrame(() => worker.current?.submit({ design, pageId, view, language }));
     return () => cancelAnimationFrame(id);
-  }, [document, design, pageId, view, retry]);
+  }, [document, design, pageId, view, language, retry]);
 
   const pan = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 0, h: 0 });

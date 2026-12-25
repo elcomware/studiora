@@ -36,6 +36,8 @@ type Document struct {
 	DividerStyles []SharedDividerStyle `json:"dividerStyles,omitempty"`
 	// ListStyleDefaults are explicit editor preferences for newly made lists.
 	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
+	// origins maps the copies EachLanguage made to what they were made from.
+	origins map[string]string
 }
 
 // Site holds website-wide settings every target applies (S5, atlas
@@ -199,7 +201,11 @@ type Page struct {
 	// that no menu links to, such as one project under Projects.
 	BelongsTo string   `json:"belongsTo,omitempty"`
 	SEO       *PageSEO `json:"seo,omitempty"`
-	Nodes     []Node   `json:"nodes"`
+	// Translations say this page in the languages it holds (schema 29).
+	Translations Translations `json:"translations,omitempty"`
+	// Address replaces Slug in the public path of a page made by EachLanguage.
+	Address string `json:"-"`
+	Nodes   []Node `json:"nodes"`
 }
 
 // Menu is a navigation menu.
@@ -224,6 +230,8 @@ type MenuItem struct {
 	GroupTitle string     `json:"groupTitle,omitempty"`
 	Panel      *MenuPanel `json:"panel,omitempty"`
 	Items      []MenuItem `json:"items,omitempty"`
+	// Translations say the item in the languages of its page (schema 29).
+	Translations Translations `json:"translations,omitempty"`
 }
 
 // Node is one element of a layout. Props are strings so the document stays
@@ -233,6 +241,9 @@ type Node struct {
 	Type     NodeType          `json:"type"`
 	Props    map[string]string `json:"props,omitempty"`
 	Children []Node            `json:"children,omitempty"`
+	// Translations hold the words of the element in other languages (schema
+	// 29); its look, place and children are shared by all of them.
+	Translations Translations `json:"translations,omitempty"`
 }
 
 // CheckReadableSchema protects future fields before an older build can rewrite
