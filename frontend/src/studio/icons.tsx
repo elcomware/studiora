@@ -15,6 +15,7 @@ const paths = {
   // S7 (R19): posts, their fields, breadcrumbs, pagination, mega menu.
   posts: <path d="M3 5h8v6H3zM13 5h8v6h-8zM3 14h8v5H3zM13 14h8v5h-8z" />,
   post: <path d="M6 3h12v18H6zM9 7h6v4H9zM9 14h6M9 17h4" />,
+  deselect: <path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 9l6 6M15 9l-6 6" />,
   calendar: <path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h2M12 14h2M8 17h2" />,
   author: <path d="M12 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8zM5 20c1-4 4-6 7-6s6 2 7 6" />,
   tag: <path d="M4 4h7l9 9-7 7-9-9zM8 8h.01" />,
@@ -338,6 +339,7 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
       </>
     ),
   },
+  deselect: { ink: blue },
   calendar: {
     ink: "#b23a3a",
     fill: (

@@ -10,7 +10,7 @@
   position: relative; display: grid; grid-template: 28px auto 28px / 46px minmax(0, 1fr) 46px; place-items: center;
   border: 1px dashed #c9cfd8; border-radius: 5px; background: #fafbfc; direction: ltr;
 }
-.spacing-box[data-box="padding"] { border: 1px solid #c6cde6; background: #eef1f8; inline-size: 100%; }
+.spacing-box[data-box="padding"] { grid-template-columns: minmax(46px, 1fr) minmax(24px, 72px) minmax(46px, 1fr); border: 1px solid #c6cde6; background: #eef1f8; inline-size: 100%; }
 .spacing-box-inside { grid-area: 2 / 2; inline-size: 100%; }
 .spacing-box-core { display: block; block-size: 26px; border: 1px solid #c6cde6; border-radius: 3px; background: #fff; }
 .spacing-box-name { position: absolute; inset: 7px auto auto 6px; font-size: 10px; line-height: 14px; color: var(--muted); pointer-events: none; }

@@ -30,7 +30,7 @@ export type PreviewDevice = Exclude<Device, "">;
 export const inspectorTabs = ["content", "layout", "appearance", "motion"] as const;
 export type InspectorTab = (typeof inspectorTabs)[number];
 export type StyleTab = Exclude<InspectorTab, "content">;
-export type InspectorView = { tab: InspectorTab; device: Device; folds: Record<string, boolean> };
+export type InspectorView = { tab: InspectorTab; device: Device; folds: Record<string, boolean>; find?: string; changedOnly?: boolean };
 
 export function previewStyleDevice(width: number): PreviewDevice {
   return width >= 1024 ? "desktop" : width >= 600 ? "tablet" : "mobile";

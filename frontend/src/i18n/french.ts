@@ -812,6 +812,7 @@ export const french: Record<Message, string> = {
   "style.spacing.pairs": "Côtés opposés",
   "style.spacing.margin": "Extérieure",
   "style.spacing.padding": "Intérieure",
+  "style.defaultIs": "Par défaut : {value}",
   "style.unit": "Unité : {label}",
   "style.unitOrSize": "Unité ou taille du site : {label}",
   "style.units": "Unités",

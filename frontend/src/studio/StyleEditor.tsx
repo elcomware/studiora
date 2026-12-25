@@ -12,6 +12,7 @@ import { MeasurementInput, type SiteSize } from "./MeasurementInput";
 import { SpacingBox } from "./SpacingBox";
 import { hasLook, isWide, VisualChoice } from "./VisualChoice";
 import { GradientField, gradientKeys } from "./GradientField";
+import { FoundIn, useFinding } from "./InspectorFind";
 import { ValueOrigin } from "./ValueOrigin";
 import { Icon } from "./icons";
 import type { MeasurementKind, RenderedElement } from "./measurements";
@@ -111,6 +112,7 @@ export function StyleFields(props: {
   const [localFolds, setLocalFolds] = useState<Record<string, boolean>>({});
   const device = inspector?.view.device ?? localDevice;
   const folds = inspector?.view.folds ?? localFolds;
+  const finding = useFinding();
   const holder = { props: values } as DNode;
   const setOne = (key: string, value: string, next = doc) => props.onChange(props.write(next, key, value));
   const setMany = (changes: Record<string, string>) => {
@@ -118,12 +120,17 @@ export function StyleFields(props: {
     if (edited.length) props.onChange(edited.reduce((next, [key, value]) => props.write(next, key, value), doc));
   };
   const linkedDivider = !!props.selection?.props?.dividerStyleRef;
+  // A group chooses its picture above these sections, once, and settings for a
+  // picture wait until there is one.
+  const picked = props.selection?.type === "group" && device === "";
+  const pictureless = !!props.selection && !devices.some((d) => values[styleKey("backgroundImage", d.id)]);
   const sections = styleSections
     .filter((s) => !s.pending && (s.label !== "Positioning" || props.selection) && (!props.sections || props.sections.includes(s.label)))
     .map((s) => ({
       ...s,
       // A group chooses its video with its other backgrounds, above these.
-      props: s.props.filter((p) => !(p.key === "backgroundVideo" && props.selection?.type === "group") && (!linkedDivider || !["color","borderColor","borderWidth"].includes(p.key)) && (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
+      props: s.props.filter((p) => !(picked && p.key === "backgroundImage") &&
+        !(pictureless && pictureProps.includes(p.key) && !values[styleKey(p.key, device)]) && !(p.key === "backgroundVideo" && props.selection?.type === "group") && (!linkedDivider || !["color","borderColor","borderWidth"].includes(p.key)) && (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
         (!wholeProps.includes(p.key) || (props.whole && device === ""))),
     }))
     .filter((s) => s.props.length > 0);
@@ -142,6 +149,10 @@ export function StyleFields(props: {
         <PropertySection key={sec.label}
           title={sec.message ? text(sec.message) : caption(sec.label)}
           icon={sec.icon}
+          gist={inspector && sec.props.flatMap((p) => {
+            const value = values[styleKey(p.key, device)];
+            return value && !["image", "video", "declarations"].includes(p.kind) ? [siteName(doc, p, value) ?? wordFor(value, locale, caption)] : [];
+          }).slice(0, 3).join(", ")}
           summary={n ? text("inspector.overrides", { count: number.format(n) }) : undefined}
           open={open}
           onOpen={(isOpen) => {
@@ -205,7 +216,7 @@ export function StyleFields(props: {
 
   return (
     <section className={`style-editor${inspector ? " inspector-style-editor" : ""}`}
-      aria-label={caption(props.label)} hidden={inspector?.view.tab === "content"}>
+      aria-label={caption(props.label)} hidden={inspector?.view.tab === "content" && !finding}>
       {!inspector && <h4 className="section-label">{caption(props.label)}</h4>}
       <div className="device-switch style-scopes" role="group" aria-label={text("style.devices", { style: caption(props.label) })}>
         {devices.map((d) => {
@@ -235,7 +246,8 @@ export function StyleFields(props: {
         : "Desktop follows these settings too, unless it has its own."}</p>}
       {inspector ? (["layout", "appearance", "motion"] as const).map((tab) => (
         <div key={tab} className="inspector-pane" id={`${inspector.id}-${tab}`} role="tabpanel"
-          aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab}>
+          aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab && !finding}>
+          <FoundIn>{text(`inspector.${tab}Tab`)}</FoundIn>
           {inspector.sectionsBefore?.[tab]}
           {!sections.some((section) => section.tab === tab) && !inspector.sectionsBefore?.[tab] &&
             <p className="muted small">{text("inspector.noSettings")}</p>}
@@ -282,6 +294,13 @@ function wordFor(value: string, locale: "en" | "fr", caption: (value: string) =>
   return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
 }
 
+/** The canvas names the site's own fonts by their job, not as people know them. */
+function fontInUse(doc: Doc, family: string): string {
+  const first = family.split(",")[0].replace(/["']/g, "").trim();
+  const slug = first === "Studiora heading" ? doc.tokens.base.headingFont || doc.tokens.base.font : first === "Studiora body" ? doc.tokens.base.font : "";
+  return doc.tokens.fonts?.find((font) => font.slug === slug)?.name ?? first;
+}
+
 /** The name a person gave to a colour, a font or a size of the site. */
 function siteName(doc: Doc, prop: StyleProp, value: string): string | undefined {
   if (prop.kind === "color") return doc.tokens.colors?.find((item) => item.slug === value)?.name;
@@ -289,6 +308,8 @@ function siteName(doc: Doc, prop: StyleProp, value: string): string | undefined 
   if (prop.kind === "fontSize") return doc.tokens.fontSizes?.find((item) => item.slug === value)?.name ?? value;
   return prop.kind === "enum" ? undefined : value;
 }
+
+const pictureProps = ["backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundAttachment"];
 
 // Short settings that belong together share a line.
 const halfWidth = new Set(["boxWidth", "boxHeight", "minWidth", "maxWidth", "minHeight", "maxHeight", "fontSize", "fontWeight", "lineHeight", "letterSpacing",
@@ -309,7 +330,11 @@ function StyleControl(props: {
   const { prop: p, doc, id, value } = props;
   const { text, caption, locale } = useText();
   const word = (v: string) => wordFor(v, locale, caption);
-  const def = props.inherited ? text("style.inherited", { value: props.inherited }) : text("style.default");
+  const raw = props.rendered?.[p.key];
+  const measured = raw && readableMeasure(raw);
+  // The default says what it gives, so nothing has to be written below it.
+  const shown = props.inherited ? siteName(doc, p, props.inherited) ?? word(props.inherited) : measured && (p.kind === "font" ? fontInUse(doc, measured) : word(measured));
+  const def = props.inherited ? text("style.inherited", { value: shown! }) : shown ? text("style.defaultIs", { value: shown }) : text("style.default");
   const select = (options: { value: string; label: string }[]) => (
     <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
       <option value="">{def}</option>
@@ -320,8 +345,6 @@ function StyleControl(props: {
       ))}
     </select>
   );
-  const raw = props.rendered?.[p.key];
-  const measured = raw && readableMeasure(raw);
   let typed = false;
   const stepper = (kind: MeasurementKind, place?: string, sizes?: readonly SiteSize[]) => {
     typed = true;
@@ -407,7 +430,7 @@ function StyleControl(props: {
       {props.origin}
       {control}
       {/* A number field already shows the size as its placeholder. */}
-      {!value && measured && !measured.startsWith("#") && measured !== "transparent" && !hasLook(p.key) && (!typed || props.inherited) && <small className="muted">{text("style.onCanvas", { value: valueWords[measured] ? word(measured) : measured })}</small>}
+      {!value && measured && !measured.startsWith("#") && measured !== "transparent" && !hasLook(p.key) && !["font", "enum"].includes(p.kind) && (!typed || props.inherited) && <small className="muted">{text("style.onCanvas", { value: valueWords[measured] ? word(measured) : measured })}</small>}
     </div>
   );
 }

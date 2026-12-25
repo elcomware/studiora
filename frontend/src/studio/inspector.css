@@ -121,3 +121,24 @@
   .inspector .property-section-fields > .property-row:not([data-half], [data-wide]) { grid-template-columns: 84px minmax(0, 1fr); }
   .inspector .spacing-editor { max-inline-size: 380px; }
 }
+
+/* A picture sits small beside its name and the button that replaces it. */
+.inspector .image-field:has(> .image-thumb) { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-content: start; gap: 5px 8px; }
+.inspector .image-field > .image-thumb {
+  grid-area: 1 / 1 / span 2 / auto; inline-size: 72px; block-size: 61px; max-block-size: none; border: 0; border-radius: 4px; background: var(--field);
+}
+.inspector .image-field:has(> .image-thumb) > :not(.image-thumb) { grid-column: 2; min-inline-size: 0; }
+
+/* A setting left alone reads quieter than one that was chosen. */
+.inspector :is(.field, .grid-structure-fields) select:not(.measurement-unit):has(> option[value=""]:checked) { color: var(--muted); }
+/* Words keep a white sheet, so their own colours read true. */
+.inspector .rich-text { border-color: var(--field-edge); border-radius: 4px; }
+/* The other folds open the way the sections do. */
+.inspector :is(.inspector-rendered, .inspector-icons) > summary { display: flex; align-items: center; min-block-size: 30px; padding-inline: 4px 8px; list-style: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+.inspector :is(.inspector-rendered, .inspector-icons) > summary::-webkit-details-marker { display: none; }
+.inspector :is(.inspector-rendered, .inspector-icons) > summary::after {
+  content: ""; margin-inline-start: auto; inline-size: 5px; block-size: 5px; border: solid var(--muted); border-width: 1px 1px 0 0; transform: rotate(45deg);
+}
+[dir="rtl"] .inspector :is(.inspector-rendered, .inspector-icons):not([open]) > summary::after { transform: rotate(-45deg); }
+.inspector :is(.inspector-rendered, .inspector-icons)[open] > summary::after { transform: rotate(135deg); }
+.inspector :is(.inspector-rendered, .inspector-icons) > summary:hover { background: var(--hover); }
