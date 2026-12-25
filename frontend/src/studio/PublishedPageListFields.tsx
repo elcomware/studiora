@@ -34,9 +34,9 @@ export default function PublishedPageListFields({ node, path, latest, onChange }
       <select id={key} value={values.pageListLimit || "6"} onChange={e => change("pageListLimit", e.target.value)}>
         {Array.from({ length: 24 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}</option>)}
       </select>)}
-    <div className="field compact"><label>
+    <div className="field compact"><label className="section-pricing-check">
       <input type="checkbox" checked={values.pageListHome === "true"} onChange={e => change("pageListHome", e.target.checked ? "true" : "")} />
-      {" "}{fr ? "Inclure l’accueil" : "Include the home page"}
+      {fr ? "Inclure l’accueil" : "Include the home page"}
     </label></div>
     {field("badge", fr ? "Badge de l’élément" : "Item badge", key =>
       <input id={key} value={values.pageListBadge ?? ""} onChange={e => {
