@@ -47,6 +47,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 	row := design.Node{Type: design.NodeTableRow, Children: []design.Node{cell}}
 	slide := design.Node{Type: design.NodeSlide, Children: []design.Node{paragraph("Vocabulary slide content")}}
 	option := design.Node{Type: design.NodeChoiceOption, Props: map[string]string{"text": "Vocabulary option", "value": "25", "chosen": "true"}}
+	question := design.Node{Type: design.NodeFormField, Props: map[string]string{"text": "Vocabulary form question", "fieldType": "email", "fieldRequired": "true"}}
 	tab := design.Node{Type: design.NodeTab, Props: map[string]string{"text": "Vocabulary tab"}, Children: []design.Node{paragraph("Vocabulary tab content")}}
 	return map[design.NodeType]vocabularySample{
 		design.NodeGroup: {
@@ -209,6 +210,16 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			[]string{`class="slide"`, `aria-roledescription="slide"`, "Vocabulary slide content"},
 			[]string{"<!-- wp:group ", `"className":"slide"`, "Vocabulary slide content"},
 		},
+		design.NodeForm: {
+			design.Node{Type: design.NodeForm, Props: map[string]string{"text": "Vocabulary send", "formEmail": "hello@example.org", "formThanks": "Vocabulary thanks"}, Children: []design.Node{question}},
+			[]string{`<form class="studiora-form-body" action="mailto:hello@example.org"`, "Vocabulary form question</label>", "Vocabulary send</button>"},
+			[]string{`"className":"studiora-form"`, `<p class="studiora-form-submit">Vocabulary send</p>`, `<p class="studiora-form-thanks">Vocabulary thanks</p>`},
+		},
+		design.NodeFormField: {
+			question,
+			[]string{`<div class="studiora-field is-field-email is-required">`, `<input type="email" maxlength="254" autocomplete="email"`, "Vocabulary form question</label>"},
+			[]string{`"className":"studiora-field is-field-email is-required"`, `<p class="studiora-field-label">Vocabulary form question</p>`},
+		},
 		design.NodeChoice: {
 			design.Node{Type: design.NodeChoice, Props: map[string]string{"text": "Vocabulary question", "choiceName": "amount", "choiceStyle": "separate"}, Children: []design.Node{
 				option, {Type: design.NodeChoiceOption, Props: map[string]string{"text": "Other option"}},
@@ -296,6 +307,10 @@ func placeVocabulary(d *design.Document, n design.Node) string {
 			n.Props = map[string]string{"text": "Question", "choiceName": "answer"}
 			n.Children = append(n.Children, design.Node{Type: design.NodeChoiceOption, Props: map[string]string{"text": "Another"}})
 		}
+		nodePath += "/0"
+	}
+	if kind == design.NodeFormField {
+		n = design.Node{Type: design.NodeForm, Props: map[string]string{"text": "Send", "formEmail": "hello@example.org"}, Children: []design.Node{n}}
 		nodePath += "/0"
 	}
 	switch {

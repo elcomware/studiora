@@ -15,6 +15,7 @@ import (
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
+	"studiora/internal/adapters/targets/form"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -130,6 +131,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				if n.ResourceMenu() {
 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+				}
+				if form.Uses(n) {
+					out = append(out, design.Issue{Path: np, Code: "form-delivery-plugin", Message: formEditingNote})
 				}
 				if choice.Uses(n) {
 					out = append(out, design.Issue{Path: np, Code: "choice-theme-runtime", Message: choiceEditingNote})
@@ -254,7 +258,7 @@ func (t Target) Compile(src ports.Source) ([]export.Bundle, error) {
 			return nil, err
 		}
 		bundles := []export.Bundle{theme}
-		addContact := !src.Live && usesType(src.Design, design.NodeContactForm)
+		addContact := !src.Live && (usesType(src.Design, design.NodeContactForm) || usesType(src.Design, design.NodeForm))
 		if src.Kind == project.KindTheme {
 			if addContact {
 				bundles = append(bundles, contactBundle())

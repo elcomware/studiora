@@ -360,6 +360,7 @@ func portableContent(d *design.Document) []string {
 		design.Node{Type: design.NodeDetails, Props: map[string]string{"summary": "Delivery information"}, Children: []design.Node{
 			{Type: design.NodeParagraph, Props: map[string]string{"text": "Ships in two days."}},
 		}},
+		questionsFixture(),
 		heroFormFixture(d.Pages[1].ID),
 		heroSliderFixture(),
 		pricingFixture(),

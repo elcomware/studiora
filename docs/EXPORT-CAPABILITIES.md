@@ -32,6 +32,8 @@ Generated from the application registry. This describes the destination export, 
 | `node.details` | emulated | native | emulated | none |
 | `node.download-list` | emulated | native | emulated | none |
 | `node.embed` | emulated | native | emulated | none |
+| `node.form` | companion (Studiora Contact) [≥6.6] | emulated | companion (Studiora Contact) [≥6.6] | none |
+| `node.form-field` | emulated | native | emulated | none |
 | `node.group` | emulated | native | emulated | none |
 | `node.heading` | native | native | native | none |
 | `node.icon` | emulated | native | emulated | none |

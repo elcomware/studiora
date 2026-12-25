@@ -25,6 +25,14 @@ func heroFormFixture(privacy string) design.Node {
 	})
 }
 
+// questionsFixture stands before the contact form, so contact.sh reads the
+// contact form's own hidden fields last.
+func questionsFixture() design.Node {
+	return design.Node{Type: design.NodeForm, Props: map[string]string{"text": "Send answers", "formName": "Fresh questions"}, Children: []design.Node{
+		{Type: design.NodeFormField, Props: map[string]string{"text": "Fresh question", "fieldRequired": "true"}},
+	}}
+}
+
 func heroSliderFixture() design.Node {
 	slide := func(title string) design.Node {
 		return design.Node{Type: design.NodeSlide, Props: map[string]string{"minHeight": "14rem"},

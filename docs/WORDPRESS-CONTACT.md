@@ -11,6 +11,12 @@
    turn on delivery and save. Test from a signed-out browser and check
    the recipient inbox before launch.
 
+A **Form** (**Elements → Form**) asks questions of your own. It needs the same
+plugin and the same address, and nothing else to set up. In the block editor it
+is a Group of paragraphs whose words you can change; the fields appear on the
+published page. The Group's name is the subject of the message, and a visitor's
+email answer becomes its reply address. All forms share one sending limit.
+
 Messages use WordPress's own mail configuration, which must already work.
 Acceptance means the local mail system accepted the request, not that
 the message reached the inbox. The plugin does not keep an inbox or
@@ -23,4 +29,6 @@ Exclude contact pages from long-lived full-page caching so WordPress
 form tokens do not expire in the cached response. Turning off delivery
 or deactivating the plugin keeps all content and stops new submissions.
 A static HTML export and the local Studio live preview show a delivery
-notice and do not accept submissions.
+notice and do not accept submissions. A **Form** with your address set does
+work on a static site: it opens the visitor's own email app with the answers
+filled in, and the address can be read in the page.

@@ -67,6 +67,8 @@ const (
 	NodePostReadMore   NodeType = "post-read-more"  // a link to the post; props: text
 	NodePagination     NodeType = "pagination"      // links to more posts; props: style
 	NodeBreadcrumbs    NodeType = "breadcrumbs"     // where the page sits; props: separator, home
+	NodeForm           NodeType = "form"            // any content with form-field and choice nodes in it (schema 28); props: text (the send button)
+	NodeFormField      NodeType = "form-field"      // one question of a form; props: text, fieldType, fieldRequired, fieldHelp
 	NodeContactForm    NodeType = "contact-form"    // optional contact delivery; labels and a privacy page reference
 	// Template structure (templates and parts only)
 	NodePart      NodeType = "part"       // props: ref (part ID)
@@ -247,10 +249,15 @@ var Vocabulary = map[NodeType]Spec{
 	NodePostReadMore:   {TemplateOnly: true, Props: []string{"text"}},
 	NodePagination:     {TemplateOnly: true, Props: []string{"style"}, Allowed: map[string][]string{"style": {"", "numbers", "prev-next"}}},
 	NodeBreadcrumbs:    {Props: []string{"separator", "home"}, Allowed: map[string][]string{"separator": {"", "›", "/", "»", "|"}}},
-	NodeContactForm:    {Props: []string{"nameLabel", "emailLabel", "messageLabel", "submitLabel", "privacyPage"}},
-	NodePart:           {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
-	NodeContent:        {TemplateOnly: true},
-	NodePageTitle:      {TemplateOnly: true},
+	NodeForm: {Container: true, Required: []string{"text"}, Props: []string{"text", "formName", "formThanks", "formEmail", "formStyle"},
+		Allowed: map[string][]string{"formStyle": {"", "filled", "line"}}},
+	NodeFormField: {Required: []string{"text"}, Props: []string{"text", "fieldType", "fieldRequired", "fieldHelp"}, Allowed: map[string][]string{
+		"fieldType": {"", FieldLong, FieldEmail, FieldPhone, FieldNumber, FieldDate, FieldAgree}, "fieldRequired": {"", "true"},
+	}},
+	NodeContactForm: {Props: []string{"nameLabel", "emailLabel", "messageLabel", "submitLabel", "privacyPage"}},
+	NodePart:        {Required: []string{"ref"}, Props: []string{"ref"}, TemplateOnly: true},
+	NodeContent:     {TemplateOnly: true},
+	NodePageTitle:   {TemplateOnly: true},
 }
 
 // Ratios are the aspect ratios of a video or an embed (S6b); "" keeps the
