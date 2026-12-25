@@ -1,13 +1,12 @@
 [Desktop Entry]
 Version=1.0
-Name=My Product
-Comment=A studiora application
-# The Exec line includes %u to pass the URL to the application
-Exec=/usr/local/bin/studiora %u
-Terminal=false
 Type=Application
+Name=Studiora
+Comment=Build websites, themes and plugins visually
+Comment[fr]=Créer des sites, des thèmes et des extensions visuellement
+Exec=studiora
 Icon=studiora
-Categories=Utility;
-StartupWMClass=studiora
-
- 
+Terminal=false
+Categories=Development;WebDevelopment;
+Keywords=website;theme;plugin;WordPress;
+StartupWMClass=com.elcomware.studiora

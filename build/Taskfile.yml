@@ -196,12 +196,11 @@ tasks:
     dir: build
     sources:
       - "appicon.png"
-      - "appicon.icon"
     generates:
       - "darwin/icons.icns"
     cmds:
       # Wails normally overwrites its Windows output even on a macOS generation pass.
-      - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename= -iconcomposerinput appicon.icon -macassetdir darwin
+      - wails3 generate icons -input appicon.png -macfilename darwin/icons.icns -windowsfilename=
 
   dev:frontend:
     summary: Runs the frontend in development mode

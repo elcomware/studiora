@@ -15,6 +15,11 @@ import (
 // UniqueID identifies the desktop app for its single-instance lock.
 const UniqueID = "app.studiora.desktop"
 
+// LinuxAppID names the app to Linux desktops. A panel shows the icon of a
+// running window only when this id is also the name of the installed .desktop
+// file, on X11 and on Wayland.
+const LinuxAppID = "com.elcomware.studiora"
+
 const nativeCloseEvent = "studiora:close-request"
 const writingKeyEvent = "studiora:writing-key"
 
@@ -64,6 +69,7 @@ func Run(assets fs.FS) error {
 		Services:    checkpointBindings(svc, browserShell),
 		Assets:      application.AssetOptions{Handler: svc.Handler(application.AssetFileServerFS(assets))},
 		Mac:         application.MacOptions{ApplicationShouldTerminateAfterLastWindowClosed: true},
+		Linux:       application.LinuxOptions{ApplicationID: LinuxAppID},
 		OnShutdown:  svc.Shutdown,
 	}
 	if browserShell {
@@ -118,6 +124,7 @@ func Run(assets fs.FS) error {
 				event.Cancel()
 			}
 		})
+		setWindowIcon(app)
 		stopSignals := ui.listenForShutdown()
 		defer stopSignals()
 	}

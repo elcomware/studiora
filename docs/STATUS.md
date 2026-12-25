@@ -258,6 +258,18 @@ packaged AppArmor profile was checked by the hosted `linux-deb` job, which
 builds its own deb from the same commit. This is automated evidence, not a run
 on Linux Mint or a manual acceptance run.
 
+### App icon (25 December 2026)
+
+The owner installed the deb on Linux Mint 22.3 (Cinnamon 6.6) and found the
+icon small in the menu and missing in the panel. Cinnamon 6.0 from Ubuntu
+24.04 on virtual displays showed the same: a small icon on X11, and a generic
+gear on Wayland, where the window called itself `org.wails.studiora`. The deb
+now installs one picture per size, and the window and its `.desktop` file
+share the id `com.elcomware.studiora`. With that build the panel shows the
+icon at normal size on X11 and Wayland, and libwnck finds an icon on the
+window itself. The macOS icon has the usual margin and no longer names the
+template's Wails logo; that was not run on a Mac.
+
 ## M1 automated native desktop and stock import (16 December 2026)
 
 The [disposable Linux WebKitGTK run](https://github.com/elcomware/studiora/actions/runs/49861635224/job/153647731933)

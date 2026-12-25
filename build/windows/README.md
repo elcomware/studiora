@@ -4,7 +4,8 @@
 it in the executable as a native icon resource, picked up by the window and
 the desktop shortcut to the executable. NSIS also references the same asset.
 Common Wails icon generation does not overwrite this file. The source shared
-with macOS/Linux (`build/appicon.png`) and the web favicon are unchanged.
+with macOS (`build/appicon.png`) and the web favicon are unchanged. Linux has
+its own files in `build/linux/icons/`.
 
 To refresh the Windows asset from the Studiora app artwork, crop the
 transparent outer padding of `build/appicon.png`. Center the existing tile
