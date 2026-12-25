@@ -346,6 +346,7 @@ test("the colour list shows a sample, a name, a value and its uses in one row", 
   await page.locator('[data-command="site-colors"]').click();
   const dialog = page.getByRole("dialog", { name: "Site colours", exact: true });
   const row = dialog.locator(".token-list > .token-colour").first();
+  await expect(row).toBeVisible();
   const boxes = await row.locator('input[type="color"], input:not([type="color"]), .precision-colour-open, .token-uses, .token-remove')
     .evaluateAll(parts => parts.map(part => { const { left, right, top, height } = part.getBoundingClientRect(); return { left, right, middle: top + height / 2 }; }));
   expect(boxes).toHaveLength(5);

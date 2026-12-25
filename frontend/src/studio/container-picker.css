@@ -1,5 +1,5 @@
-.container-picker { container-type: inline-size; display: grid; gap: 14px; }
-.container-picker h3 { margin: 0 0 7px; font-size: 13.5px; }
+.container-picker { container-type: inline-size; display: grid; gap: 12px; }
+.container-picker h3 { margin: 0 0 5px; font-size: 13.5px; }
 .container-picker-target { margin: 0; color: var(--muted); font-size: 12px; }
 .container-picker-layouts {
   display: grid;
@@ -15,9 +15,9 @@
 .container-picker-layouts button {
   display: grid;
   gap: 6px;
-  min-block-size: 46px;
+  min-block-size: 44px;
   min-inline-size: 0;
-  padding: 7px 12px 8px;
+  padding: 6px 12px;
   text-align: start;
   align-content: center;
   overflow-wrap: anywhere;
