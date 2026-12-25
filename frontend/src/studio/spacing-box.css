@@ -1,0 +1,28 @@
+.spacing-editor { display: grid; gap: 8px; min-inline-size: 0; }
+.spacing-links { display: flex; gap: 2px; padding: 2px; border-radius: 5px; background: #f3f5f8; }
+.spacing-links button {
+  flex: 1; display: grid; place-items: center; min-block-size: 24px; padding: 2px;
+  border: 0; border-radius: 3px; background: none; color: var(--muted);
+}
+.spacing-links button:hover { color: var(--text); }
+.spacing-links button[aria-pressed="true"] { background: #fff; color: var(--accent); box-shadow: 0 0 0 1px #1a237e33, 0 1px 2px #0002; }
+.spacing-box {
+  position: relative; display: grid; grid-template: 28px auto 28px / 46px minmax(0, 1fr) 46px; place-items: center;
+  border: 1px dashed #c9cfd8; border-radius: 5px; background: #fafbfc; direction: ltr;
+}
+.spacing-box[data-box="padding"] { border: 1px solid #c6cde6; background: #eef1f8; inline-size: 100%; }
+.spacing-box-inside { grid-area: 2 / 2; inline-size: 100%; }
+.spacing-box-core { display: block; block-size: 26px; border: 1px solid #c6cde6; border-radius: 3px; background: #fff; }
+.spacing-box-name { position: absolute; inset: 7px auto auto 6px; font-size: 10px; line-height: 14px; color: var(--muted); pointer-events: none; }
+.studio .spacing-box > .spacing-edge {
+  inline-size: 100%; min-inline-size: 0; block-size: 24px; min-block-size: 0; padding: 0 1px; border: 1px solid transparent; border-radius: 3px;
+  background: none; color: var(--accent); text-align: center; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.studio .spacing-box > .spacing-edge::placeholder { font-weight: 400; }
+.studio .spacing-box > .spacing-edge:hover { border-color: #c9cfd8; background: #fff; }
+.studio .spacing-box > .spacing-edge:focus { outline: 0; border-color: var(--accent); background: #fff; box-shadow: 0 0 0 1px var(--accent); }
+.spacing-edge[data-edge="Top"] { grid-area: 1 / 2; max-inline-size: 64px; }
+.spacing-edge[data-edge="Right"] { grid-area: 2 / 3; }
+.spacing-edge[data-edge="Bottom"] { grid-area: 3 / 2; max-inline-size: 64px; }
+.spacing-edge[data-edge="Left"] { grid-area: 2 / 1; }
+.spacing-box > .spacing-refused { grid-area: 4 / 1 / 5 / -1; padding: 4px 6px; }

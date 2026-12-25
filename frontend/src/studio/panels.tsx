@@ -476,7 +476,8 @@ function PageBackground({ doc, onChange }: PanelProps) {
         idPrefix="body"
         whole
         sections={["Background", "Gradient and texture"]}
-        onSet={(k, v, next) => onChange(setStyleToken(next ?? doc, "body", k, v))}
+        write={(next, k, v) => setStyleToken(next, "body", k, v)}
+        onChange={onChange}
       />
     </>
   );
@@ -562,7 +563,8 @@ function ElementDefaults({
         values={doc.tokens.elements?.[el] ?? {}}
         label={choices.find((c) => c.key === el)!.label}
         idPrefix="el"
-        onSet={(k, v, next) => onChange(setStyleToken(next ?? doc, `element:${el}`, k, v))}
+        write={(next, k, v) => setStyleToken(next, `element:${el}`, k, v)}
+        onChange={onChange}
       />
     </>
   );

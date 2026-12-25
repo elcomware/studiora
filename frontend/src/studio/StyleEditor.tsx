@@ -8,7 +8,10 @@ import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { setSlideshowHeight } from "./slidesAuthoring";
 import { VisibilityField } from "./VisibilityField";
-import { MeasurementInput } from "./MeasurementInput";
+import { MeasurementInput, type SiteSize } from "./MeasurementInput";
+import { SpacingBox } from "./SpacingBox";
+import { ValueOrigin } from "./ValueOrigin";
+import { Icon } from "./icons";
 import type { MeasurementKind, RenderedElement } from "./measurements";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
 import { authoredInspectorStyle, supportsInspectorStyle } from "./inspectorCapabilities";
@@ -16,7 +19,6 @@ import {
   devices,
   inheritedStyle,
   matchesRenderedStyle,
-  spacingChoices,
   styleCount,
   styleKey,
   styleSections,
@@ -78,8 +80,9 @@ export function StyleEditor(props: {
           ),
         },
       }}
-      onSet={(key, v, next) => props.onChange(node.type === "slideshow" && key.split("@")[0] === "minHeight"
-        ? setSlideshowHeight(next ?? doc, path, key, v) : setProp(next ?? doc, path, key, v))}
+      write={(next, key, v) => node.type === "slideshow" && key.split("@")[0] === "minHeight"
+        ? setSlideshowHeight(next, path, key, v) : setProp(next, path, key, v)}
+      onChange={props.onChange}
     />
   );
 }
@@ -89,7 +92,9 @@ export function StyleFields(props: {
   values: Record<string, string | undefined>;
   label: string;
   idPrefix: string;
-  onSet: (key: string, value: string, next?: Doc) => void;
+  /** Stores one setting; every edit here is one or more of these. */
+  write: (doc: Doc, key: string, value: string) => Doc;
+  onChange: (doc: Doc) => void;
   sections?: string[];
   rendered?: RenderedElement;
   inspector?: InspectorStyleView;
@@ -101,11 +106,15 @@ export function StyleFields(props: {
   const { doc, values, idPrefix, inspector } = props;
   const { text, caption, number, locale } = useText();
   const [localDevice, setLocalDevice] = useState<Device>("");
-  const [spacingMode, setSpacingMode] = useState<"all" | "axes" | "sides">("all");
   const [localFolds, setLocalFolds] = useState<Record<string, boolean>>({});
   const device = inspector?.view.device ?? localDevice;
   const folds = inspector?.view.folds ?? localFolds;
   const holder = { props: values } as DNode;
+  const setOne = (key: string, value: string, next = doc) => props.onChange(props.write(next, key, value));
+  const setMany = (changes: Record<string, string>) => {
+    const edited = Object.entries(changes).filter(([key, value]) => (values[key] ?? "") !== value);
+    if (edited.length) props.onChange(edited.reduce((next, [key, value]) => props.write(next, key, value), doc));
+  };
   const linkedDivider = !!props.selection?.props?.dividerStyleRef;
   const sections = styleSections
     .filter((s) => !s.pending && (s.label !== "Positioning" || props.selection) && (!props.sections || props.sections.includes(s.label)))
@@ -117,7 +126,6 @@ export function StyleFields(props: {
     }))
     .filter((s) => s.props.length > 0);
   const position = values[styleKey("position", device)] || inheritedStyle(holder, "position", device) || "static";
-  const listId = `${idPrefix}-spacing`;
   const renderSections = (tab?: StyleTab) => {
     const visible = tab ? sections.filter((s) => s.tab === tab) : sections;
     return visible.map((sec) => {
@@ -136,29 +144,28 @@ export function StyleFields(props: {
             if (inspector) inspector.onView({ folds: { [sec.label]: isOpen } });
             else setLocalFolds((previous) => ({ ...previous, [sec.label]: isOpen }));
           }}>
-          {sec.label === "Spacing" && <>
-            <div className="spacing-modes" role="group" aria-label={text("style.spacing.mode")}>
-              {(["all", "axes", "sides"] as const).map(mode => <button key={mode} type="button"
-                aria-pressed={spacingMode === mode} onClick={() => setSpacingMode(mode)}>
-                {text(mode === "all" ? "style.spacing.all" : mode === "axes" ? "style.spacing.axes" : "style.spacing.sides")}
-              </button>)}
-            </div>
-            {spacingMode !== "all" && <small className="muted">{text(spacingMode === "axes" ? "style.spacing.axesHint" : "style.spacing.sidesHint")}</small>}
-          </>}
+          {n > 0 && inspector && <button type="button" className="property-section-reset" title={text("style.resetSection")}
+            aria-label={`${text("style.resetSection")}: ${sec.message ? text(sec.message) : caption(sec.label)}`}
+            onClick={(event) => {
+              // The button leaves with the last change: keep the section open and the keyboard in it.
+              event.currentTarget.closest("details")?.querySelector("summary")?.focus();
+              inspector.onView({ folds: { [sec.label]: true } });
+              setMany(Object.fromEntries(sec.props.map((p) => [styleKey(p.key, device), ""])));
+            }}><Icon name="undo" size={14} /></button>}
+          {sec.label === "Spacing" && <SpacingBox idPrefix={idPrefix} values={values} device={device} sizes={doc.tokens.spacing ?? []}
+            boxes={(["margin", "padding"] as const).filter((box) => sec.props.some((p) => p.key === box))}
+            rendered={props.rendered && matchesRenderedStyle(holder, "padding", device, props.previewDevice) ? props.rendered.values : undefined}
+            onChange={setMany} />}
           {sec.label === "Positioning" && position !== "static" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
             position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
-          {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} device={device} onChange={changes => {
-            let next = doc;
-            for (const [key, value] of Object.entries(changes)) next = setProp(next, props.path!, key, value);
-            props.onSet("hidden", changes.hidden, next);
-          }} /> : sec.props.filter(p => !p.key.startsWith("offset") || position !== "static").filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
-            spacingMode === "axes" && /[XY]$/.test(p.key) || spacingMode === "sides" && p.kind === "spacing" && !/[XY]$/.test(p.key)).map((p) => {
+          {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} device={device} onChange={setMany} /> :
+            sec.props.filter(p => sec.label !== "Spacing" && (!p.key.startsWith("offset") || position !== "static")).map((p) => {
             const key = styleKey(p.key, device);
             if (props.selection && !supportsInspectorStyle(props.selection, p.key)) {
               return <div className="field compact" key={key}>
                 <span>{caption(p.label)}</span>
                 <small className="muted">{text("style.savedOnSelection", { value: values[key] ?? "" })}</small>
-                <button id={`${idPrefix}-${key}`} type="button" onClick={() => props.onSet(key, "")}>{text("style.resetSaved")}</button>
+                <button id={`${idPrefix}-${key}`} type="button" onClick={() => setOne(key, "")}>{text("style.resetSaved")}</button>
               </div>;
             }
             const previewMatches = matchesRenderedStyle(holder, p.key, device, props.previewDevice);
@@ -172,10 +179,11 @@ export function StyleFields(props: {
                 value={values[key] ?? ""}
                 inherited={inheritedStyle(holder, p.key, device)}
                 rendered={previewMatches ? props.rendered?.values : undefined}
-                spacingList={listId}
                 gradient={!!(values[styleKey("gradientFrom", device)] || values.gradientFrom) &&
                   !!(values[styleKey("gradientTo", device)] || values.gradientTo)}
-                onChange={(v, next) => props.onSet(key, v, next)}
+                onChange={(v, next) => setOne(key, v, next)}
+                origin={inspector && <ValueOrigin label={caption(p.label)} prop={p.key} device={device} values={values}
+                  name={(value) => siteName(doc, p, value) ?? wordFor(value, locale, caption)} onReset={(reset) => setOne(reset, "")} />}
               />
             );
           })}
@@ -214,9 +222,6 @@ export function StyleFields(props: {
       {device === "tablet" && <p className="muted small">{locale === "fr"
         ? "Ces réglages valent aussi pour l’ordinateur, sauf s’il a les siens."
         : "Desktop follows these settings too, unless it has its own."}</p>}
-      <datalist id={listId}>
-        {spacingChoices(doc).map((s) => <option key={s} value={s} />)}
-      </datalist>
       {inspector ? (["layout", "appearance", "motion"] as const).map((tab) => (
         <div key={tab} className="inspector-pane" id={`${inspector.id}-${tab}`} role="tabpanel"
           aria-labelledby={`${inspector.id}-${tab}-tab`} hidden={inspector.view.tab !== tab}>
@@ -260,6 +265,23 @@ export function readableMeasure(value: string): string {
   return value.replace(/\d+\.\d+px/g, length => `${Math.round(parseFloat(length) * 10) / 10}px`);
 }
 
+function wordFor(value: string, locale: "en" | "fr", caption: (value: string) => string) {
+  const label = valueWords[value]?.[locale === "fr" ? 1 : 0] ?? caption(value);
+  return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
+}
+
+/** The name a person gave to a colour, a font or a size of the site. */
+function siteName(doc: Doc, prop: StyleProp, value: string): string | undefined {
+  if (prop.kind === "color") return doc.tokens.colors?.find((item) => item.slug === value)?.name;
+  if (prop.kind === "font") return doc.tokens.fonts?.find((item) => item.slug === value)?.name;
+  if (prop.kind === "fontSize") return doc.tokens.fontSizes?.find((item) => item.slug === value)?.name ?? value;
+  return prop.kind === "enum" ? undefined : value;
+}
+
+// Short settings that belong together share a line.
+const halfWidth = new Set(["boxWidth", "boxHeight", "minWidth", "maxWidth", "minHeight", "maxHeight", "fontSize", "fontWeight", "lineHeight", "letterSpacing",
+  "borderWidth", "borderStyle", "offsetTop", "offsetRight", "offsetBottom", "offsetLeft"]);
+
 function StyleControl(props: {
   prop: StyleProp;
   section: string;
@@ -269,15 +291,12 @@ function StyleControl(props: {
   inherited: string;
   rendered?: Record<string, string>;
   gradient?: boolean;
-  spacingList: string;
+  origin?: ReactNode;
   onChange: (v: string, next?: Doc) => void;
 }) {
   const { prop: p, doc, id, value } = props;
   const { text, caption, locale } = useText();
-  const word = (v: string) => {
-    const label = valueWords[v]?.[locale === "fr" ? 1 : 0] ?? caption(v);
-    return label.charAt(0).toLocaleUpperCase(locale) + label.slice(1);
-  };
+  const word = (v: string) => wordFor(v, locale, caption);
   const def = props.inherited ? text("style.inherited", { value: props.inherited }) : text("style.default");
   const select = (options: { value: string; label: string }[]) => (
     <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
@@ -292,7 +311,7 @@ function StyleControl(props: {
   const raw = props.rendered?.[p.key];
   const measured = raw && readableMeasure(raw);
   let typed = false;
-  const stepper = (kind: MeasurementKind, place?: string, list?: string) => {
+  const stepper = (kind: MeasurementKind, place?: string, sizes?: readonly SiteSize[]) => {
     typed = true;
     let actual = measured;
     if (p.key === "maxWidth" && actual === "none") actual = props.rendered?.boxWidth;
@@ -304,11 +323,9 @@ function StyleControl(props: {
     if (actual) actual = readableMeasure(actual);
     return (
       <MeasurementInput
-        id={id} label={caption(p.label)} kind={kind} value={value} list={list}
+        id={id} label={caption(p.label)} kind={kind} value={value} sizes={sizes}
         allowNegative={p.key.startsWith("margin") || p.key.startsWith("offset") || p.key === "letterSpacing"}
         fallback={props.inherited || actual} place={props.inherited || (measured === "none" ? word("none") : actual && valueWords[actual] ? word(actual) : actual) || place}
-        resolve={(token) => (kind === "box" || p.kind === "spacing" ? doc.tokens.spacing : kind === "fontSize" ? doc.tokens.fontSizes : [])
-          ?.find((size) => size.slug === token)?.value ?? token}
         onChange={props.onChange}
       />
     );
@@ -358,30 +375,19 @@ function StyleControl(props: {
     case "turn":
       control = stepper("turn", "180");
       break;
-    case "spacing":
-      control = stepper("length", text("style.lengthHint"), props.spacingList);
-      break;
     case "fontSize":
-      control = (
-        <>
-          {stepper("fontSize", text("style.fontSizeHint"), `${id}-sizes`)}
-          <datalist id={`${id}-sizes`}>
-            {(doc.tokens.fontSizes ?? []).map((s) => (
-              <option key={s.slug} value={s.slug}>
-                {s.name} ({s.value})
-              </option>
-            ))}
-          </datalist>
-        </>
-      );
+      control = stepper("fontSize", text("style.fontSizeHint"), doc.tokens.fontSizes ?? undefined);
       break;
+    case "spacing":
+      return null; // Edges are edited on the box itself.
     default:
       control = stepper(p.kind, p.kind === "box" ? text("style.boxHint") :
-        p.kind === "number" ? "1.5" : text("style.lengthHint"), p.kind === "box" ? props.spacingList : undefined);
+        p.kind === "number" ? "1.5" : text("style.lengthHint"), p.kind === "box" ? doc.tokens.spacing ?? undefined : undefined);
   }
   return (
-    <div className="field compact">
+    <div className="field compact property-row" data-half={halfWidth.has(p.key) || undefined}>
       <label htmlFor={id}>{caption(p.label)}</label>
+      {props.origin}
       {control}
       {/* A number field already shows the size as its placeholder. */}
       {!value && measured && !measured.startsWith("#") && (!typed || props.inherited) && <small className="muted">{text("style.onCanvas", { value: valueWords[measured] ? word(measured) : measured })}</small>}

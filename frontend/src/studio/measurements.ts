@@ -38,9 +38,30 @@ export function acceptsMeasurement(value: string, kind: MeasurementKind): boolea
   return value.split(/\s+/).every((part) => scalar.test(part) || /^[a-z]/i.test(part));
 }
 
+/** The units a field offers; none for a plain number. */
+export function unitsFor(kind: MeasurementKind): readonly string[] {
+  return kind === "length" || kind === "box" ? ["px", "rem", "em", "%", "vw", "vh", "ch"] : kind === "fontSize" ? ["px", "rem", "em", "%", "vw"] : [];
+}
+
+/** The unit of a single length, or "" for names, plain numbers and lists. */
+export const unitOf = (value: string): string => scalar.exec(value.trim())?.[2] ?? "";
+
+/** The same length in another unit. Only px and rem have a fixed ratio, so a
+ * share of the parent or the window keeps the number, up to the whole of it. */
+export function convertUnit(value: string, unit: string): string | null {
+  const m = scalar.exec(value.trim());
+  if (!m) return null;
+  const from = m[2] ?? "px";
+  if (from === unit) return value.trim();
+  const n = Number(m[1]);
+  const next = from === "px" && unit === "rem" ? n / 16 : from === "rem" && unit === "px" ? n * 16
+    : ["%", "vw", "vh"].includes(unit) ? Math.max(-100, Math.min(100, n)) : n;
+  return `${Math.round(next * 1000) / 1000}${unit}`;
+}
+
 // Nudge numeric values in their current units. A step on a design token is
 // explicit: use its numeric value; typing a token still keeps its link.
-export function stepMeasurement(value: string, direction: 1 | -1, options: StepOptions): string | null {
+export function stepMeasurement(value: string, steps: number, options: StepOptions): string | null {
   const unitless = options.kind === "number" || options.kind === "angle" || options.kind === "turn" || options.kind === "integer";
   const step = (input: string): string | null => {
     const resolved = options.resolve?.(input) ?? input;
@@ -53,9 +74,9 @@ export function stepMeasurement(value: string, direction: 1 | -1, options: StepO
       : options.kind === "number" || ["rem", "em", "ch"].includes(unit) ? 0.1 : 1;
     const lower = options.kind === "angle" ? -180 : options.kind === "integer" ? -9999 : options.allowNegative ? -Infinity : 0;
     const upper = options.kind === "angle" ? 180 : options.kind === "turn" ? 359 : options.kind === "integer" ? 9999 : options.kind === "number" ? 9.9 : Infinity;
-    const next = Math.max(lower, Math.min(upper, n + direction * increment));
+    const next = Math.max(lower, Math.min(upper, n + steps * increment));
     const rounded = Math.round(next * 1000) / 1000;
-    if ((rounded - n) * direction < 0) return null;
+    if ((rounded - n) * steps < 0) return null;
     return `${rounded}${unit}`;
   };
   const base = value.trim();

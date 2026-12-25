@@ -1,4 +1,5 @@
 import type { DNode, Doc, TokenList } from "./doc";
+import { spacingFacets } from "./spacingModel";
 
 // Which node props hold a slug of each token list. Spacing slugs are words
 // of a box value ("md 2rem").
@@ -6,7 +7,7 @@ const tokenProps: Record<TokenList, string[]> = {
   colors: ["background", "color", "borderColor", "markerColor", "gradientFrom", "gradientVia", "gradientTo", "backgroundOverlay", "arrowColor", "activeColor", "lineColor", "toggleColor", "tabsColor", "choiceColor"],
   fonts: ["fontFamily"],
   fontSizes: ["fontSize"],
-  spacing: ["padding", "margin", "borderRadius"],
+  spacing: ["borderRadius", "borderWidth", ...["padding", "margin"].flatMap((box) => ["", ...spacingFacets].map((facet) => box + facet))],
 };
 
 // tokenUses counts what refers to a token: the base style and node props

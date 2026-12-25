@@ -55,6 +55,7 @@ import { ready } from "./ready";
 import { noOutlineFilter, OutlineSearch, PageOutline, type OutlineFilter } from "./Outline";
 import { isPageItem, openItemKey, outlineItems, outlineLanguages, pageShowing, type OutlineItem } from "./outlineItems";
 import { useLive, type LiveProblem } from "./live";
+import { continuesDrag } from "./dragEdit";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
 import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { giveShutdownSaveOpportunity } from "./shutdownSave";
@@ -789,7 +790,8 @@ export function Studio(props: StudioProps) {
     (next: Doc, select?: string) => {
       if (trayWriting.current) return;
       const cur = docRef.current;
-      if (cur) setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
+      // Dragging a number is one change, however many values it passes.
+      if (cur && !continuesDrag()) setPast((p) => [...p.slice(-(HISTORY - 1)), cur]);
       setFuture([]);
       show(next);
       if (select !== undefined) setSelected(select);

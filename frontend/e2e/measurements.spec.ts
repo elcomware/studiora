@@ -21,11 +21,32 @@ test("shows actual canvas measurements and edits dimensions by typing or nudging
   await width.press("Tab");
   await expect(width).toHaveValue("240px");
   await expect(heading).toHaveCSS("width", "240px");
-  await inspector.getByRole("button", { name: "Increase Width", exact: true }).click();
+  await width.press("ArrowUp");
   await expect(width).toHaveValue("241px");
   await expect(heading).toHaveCSS("width", "241px");
-  await inspector.getByRole("button", { name: "Decrease Width", exact: true }).click();
+  await width.press("Shift+ArrowUp");
+  await expect(heading).toHaveCSS("width", "251px");
+  await width.press("Shift+ArrowDown");
+  await width.press("ArrowDown");
   await expect(heading).toHaveCSS("width", "240px");
+
+  // Dragging the label sideways is one change, taken back by one undo.
+  const label = (await inspector.locator('label[for="st-boxWidth"]').boundingBox())!;
+  await page.mouse.move(label.x + 4, label.y + label.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(label.x + 24, label.y + label.height / 2, { steps: 5 });
+  await page.mouse.move(label.x + 44, label.y + label.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(width).toHaveValue("250px");
+  await expect(heading).toHaveCSS("width", "250px");
+  await page.keyboard.press("Control+z");
+  await expect(width).toHaveValue("240px");
+  const unit = inspector.getByRole("combobox", { name: "Unit: Width", exact: true });
+  await unit.selectOption("rem");
+  await expect(width).toHaveValue("15rem");
+  await expect(heading).toHaveCSS("width", "240px");
+  await unit.selectOption("px");
+  await expect(width).toHaveValue("240px");
 
   const height = inspector.locator("#st-boxHeight");
   await height.fill("5rem");
@@ -214,6 +235,53 @@ test("offers styling appropriate to the selected kind", async ({ page }) => {
   await expect(inspector.locator("#st-borderRadius")).toHaveCount(1);
 });
 
+test("marks a changed setting, shows where it comes from and resets it", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Changed marks");
+  await page.locator("iframe.canvas").contentFrame().getByRole("heading", { name: "What we do" }).click();
+  const inspector = page.locator(".inspector");
+  await inspector.getByRole("tab", { name: "Layout" }).click();
+  const marks = inspector.getByRole("button", { name: /^Width: / });
+  await expect(marks).toHaveCount(0);
+  await inspector.locator("#st-boxWidth").fill("240px");
+  await expect(inspector.getByRole("button", { name: "Width: Changed here", exact: true })).toBeVisible();
+  await inspector.locator('[data-breakpoint="desktop"]').click();
+  await expect(marks).toHaveAccessibleName("Width: Comes from All screens");
+  await inspector.locator('[id="st-boxWidth@desktop"]').fill("300px");
+  await expect(marks).toHaveAccessibleName("Width: Changed here");
+  await marks.press("Enter");
+  const origin = inspector.getByRole("group", { name: "Where this comes from" });
+  await expect(origin.locator(".value-origin-row")).toHaveText([/All screens240px/, /Desktop300px/]);
+  await marks.press("Escape");
+  await expect(origin).toHaveCount(0);
+  await expect(marks).toBeFocused();
+  await marks.press("Enter");
+  await origin.getByRole("button", { name: "Reset: Desktop", exact: true }).press("Enter");
+  await expect(inspector.locator('[id="st-boxWidth@desktop"]')).toHaveValue("");
+  await expect(inspector.locator('[id="st-boxWidth@desktop"]')).toBeFocused();
+  await expect(marks).toHaveAccessibleName("Width: Comes from All screens");
+
+  // The panel stays inside the inspector from the second column too.
+  await inspector.locator('[id="st-boxHeight@desktop"]').fill("90px");
+  await inspector.getByRole("button", { name: "Height: Changed here", exact: true }).click();
+  const [panel, body] = await Promise.all([origin.boundingBox(), inspector.boundingBox()]);
+  expect(panel!.x).toBeGreaterThanOrEqual(body!.x);
+  expect(panel!.x + panel!.width).toBeLessThanOrEqual(body!.x + body!.width);
+  await origin.getByRole("button", { name: "Reset: Desktop", exact: true }).click();
+
+  // A whole section goes back at once, for the chosen screen size only.
+  await inspector.locator('[data-breakpoint="all"]').click();
+  await inspector.locator("#st-boxHeight").fill("90px");
+  await inspector.getByRole("button", { name: "Reset this section: Dimensions", exact: true }).click();
+  await expect(inspector.locator("#st-boxWidth")).toHaveValue("");
+  await expect(inspector.locator("#st-boxHeight")).toHaveValue("");
+  await expect(marks).toHaveCount(0);
+  await expect(inspector.locator("summary").filter({ hasText: "Dimensions" })).toBeFocused();
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(inspector.locator("#st-boxWidth")).toHaveValue("240px");
+  await expect(inspector.locator("#st-boxHeight")).toHaveValue("90px");
+});
+
 test("sets independent axes and edges on a button without reloading or changing desktop from Mobile", async ({ page }) => {
   await page.goto("/");
   await createProject(page, "Directional spacing");
@@ -227,14 +295,16 @@ test("sets independent axes and edges on a button without reloading or changing 
   await frame.evaluate((el: HTMLIFrameElement) => Object.assign(el, { beforeSpacing: el.contentDocument }));
   const spacing = inspector.locator("details").filter({ has: page.locator("summary").getByText("Spacing", { exact: true }) });
   if (await spacing.getAttribute("open") === null) await spacing.locator("summary").click();
-  await spacing.getByRole("button", { name: "Axes", exact: true }).click();
-  await spacing.getByRole("combobox", { name: "Padding horizontal", exact: true }).fill("24");
-  await spacing.getByRole("combobox", { name: "Padding vertical", exact: true }).fill("10");
+  await spacing.getByRole("button", { name: "Opposite sides", exact: true }).click();
+  await spacing.getByRole("textbox", { name: "Padding right", exact: true }).fill("24");
+  await spacing.getByRole("textbox", { name: "Padding top", exact: true }).fill("10");
+  await expect(spacing.getByRole("textbox", { name: "Padding left", exact: true })).toHaveValue("24px");
+  await expect(spacing.getByRole("textbox", { name: "Padding bottom", exact: true })).toHaveValue("10px");
   await expect(button).toHaveCSS("padding-right", "24px");
   await expect(button).toHaveCSS("padding-top", "10px");
-  await spacing.getByRole("button", { name: "Sides", exact: true }).click();
-  await spacing.getByRole("combobox", { name: "Padding left", exact: true }).fill("30");
-  await spacing.getByRole("combobox", { name: "Margin left", exact: true }).fill("17");
+  await spacing.getByRole("button", { name: "Each side", exact: true }).click();
+  await spacing.getByRole("textbox", { name: "Padding left", exact: true }).fill("30");
+  await spacing.getByRole("textbox", { name: "Margin left", exact: true }).fill("17");
   await expect(button).toHaveCSS("padding-left", "30px");
   await expect(button).toHaveCSS("padding-right", "24px");
   await expect(frame.contentFrame().locator(".buttons").filter({ has: button })).toHaveCSS("margin-left", "17px");
@@ -242,15 +312,14 @@ test("sets independent axes and edges on a button without reloading or changing 
   const device = page.locator(".device-tabs");
   await device.getByRole("button", { name: "Mobile", exact: true }).click();
   await inspector.locator('[data-breakpoint="mobile"]').click();
-  await expect(spacing.getByRole("combobox", { name: "Padding left", exact: true })).toHaveAttribute("placeholder", "30px");
-  await spacing.getByRole("combobox", { name: "Padding left", exact: true }).fill("12");
+  await expect(spacing.getByRole("textbox", { name: "Padding left", exact: true })).toHaveAttribute("placeholder", "30px");
+  await spacing.getByRole("textbox", { name: "Padding left", exact: true }).fill("12");
   await expect(button).toHaveCSS("padding-left", "12px");
   await expect(button).toHaveCSS("padding-right", "24px");
   await device.getByRole("button", { name: "Desktop", exact: true }).click();
   await expect(button).toHaveCSS("padding-left", "30px");
   await inspector.locator('[data-breakpoint="all"]').click();
-  await spacing.getByRole("button", { name: "Axes", exact: true }).click();
-  const horizontal = spacing.getByRole("combobox", { name: "Padding horizontal", exact: true });
+  const horizontal = spacing.getByRole("textbox", { name: "Padding right", exact: true });
   await horizontal.fill("28");
   await horizontal.press("Tab");
   await expect(button).toHaveCSS("padding-right", "28px");

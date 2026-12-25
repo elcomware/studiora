@@ -646,7 +646,7 @@ const captions: Record<string, string> = {
   "Font family": "Famille de polices",
   "Font size": "Taille de police",
   "Font weight": "Graisse de la police",
-  "Letter spacing": "Approche des caractères",
+  "Letter spacing": "Interlettrage",
   "Hide on this device": "Masquer sur cet appareil",
   Horizontal: "Horizontal",
   Vertical: "Vertical",
