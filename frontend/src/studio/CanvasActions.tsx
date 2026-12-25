@@ -35,7 +35,7 @@ export function CanvasActions({ path, onAdd, onDelete, onMove, onDragStart, onDr
 }
 
 
-const contextKeys: Record<string, string> = { copy: "Ctrl+C", paste: "Ctrl+V" };
+const contextKeys: Record<string, string> = { copy: "Ctrl+C", paste: "Ctrl+V", "paste-after": "Ctrl+Shift+V" };
 
 export type CanvasContext = { path: string; x: number; y: number };
 

@@ -64,9 +64,11 @@ export function visibleRibbonTabs(tabs: Tab[], active: string): Tab[] {
   const contextual = available.filter((tab) => tab.contextual &&
     tab.groups.some((group) => !group.hidden && group.commands.length > 0));
   const current = contextual.find((tab) => tab.id === active);
+  // Text in a header or footer keeps its Editor beside the region's own tab.
+  const room = contextual.some((tab) => tab.id === "editor") && contextual.some((tab) => ["header", "sidebar", "footer", "slideshow"].includes(tab.id)) ? 3 : 2;
   const chosen = current
-    ? [current, ...contextual.filter((tab) => tab !== current).slice(0, 1)]
-    : contextual.slice(0, 2);
+    ? [current, ...contextual.filter((tab) => tab !== current).slice(0, room - 1)]
+    : contextual.slice(0, room);
   return available.filter((tab) => !tab.contextual || chosen.includes(tab));
 }
 

@@ -240,7 +240,7 @@ func (w *blockWriter) table(n design.Node) { w.tableWithClass(n, "") }
 
 func (w *blockWriter) tableWithClass(n design.Node, extra string) {
 	attrs := map[string]any{"hasFixedLayout": false}
-	classes := strings.TrimSpace(join(classed(n, attrs), extra))
+	classes := strings.TrimSpace(join(join(classed(n, attrs), stylecss.TableLinesClass(n)), extra))
 	if classes != "" {
 		attrs["className"] = classes
 	}

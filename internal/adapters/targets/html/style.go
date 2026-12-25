@@ -264,6 +264,9 @@ body > :not(.skip-link) + *,
 }
 `)
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+	if d.Any(func(n design.Node) bool { return stylecss.TableLinesClass(n) != "" }) {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.TableLinesCSS)
+	}
 	if d.FiltersCards() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, cardfilter.CSS)
 	}
@@ -322,6 +325,12 @@ body > :not(.skip-link) + *,
 		".studiora-width-content", ".studiora-width-wide", ".studiora-width-full", "--content-width", "--wide-width",
 	))
 	elementRules(&b, t, preview)
+	if d.Any(stylecss.StylesToggles) {
+		o := styleOptions(preview)
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n@layer %s {\n", layerBase, o.ToggleCSS(t), layerElements)
+		o.ToggleDefaults(&b, t)
+		b.WriteString("}\n")
+	}
 	b.WriteString(stylecss.WaveDividerCSS(".separator:where(.is-style-wave)"))
 	nodeRules(&b, d, preview)
 	if d.UsesSpannedGrid() && d.UsesGridFollow() {

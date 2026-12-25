@@ -380,7 +380,9 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   }
   if (!list) return null;
   const at = index === undefined ? list.length : Math.max(0, Math.min(index, list.length));
-  list.splice(at, 0, detachImageTextSequence(clone(node)));
+  const added = detachImageTextSequence(clone(node));
+  dropAnchors(added, anchorsIn(doc, into));
+  list.splice(at, 0, added);
   return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes, at] }) };
 }
 
@@ -523,6 +525,30 @@ export function parentOf(path: string): string {
   return formatPath({ ...p, indexes: p.indexes.slice(0, -1) });
 }
 
+// dropAnchors removes the anchors of a copy, all or only those `taken` in
+// the place it goes to: an anchor names one element of a page.
+function dropAnchors(node: DNode, taken?: Set<string>) {
+  const anchor = node.props?.anchor;
+  if (anchor && (!taken || taken.has(anchor))) {
+    delete node.props!.anchor;
+    if (node.type === "list") for (const key in node.props) if (key.startsWith("visitor")) delete node.props[key];
+  }
+  node.children?.forEach(child => dropAnchors(child, taken));
+}
+
+/** The anchors one page, part or template uses, without the element at `except`. */
+export function anchorsIn(doc: Doc, path: string, except = ""): Set<string> {
+  const p = parsePath(path), out = new Set<string>();
+  if (!p) return out;
+  const own = except ? getNode(doc, except) : undefined;
+  const walk = (nodes: DNode[] | null | undefined) => nodes?.forEach(node => {
+    if (node.props?.anchor && node !== own) out.add(node.props.anchor);
+    walk(node.children);
+  });
+  walk(nodesInScope(doc, p));
+  return out;
+}
+
 // duplicate inserts a copy of a node right after it.
 export function duplicate(doc: Doc, path: string, emptyRow = false): { doc: Doc; path: string } | null {
   const p = movePath(path);
@@ -534,14 +560,7 @@ export function duplicate(doc: Doc, path: string, emptyRow = false): { doc: Doc;
   if (emptyRow) copy.children?.forEach(cell => { cell.children = []; });
   // A link keeps pointing to the original. Copied list items retain category
   // labels, but their controls stay off until the author assigns a new anchor.
-  const resetAnchors = (node: DNode) => {
-    if (node.props?.anchor) {
-      delete node.props.anchor;
-      if (node.type === "list") for (const key in node.props) if (key.startsWith("visitor")) delete node.props[key];
-    }
-    node.children?.forEach(resetAnchors);
-  };
-  resetAnchors(copy);
+  dropAnchors(copy);
   return insert(doc, parentOf(path), copy, p.indexes[p.indexes.length - 1] + 1);
 }
 
@@ -578,6 +597,20 @@ export function insertNear(doc: Doc, selected: string, fallback: string, node: D
     if (allowed(parentType)) return insert(doc, parent, node, p.indexes[p.indexes.length - 1] + 1);
   }
   return insert(doc, fallback, node);
+}
+
+// insertAfter adds a node beside the selected element, or beside the nearest
+// element around it that may have such a neighbour.
+export function insertAfter(doc: Doc, selected: string, node: DNode): { doc: Doc; path: string } | null {
+  for (let path = selected; path.includes("/"); path = parentOf(path)) {
+    const p = parsePath(path);
+    if (!p?.indexes.length || !getNode(doc, path)) return null;
+    const parent = parentOf(path), type = getNode(doc, parent)?.type;
+    if (!insertable(doc, p.scope, type).some(s => s.type === node.type)) continue;
+    const added = insert(doc, parent, node, p.indexes[p.indexes.length - 1] + 1);
+    if (added) return added;
+  }
+  return null;
 }
 
 export function slugify(s: string): string {
@@ -1863,6 +1896,13 @@ export const specs: Spec[] = [
       { key: "open", label: "Default state on the site", kind: "select", options: [
         { value: "", label: "Collapsed" }, { value: "true", label: "Expanded" },
       ] },
+      { key: "toggleStyle", label: "Toggle looks like", kind: "select", options: [
+        { value: "", label: "Plain words" }, { value: "fill", label: "Filled button" }, { value: "outline", label: "Outlined button" },
+      ] },
+      { key: "toggleMark", label: "Toggle mark", kind: "select", options: [
+        { value: "", label: "Solid triangle" }, { value: "arrow", label: "Thin arrow" }, { value: "plus", label: "Plus and minus" },
+        { value: "play", label: "Play sign" }, { value: "none", label: "None" },
+      ] },
     ],
     make: () => ({ type: "details", props: { summary: "More information" },
       children: [{ type: "paragraph", props: { text: "Add your expanded content here." } }] }),
@@ -1980,6 +2020,10 @@ export const specs: Spec[] = [
           { value: "true", label: "Yes" },
         ],
       },
+      { key: "lines", label: "Lines", kind: "select", options: [
+        { value: "", label: "Around every cell" }, { value: "rows", label: "Between rows only" }, { value: "none", label: "None" },
+      ] },
+      { key: "lineColor", label: "Line colour", kind: "color" },
     ],
     make: () => ({
       type: "table",

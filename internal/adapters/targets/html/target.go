@@ -704,7 +704,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		r.list(np, n, m, sc)
 	case design.NodeDetails:
 		state := r.faq.details(question, n)
-		r.w("<details%s%s%s><summary>%s</summary>", classAttr("studiora-details", sc), m, state, esc(n.Prop("summary")))
+		r.w("<details%s%s%s><summary>%s</summary>", classAttr("studiora-details", sc, stylecss.ToggleClass(n)), m, state, esc(n.Prop("summary")))
 		r.nodes(np, n.Children)
 		r.w("</details>")
 	case design.NodeQuote:

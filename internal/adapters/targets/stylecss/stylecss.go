@@ -61,7 +61,7 @@ func styled(n design.Node, key string) bool {
 	if Styled(key) {
 		return true
 	}
-	return key == "arrowColor" && n.Type == design.NodeSlideshow || key == "activeColor" && n.Type == design.NodeMenu || (key == "gap" && n.Type == design.NodeColumns || key == "width" && n.Type == design.NodeImage) && n.VariesPerDevice(key)
+	return key == "arrowColor" && n.Type == design.NodeSlideshow || key == "activeColor" && n.Type == design.NodeMenu || key == "lineColor" && n.Type == design.NodeTable || (key == "gap" && n.Type == design.NodeColumns || key == "width" && n.Type == design.NodeImage) && n.VariesPerDevice(key)
 }
 
 // Class is the class carrying n's style, or "" when it has none.
@@ -184,6 +184,8 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			out = append(out, "align-self: "+justifyValue(v))
 		case "activeColor":
 			out = append(out, "--menu-active: "+o.Vars.Color(v))
+		case "lineColor":
+			out = append(out, "--table-line: "+o.Vars.Color(v))
 		case "arrowColor":
 			out = append(out, "--arrow-color: "+o.Vars.Color(v))
 		case "slidesShown":

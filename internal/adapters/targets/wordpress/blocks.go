@@ -299,7 +299,10 @@ func (w *blockWriter) node(n design.Node) {
 		if n.Prop("open") == "true" {
 			attrs["showContent"], state = true, " open"
 		}
-		c := classed(n, attrs)
+		c := strings.TrimSpace(join(classed(n, attrs), stylecss.ToggleClass(n)))
+		if c != "" {
+			attrs["className"] = c
+		}
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("details", attrs)
 		w.raw(`<details class="` + join("wp-block-details", c) + `"` + id + state + `><summary>` + esc(n.Prop("summary")) + `</summary>`)

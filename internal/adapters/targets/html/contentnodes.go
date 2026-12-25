@@ -161,7 +161,7 @@ func (r *renderer) pricing(p design.PricingComparison) {
 }
 
 func (r *renderer) tableMarkup(np string, n design.Node, m, sc, video string, pricing bool) {
-	r.w("<figure%s%s><table>", classAttr("table", sc, backgroundVideoClass(video)), m)
+	r.w("<figure%s%s><table>", classAttr("table", sc, stylecss.TableLinesClass(n), backgroundVideoClass(video)), m)
 	if c := n.Prop("caption"); c != "" {
 		r.w("<caption>%s</caption>", esc(c))
 	}
