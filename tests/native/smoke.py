@@ -15,6 +15,9 @@ from urllib.request import Request, build_opener
 import pyatspi
 
 from live_edit_probe import LoopbackRedirect, has_guest_heading, saved_heading_revision, same_loopback_origin
+import webkit_roles
+
+webkit_roles.install()
 
 DESKTOP = pyatspi.Registry.getDesktop(0)
 PROJECT = "Studiora Native Bakery"
