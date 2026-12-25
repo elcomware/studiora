@@ -1567,8 +1567,9 @@ function baseTabs(ctx: TabContext): Tab[] {
               run: async () => {
                 const from = ctx.clipboard;
                 if (!from) return;
-                const { pasteLook } = await import("./pasteLook");
-                if (!ctx.latestDoc || ctx.latestDoc() === doc) ctx.edit(pasteLook(doc, selected, from), selected);
+                const { pasteLookLatest } = await import("./pasteLook");
+                const next = pasteLookLatest(ctx.latestDoc?.() ?? doc, doc, selected, from);
+                if (next) ctx.edit(next, selected);
               },
             },
             {

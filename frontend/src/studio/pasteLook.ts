@@ -1,4 +1,4 @@
-import { getNode, setProp, type DNode, type Doc } from "./doc";
+import { getNode, sameNode, setProp, type DNode, type Doc } from "./doc";
 import { supportsInspectorStyle } from "./inspectorCapabilities";
 import { styleSections } from "./styles";
 
@@ -20,4 +20,11 @@ export function pasteLook(doc: Doc, path: string, from: DNode): Doc {
   for (const key of Object.keys(node.props ?? {})) if (belongs(key) && !from.props?.[key]) next = setProp(next, path, key, "");
   for (const [key, value] of Object.entries(from.props ?? {})) if (value && belongs(key)) next = setProp(next, path, key, value);
   return next;
+}
+
+/** Pastes into the newest design: a save may have replaced the one the command
+ * was built from. Null when the element is no longer the chosen one. */
+export function pasteLookLatest(latest: Doc, shown: Doc, path: string, from: DNode): Doc | null {
+  const node = getNode(latest, path);
+  return node && sameNode(node, getNode(shown, path)) ? pasteLook(latest, path, from) : null;
 }
