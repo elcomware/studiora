@@ -1,5 +1,5 @@
-.container-picker { container-type: inline-size; display: grid; gap: 20px; }
-.container-picker h3 { margin: 0 0 10px; font-size: 13.5px; }
+.container-picker { container-type: inline-size; display: grid; gap: 14px; }
+.container-picker h3 { margin: 0 0 7px; font-size: 13.5px; }
 .container-picker-target { margin: 0; color: var(--muted); font-size: 12px; }
 .container-picker-layouts {
   display: grid;
@@ -14,10 +14,10 @@
 }
 .container-picker-layouts button {
   display: grid;
-  gap: 9px;
-  min-block-size: 56px;
+  gap: 6px;
+  min-block-size: 46px;
   min-inline-size: 0;
-  padding: 10px 12px;
+  padding: 7px 12px 8px;
   text-align: start;
   align-content: center;
   overflow-wrap: anywhere;
@@ -28,9 +28,9 @@
 }
 .container-picker-picture { fill: var(--accent); opacity: .85; }
 .container-picker-page { fill: var(--bg); stroke: var(--line); }
-.container-picker-diagram { display: flex; gap: 4px; block-size: 22px; }
+.container-picker-diagram { display: flex; gap: 4px; block-size: 15px; }
 .container-picker-diagram span { flex-basis: 0; border-radius: 3px; background: var(--accent); opacity: .78; }
-.container-picker .custom-columns { margin-block: 14px 0; }
+.container-picker .custom-columns { margin-block: 8px 0; }
 
 .grid-size-picker { display: grid; justify-items: start; gap: .65rem; }
 .grid-size-picker h3, .grid-size-picker p { margin: 0; }
