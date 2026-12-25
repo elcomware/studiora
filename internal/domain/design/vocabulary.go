@@ -145,7 +145,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
-	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor", "panelBackdrop", "itemGap"}, Allowed: map[string][]string{
+	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor", "panelBackdrop", "panelPlacement", "itemGap"}, Allowed: map[string][]string{
 		"menuDisplay": {"", "resources"},
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
@@ -158,6 +158,9 @@ var Vocabulary = map[NodeType]Spec{
 		"activeStyle": {"", "line", "bold"},
 		// panelBackdrop dims the page behind an open Mega panel.
 		"panelBackdrop": {"", "dim"},
+		// panelPlacement hangs Mega panels from the header around the menu
+		// instead of the menu words; "window" also makes them as wide.
+		"panelPlacement": {"", "header", "window"},
 	}},
 	NodeSiteLogo:    {Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},

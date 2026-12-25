@@ -60,6 +60,10 @@ older builds then reject the project rather than drop the setting.
 - *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
   between top-level items.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
+- *Mega panel placement.* `panelPlacement: "header"` opens a menu's Mega
+  panels under the header around it instead of under the menu words;
+  `"window"` also makes them as wide as that header, with their columns kept
+  to the wide width. A menu outside a header keeps the usual place.
 - *Filter by label.* A `group` with `filterCards: "true"` gives visitors one
   button per label of its direct children, plus a first button (`filterAll`,
   or the page language's word). Any node may carry `filterLabels`: up to 8

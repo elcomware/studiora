@@ -162,8 +162,9 @@ export default function NodeInspector(props: {
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
-    !(resourceMenu && ["activeStyle", "activeColor", "panelBackdrop", "orientation", "overlay", "itemGap", "submenu"].includes(field.key)) &&
+    !(resourceMenu && ["activeStyle", "activeColor", "panelBackdrop", "panelPlacement", "orientation", "overlay", "itemGap", "submenu"].includes(field.key)) &&
     !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
+    !(node.type === "menu" && field.key === "panelPlacement" && node.props?.submenu !== "mega") &&
     field.key !== "captionFixedBackground" &&
     // Dimensions sizes a photo per device; an older single width stays editable.
     !(ready.boxStyles && node.type === "image" && field.key === "width" && !node.props?.width) &&

@@ -17,12 +17,12 @@ func TestMegaPanelColumnsAndPageOwnership(t *testing.T) {
 		Items: []design.MenuItem{{Label: "First", URL: "/first/"}, {Label: "Wells", URL: "/wells/", GroupTitle: "Water", Description: "Repairs"}}}}
 	d.Pages[0].BelongsTo = about
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeMenu, Props: map[string]string{
-		"menu": d.Menus[0].ID, "overlay": "never", "submenu": "mega", "panelBackdrop": "dim"}})
+		"menu": d.Menus[0].ID, "overlay": "never", "submenu": "mega", "panelBackdrop": "dim", "panelPlacement": "window"}})
 	src := ports.Source{Design: d, Assets: map[string][]byte{"card.webp": []byte("art")}}
 	b := compile(t, src)
 	body := string(b.Files["site/index.html"])
 	for _, want := range []string{
-		`studiora-mega-menu studiora-mega-dim`,
+		`studiora-mega-menu studiora-mega-header studiora-mega-window studiora-mega-dim`,
 		`<li class="has-studiora-mega studiora-mega-sections"><a href="about/" aria-current="true">Work</a>`,
 		// Without a heading of its own the panel uses the item's label.
 		`<li class="studiora-mega-intro studiora-menu-described"><a href="about/"><span class="studiora-mega-title">Work</span><span class="menu-item-description">Clean &amp; green</span></a><ul><li><a href="about/">See all</a></li></ul></li>`,
@@ -34,7 +34,7 @@ func TestMegaPanelColumnsAndPageOwnership(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	if css := string(b.Files["site/studiora.css"]); !strings.Contains(css, "200vmax") || !strings.Contains(css, ".studiora-mega-feature") ||
+	if css := string(b.Files["site/studiora.css"]); !strings.Contains(css, "200vmax") || !strings.Contains(css, "header:has(.studiora-mega-header)") || !strings.Contains(css, ".studiora-mega-feature") ||
 		// A tall phone menu scrolls; wrapping would push its items off the side.
 		!strings.Contains(css, "z-index: 30; flex-direction: column; flex-wrap: nowrap;") {
 		t.Error("the stylesheet lacks the panel rules")

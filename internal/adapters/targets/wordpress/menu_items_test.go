@@ -18,7 +18,7 @@ func TestMegaPanelColumnsStayCoreNavigationBlocks(t *testing.T) {
 		Items: []design.MenuItem{{Label: "Wells", URL: "/wells/", GroupTitle: "Water", Description: "Repairs"}}}}
 	d.Pages[0].BelongsTo = about.ID
 	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeMenu, Props: map[string]string{
-		"menu": d.Menus[0].ID, "submenu": "mega", "panelBackdrop": "dim", "activeStyle": "line"}})
+		"menu": d.Menus[0].ID, "submenu": "mega", "panelBackdrop": "dim", "panelPlacement": "header", "activeStyle": "line"}})
 	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Name: "Bakery", Slug: "my-site", Design: d, Assets: map[string][]byte{"card.webp": []byte("art")}})
 	if err != nil {
 		t.Fatal(err)
@@ -27,9 +27,9 @@ func TestMegaPanelColumnsStayCoreNavigationBlocks(t *testing.T) {
 	part := string(files["my-site/parts/"+d.Parts[0].ID+".html"])
 	checkBlocks(t, "part", part)
 	for _, want := range []string{
-		`studiora-mega-menu studiora-mega-dim menu-active`,
+		`studiora-mega-menu studiora-mega-dim studiora-mega-header menu-active`,
 		`"className":"studiora-mega-sections"`,
-		`"className":"studiora-mega-intro studiora-menu-described","description":"Clean","kind":"custom","label":"Our work"`,
+		`"className":"studiora-mega-intro studiora-menu-elsewhere studiora-menu-described","description":"Clean","kind":"custom","label":"Our work"`,
 		`"className":"studiora-mega-group","kind":"custom","label":"Water"`,
 		`"className":"studiora-menu-described","description":"Repairs"`,
 		`"className":"studiora-mega-feature studiora-menu-panel-`,

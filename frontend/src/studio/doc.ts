@@ -1726,6 +1726,9 @@ export const specs: Spec[] = [
         { value: "", label: "Colour only" }, { value: "line", label: "Line underneath" }, { value: "bold", label: "Bold" },
       ] },
       { key: "activeColor", label: "Active item colour", kind: "color" },
+      { key: "panelPlacement", label: "Mega panels open", kind: "select", options: [
+        { value: "", label: "Under the menu words" }, { value: "header", label: "Under the header" }, { value: "window", label: "Under the header, full width" },
+      ] },
       { key: "panelBackdrop", label: "Behind a Mega panel", kind: "select", options: [
         { value: "", label: "Unchanged" }, { value: "dim", label: "Dim the page" },
       ] },

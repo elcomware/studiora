@@ -215,6 +215,9 @@ func menuPanelCSS(d *design.Document) string {
 			".menu.menu-active-line .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel { margin-block-start: .4rem; }\n" +
 			".menu-active-line:not(.is-vertical) .menu-bar > ul > li:not(.has-studiora-mega):has(> ul) { padding-block-end: .4rem; margin-block-end: -.4rem; }\n"
 	}
+	if d.PlacesPanelsUnderHeader() {
+		css += stylecss.MegaPlaceCSS(".menu-bar > ul > .has-studiora-mega", " .studiora-mega-panel.studiora-mega-panel.studiora-mega-panel", "var(--wide-width)")
+	}
 	if d.DimsBehindPanels() {
 		css += stylecss.MegaDimCSS(megaSelectors)
 	}

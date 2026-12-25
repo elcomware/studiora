@@ -517,6 +517,7 @@ func (w *blockWriter) menu(n design.Node) {
 		if n.Prop("panelBackdrop") == "dim" {
 			attrs["className"] = megaMenuClass + " " + stylecss.MegaDim
 		}
+		attrs["className"] = join(attrs["className"].(string), stylecss.MegaPlaceClass(n))
 	}
 	if active := stylecss.MenuActiveClass(n); active != "" {
 		mega, _ := attrs["className"].(string)

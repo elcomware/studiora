@@ -26,7 +26,10 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Mega panels** can hold a heading, an introduction and an overview link, named
   groups, a line under each link and a captioned picture that opens a page, and
   can dim the page behind them. A click elsewhere closes the panel, so two never
-  overlap. A page outside the menu can name the page it belongs to.
+  overlap. A page outside the menu can name the page it belongs to. Panels can
+  open under the whole header, or span it.
+- **Cards** in a group can carry labels, and visitors filter them with one button
+  per label. Without JavaScript every card stays visible.
 - **Borders** can sit on chosen edges only.
 - **Words** inside a text can take another font, size or weight. The Editor tab
   now acts on the words selected on the page, and writing on the page keeps the

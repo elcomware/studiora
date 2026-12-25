@@ -33,7 +33,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeGroup:
 		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != ""
 	case NodeMenu:
-		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
+		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
 			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""

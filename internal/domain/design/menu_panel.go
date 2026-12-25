@@ -154,6 +154,13 @@ func (d Document) UsesMenuDescriptions() bool {
 // UsesMenuSections reports any panel laid out in columns.
 func (d Document) UsesMenuSections() bool { return d.anyMenuItem(MenuItem.PanelSections) }
 
+// PlacesPanelsUnderHeader reports a menu whose Mega panels hang from the header.
+func (d Document) PlacesPanelsUnderHeader() bool {
+	return d.anyDesignNode(func(n Node) bool {
+		return n.Type == NodeMenu && n.Prop("submenu") == "mega" && n.Prop("panelPlacement") != ""
+	}, false)
+}
+
 // DimsBehindPanels reports a menu that shades the page behind an open panel.
 func (d Document) DimsBehindPanels() bool {
 	return d.anyDesignNode(func(n Node) bool { return n.Type == NodeMenu && n.Prop("panelBackdrop") == "dim" }, false)
