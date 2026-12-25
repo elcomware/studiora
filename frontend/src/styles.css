@@ -64,7 +64,8 @@ code { font-size: 12px; background: #f5f5f4; padding: 2px 6px; border-radius: 4p
 .banner.ok { background: var(--ok); }
 
 .field { display: flex; flex-direction: column; gap: 6px; }
-.field input { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
+/* A checkbox or radio keeps its own size: stretched like a writing field, it covers its label. */
+.field input:not(:where([type="checkbox"], [type="radio"])) { font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); }
 .choices { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .choices legend { margin-bottom: 8px; font-weight: 600; }
 .choice { display: flex; gap: 8px; align-items: center; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
@@ -81,7 +82,7 @@ code { font-size: 12px; background: #f5f5f4; padding: 2px 6px; border-radius: 4p
 .panel-footer { margin-top: 40px; }
 
 /* ---- Shared bits ---- */
-select, textarea, .field input { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); width: 100%; }
+select, textarea, .field input:not(:where([type="checkbox"], [type="radio"])) { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--text); width: 100%; }
 .grow { flex: 1; }
 .badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--hover); color: var(--accent); white-space: nowrap; }
 .badge.ok { background: var(--ok); color: #166534; }
@@ -247,7 +248,7 @@ h4.section-label { margin: 12px 0 0; }
 .asset-name { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .asset-grid .tool-row button { padding: 3px 8px; font-size: 12px; }
 .image-field { display: flex; flex-direction: column; gap: 6px; }
-.image-field input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.image-field input:not(:where([type="checkbox"], [type="radio"])) { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .image-thumb { max-width: 100%; max-height: 120px; object-fit: contain; align-self: flex-start; border: 1px solid var(--line); border-radius: 4px; }
 .inspector-body > button.link, .inspector > button.link { align-self: flex-start; text-align: left; }
 
@@ -256,7 +257,7 @@ h4.section-label { margin: 12px 0 0; }
 .style-editor details { border-bottom: 1px solid var(--line); padding: 2px 0 8px; display: flex; flex-direction: column; gap: 8px; }
 .style-editor details > .field { margin-top: 8px; }
 .style-editor summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 4px 0; }
-.style-editor input { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.style-editor input:not(:where([type="checkbox"], [type="radio"])) { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .device-switch { display: inline-flex; }
 .device-switch button { border-radius: 0; margin-left: -1px; padding: 4px 10px; font-size: 12px; }
 .device-switch button:first-child { border-radius: 6px 0 0 6px; }
@@ -322,7 +323,7 @@ button:active:not(:disabled) { background: var(--pressed); border-color: var(--p
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 button.primary:hover:not(:disabled) { background: #283593; border-color: #283593; }
 button.link:hover:not(:disabled) { background: none; color: var(--accent); }
-select, textarea, .field input { padding: 4px 6px; border-color: #c8c8c8; }
+select, textarea, .field input:not(:where([type="checkbox"], [type="radio"])) { padding: 4px 6px; border-color: #c8c8c8; }
 .badge { border-radius: 2px; background: var(--hover); }
 .row.active, .cmd-results li[aria-selected="true"] { background: var(--pressed); }
 .modal { border-radius: 2px; box-shadow: 0 8px 28px rgba(0,0,0,.22); }
