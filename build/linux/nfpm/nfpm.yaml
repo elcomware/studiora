@@ -63,8 +63,7 @@ depends:
 
 # Distribution-specific overrides for different package formats
 overrides:
-  # Fedora and openSUSE name these packages differently, but both provide
-  # the library names.
+  # Named by library, because rpm systems name the packages differently.
   rpm:
     depends:
       - libgtk-4.so.1()(64bit)

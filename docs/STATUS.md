@@ -265,6 +265,23 @@ workflow, not on a person's own computer:
 Not proven: macOS before 15, Windows 10, the disk image's look in Finder, the
 folder chooser, and live preview inside the installed Mac and Windows windows.
 
+## Linux packages for more systems (25 December 2026)
+
+The installed-alpha workflow installs each package on a clean image with that
+system's own package manager, checks that every library is present, then edits
+a project with real keys, closes, reopens and finds the edit:
+
+- **Current build** (GTK 4): deb on Debian 13 and Ubuntu 26.04, rpm on Fedora 45,
+  Arch package on Arch Linux. Ubuntu 24.04 has its own full job.
+- **Older build** (GTK 3): deb on Ubuntu 22.04, which Linux Mint 21 is based on,
+  and Debian 12. Wails supports GTK 3 only through 3.0.x.
+
+These are containers: no real desktop session, menus or graphics card. Linux
+Mint 21 itself was not run. The older deb has no AppArmor profile.
+
+Left for later: openSUSE. The rpm installs there and finds its libraries, but
+the window was not tested because the test tools would not install.
+
 ## Linux test package (24 December 2026)
 
 First deb for the owner to try, version `0.1.1+test1-1`, built at `14cb930`

@@ -330,7 +330,7 @@ jobs:
             tags: production
             config: build/linux/nfpm/nfpm.yaml
             formats: deb rpm archlinux
-            targets: debian:13=deb ubuntu:26.04=deb fedora:latest=rpm opensuse/tumbleweed=rpm archlinux:latest=pkg.tar.zst
+            targets: debian:13=deb ubuntu:26.04=deb fedora:latest=rpm archlinux:latest=pkg.tar.zst
           - build: older
             runner: ubuntu-22.04
             libraries: libgtk-3-dev libwebkit2gtk-4.1-dev
