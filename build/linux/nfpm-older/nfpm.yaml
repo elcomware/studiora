@@ -1,0 +1,54 @@
+# The GTK 3 build (-tags "production gtk3") for Debian-based systems whose
+# GTK 4 is too old: Ubuntu 22.04, Linux Mint 21, Debian 12 and LMDE 6. Build it
+# on Ubuntu 22.04, or it will ask for a newer C library than they have.
+# Wails keeps this stack only through 3.0.x, so newer systems get ../nfpm.
+name: "studiora"
+arch: ${GOARCH}
+platform: "linux"
+version: "0.1.1"
+section: "default"
+priority: "extra"
+maintainer: "Elcomware Inc. <173470607+elcomware@users.noreply.github.com>"
+description: "Studiora visual website and CMS theme builder"
+vendor: "Elcomware Inc."
+homepage: "https://github.com/elcomware/studiora"
+license: "MIT"
+release: "1"
+
+contents:
+  - src: "./bin/studiora"
+    dst: "/usr/local/bin/studiora"
+  # One picture per size, without the wide margin of build/appicon.png.
+  - src: "./build/linux/icons/16.png"
+    dst: "/usr/share/icons/hicolor/16x16/apps/studiora.png"
+  - src: "./build/linux/icons/22.png"
+    dst: "/usr/share/icons/hicolor/22x22/apps/studiora.png"
+  - src: "./build/linux/icons/24.png"
+    dst: "/usr/share/icons/hicolor/24x24/apps/studiora.png"
+  - src: "./build/linux/icons/32.png"
+    dst: "/usr/share/icons/hicolor/32x32/apps/studiora.png"
+  - src: "./build/linux/icons/48.png"
+    dst: "/usr/share/icons/hicolor/48x48/apps/studiora.png"
+  - src: "./build/linux/icons/64.png"
+    dst: "/usr/share/icons/hicolor/64x64/apps/studiora.png"
+  - src: "./build/linux/icons/96.png"
+    dst: "/usr/share/icons/hicolor/96x96/apps/studiora.png"
+  - src: "./build/linux/icons/128.png"
+    dst: "/usr/share/icons/hicolor/128x128/apps/studiora.png"
+  - src: "./build/linux/icons/256.png"
+    dst: "/usr/share/icons/hicolor/256x256/apps/studiora.png"
+  - src: "./build/linux/icons/512.png"
+    dst: "/usr/share/icons/hicolor/512x512/apps/studiora.png"
+  # The file name is the application id, so every desktop finds the icon of the
+  # running window.
+  - src: "./build/linux/desktop"
+    dst: "/usr/share/applications/com.elcomware.studiora.desktop"
+
+depends:
+  - libc6 (>= 2.35)
+  - libgtk-3-0 (>= 3.24)
+  - libwebkit2gtk-4.1-0 (>= 2.36)
+
+# scripts section to ensure desktop database is updated after install
+scripts:
+  postinstall: "./build/linux/nfpm/scripts/postinstall.sh"

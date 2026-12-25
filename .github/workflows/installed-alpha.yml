@@ -5,7 +5,7 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/installed-alpha.yml'
-      - 'build/linux/nfpm/**'
+      - 'build/linux/nfpm*/**'
       - 'build/windows/nsis/**'
       - 'build/windows/info.json'
       - 'build/darwin/**'
@@ -16,7 +16,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/installed-alpha.yml'
-      - 'build/linux/nfpm/**'
+      - 'build/linux/nfpm*/**'
       - 'build/windows/nsis/**'
       - 'build/windows/info.json'
       - 'build/darwin/**'
@@ -312,3 +312,67 @@ jobs:
           # A machine without a usable Node.js skips these; that is no proof.
           if grep -q -- '--- SKIP' "$RUNNER_TEMP/live.log"; then exit 1; fi
           grep -q -- '--- PASS' "$RUNNER_TEMP/live.log"
+
+  # The same program installed by other Linux families, each on its own stock
+  # image. "current" needs GTK 4.14; "older" is the GTK 3 build for systems
+  # such as Ubuntu 22.04, Linux Mint 21 and Debian 12.
+  linux-families:
+    name: linux-families (${{ matrix.build }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - build: current
+            runner: ubuntu-24.04
+            libraries: libgtk-4-dev libwebkitgtk-6.0-dev
+            tags: production
+            config: build/linux/nfpm/nfpm.yaml
+            formats: deb rpm archlinux
+            targets: debian:13=deb ubuntu:26.04=deb fedora:latest=rpm opensuse/tumbleweed=rpm archlinux:latest=pkg.tar.zst
+          - build: older
+            runner: ubuntu-22.04
+            libraries: libgtk-3-dev libwebkit2gtk-4.1-dev
+            tags: production gtk3
+            config: build/linux/nfpm-older/nfpm.yaml
+            formats: deb
+            targets: ubuntu:22.04=deb debian:12=deb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
+      - name: Build the packages
+        env:
+          LIBRARIES: ${{ matrix.libraries }}
+          TAGS: ${{ matrix.tags }}
+          CONFIG: ${{ matrix.config }}
+          FORMATS: ${{ matrix.formats }}
+        run: |
+          set -euo pipefail
+          sudo apt-get -o Acquire::Retries=3 update
+          read -ra libraries <<<"$LIBRARIES"
+          sudo apt-get install -y "${libraries[@]}"
+          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          (cd frontend && bun install --frozen-lockfile && bun run build)
+          mkdir -p bin
+          CGO_ENABLED=1 go build -tags "$TAGS" -trimpath -ldflags="-s -w" -o bin/studiora .
+          for format in $FORMATS; do
+            GOARCH=amd64 wails3 tool package -name studiora -format "$format" -config "$CONFIG" -out "$PWD/bin"
+          done
+      - name: Install, edit and reopen on each system
+        env:
+          TARGETS: ${{ matrix.targets }}
+        run: |
+          failed=0
+          for target in $TARGETS; do
+            echo "::group::$target"
+            tests/install/linux-container.sh "${target%=*}" "bin/studiora.${target#*=}" || { failed=1; bad="${bad-} ${target%=*}"; }
+            echo "::endgroup::"
+          done
+          if [ "$failed" = 1 ]; then echo "::error::failed on:$bad"; fi
+          exit "$failed"
