@@ -15,6 +15,8 @@ const richListEditingNote = "Details become editable core blocks inside native l
 
 const cardFilterEditingNote = "The generated theme adds the filter buttons to the editable native group. Labels are class names on its blocks; change them in Studiora and export again."
 
+const tabsEditingNote = "Each tab is an editable native Details block; the generated theme shows them as tabs to visitors. The WordPress editor lists them one under the other."
+
 const visitorListEditingNote = "The generated theme adds the visitor controls to the editable native list. Manage the list’s control settings and category labels in Studiora."
 
 const publishedPageListOmission = "The published-page list is not included in WordPress or WooCommerce output. Use Static HTML for this collection."
@@ -47,6 +49,7 @@ func capabilities() []ports.Capability {
 		{Feature: "tokens.scrollToTopStyle", Support: ports.CapabilityEmulated, Note: "The theme stylesheet preserves the chosen appearance; it is not a separate WordPress editor setting."},
 		{Feature: "node.language-switcher", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Link the published translations in the destination to show this language switcher."},
 		{Feature: "node.download-list", Support: ports.CapabilityEmulated, Note: "The portable site content includes published page downloads as editable lists and local attachments. Draft-only files, theme regions and live previews do not publish them."},
+		{Feature: "node.tabs", Support: ports.CapabilityEmulated, Note: tabsEditingNote},
 		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
 	}
 	for _, kind := range []string{"heading", "paragraph", "button", "image", "columns", "column", "list", "list-item", "separator", "table", "table-row", "table-cell", "site-title", "site-logo", "site-tagline", "page-title"} {

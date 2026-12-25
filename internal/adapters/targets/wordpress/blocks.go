@@ -294,21 +294,9 @@ func (w *blockWriter) node(n design.Node) {
 	case design.NodeList:
 		w.list(n)
 	case design.NodeDetails:
-		attrs := map[string]any{}
-		state := ""
-		if n.Prop("open") == "true" {
-			attrs["showContent"], state = true, " open"
-		}
-		c := strings.TrimSpace(join(classed(n, attrs), stylecss.ToggleClass(n)))
-		if c != "" {
-			attrs["className"] = c
-		}
-		id := blockAnchor(n.Prop("anchor"), attrs)
-		w.open("details", attrs)
-		w.raw(`<details class="` + join("wp-block-details", c) + `"` + id + state + `><summary>` + esc(n.Prop("summary")) + `</summary>`)
-		w.nodes(n.Children)
-		w.raw("</details>")
-		w.close("details")
+		w.details(n, stylecss.ToggleClass(n), n.Prop("summary"), n.Prop("open") == "true")
+	case design.NodeTabs:
+		w.tabs(n)
 	case design.NodeQuote:
 		w.quote(n)
 	case design.NodeSeparator:

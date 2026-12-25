@@ -580,6 +580,10 @@ func (v *validator) node(path string, n Node, sc scope) {
 		if iv := n.Prop("interval"); iv != "" && !intervalRe.MatchString(iv) {
 			v.add(path, "interval must be 2 to 30 seconds, got %q", iv)
 		}
+	case NodeTabs:
+		if len(n.Children) == 0 {
+			v.add(path, "tabs need at least one tab")
+		}
 	case NodeArea:
 		if sc == scopePage {
 			v.add(path, "areas belong in templates and parts, not pages")

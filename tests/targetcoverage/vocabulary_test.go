@@ -46,6 +46,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 	cell := design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": "Vocabulary table cell"}}
 	row := design.Node{Type: design.NodeTableRow, Children: []design.Node{cell}}
 	slide := design.Node{Type: design.NodeSlide, Children: []design.Node{paragraph("Vocabulary slide content")}}
+	tab := design.Node{Type: design.NodeTab, Props: map[string]string{"text": "Vocabulary tab"}, Children: []design.Node{paragraph("Vocabulary tab content")}}
 	return map[design.NodeType]vocabularySample{
 		design.NodeGroup: {
 			design.Node{Type: design.NodeGroup, Props: map[string]string{"tag": "section"}, Children: []design.Node{paragraph("Vocabulary group content")}},
@@ -206,6 +207,16 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			slide,
 			[]string{`class="slide"`, `aria-roledescription="slide"`, "Vocabulary slide content"},
 			[]string{"<!-- wp:group ", `"className":"slide"`, "Vocabulary slide content"},
+		},
+		design.NodeTabs: {
+			design.Node{Type: design.NodeTabs, Props: map[string]string{"tabsStyle": "pill"}, Children: []design.Node{tab}},
+			[]string{`class="studiora-tabs is-tabs-pill"`, `<details class="studiora-tab" open><summary>Vocabulary tab</summary>`, "Vocabulary tab content"},
+			[]string{"<!-- wp:group ", "studiora-tabs is-tabs-pill", "<!-- wp:details ", "<summary>Vocabulary tab</summary>", "Vocabulary tab content"},
+		},
+		design.NodeTab: {
+			tab,
+			[]string{`<details class="studiora-tab" open><summary>Vocabulary tab</summary>`, "Vocabulary tab content"},
+			[]string{"<!-- wp:details ", "studiora-tab", "<summary>Vocabulary tab</summary>", "Vocabulary tab content"},
 		},
 		design.NodeArea: {
 			design.Node{Type: design.NodeArea, Props: map[string]string{"name": "vocabulary-widget"}, Children: []design.Node{paragraph(vocabularyWidget)}},

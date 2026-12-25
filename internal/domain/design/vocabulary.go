@@ -46,6 +46,8 @@ const (
 	// Batch S4
 	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: playback and navigation controls
 	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
+	NodeTabs      NodeType = "tabs"      // children must be tab nodes; props: tabsStyle, tabsPlacement, tabsColor (schema 28)
+	NodeTab       NodeType = "tab"       // one tab, any content; props: text, open
 	NodeArea      NodeType = "area"      // a named area filled in the CMS (widget area, region, position); props: name, label
 	// Batch S6b: embeds that ask the visitor before they load anything
 	// from another site.
@@ -213,6 +215,11 @@ var Vocabulary = map[NodeType]Spec{
 			"loop": {"", "false"},
 		}},
 	NodeSlide: {Container: true, Parent: NodeSlideshow},
+	NodeTabs: {Container: true, Children: NodeTab, Props: []string{"tabsStyle", "tabsPlacement", "tabsColor"}, Allowed: map[string][]string{
+		"tabsStyle":     {"", "pill", "box"},
+		"tabsPlacement": {"", "center", "end", "stretch", "side"},
+	}},
+	NodeTab: {Container: true, Parent: NodeTabs, Required: []string{"text"}, Props: []string{"text", "open"}, Allowed: map[string][]string{"open": {"", "true"}}},
 	// An area's children are its default content, shown until the CMS fills it.
 	NodeArea: {Container: true, Required: []string{"name"}, Props: []string{"name", "label"}},
 	NodeMap:  {Required: []string{"lat", "lng", "label"}, Props: []string{"lat", "lng", "zoom", "label", "height"}},

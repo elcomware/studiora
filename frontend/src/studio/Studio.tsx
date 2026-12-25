@@ -1345,7 +1345,7 @@ export function Studio(props: StudioProps) {
           if (!r) return;
           edit(r.doc, r.path);
           setShowInspector(true);
-          updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" ? "layout" : "content" });
+          updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" && type !== "tabs" ? "layout" : "content" });
         };
         if (type !== "list" || !doc.listStyleDefaults?.[node.props?.ordered === "true" ? "numbers" : "bullets"]) {
           insertFresh(doc, node);

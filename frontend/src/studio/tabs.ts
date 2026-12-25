@@ -2242,8 +2242,9 @@ export function studioTabs(ctx: TabContext): Tab[] {
     }] },
     { label: "Objects", commands: [
       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
-      { ...insertCmd(ctx, "contact-form", "form"), keywords: "contact email enquiry inquiry form message" },
-      s6b("R21", insertCmd(ctx, "embed", "video")), s6b("R21", insertCmd(ctx, "map", "pin")),
+      { ...insertCmd(ctx, "tabs", "tabs"), keywords: "tabs tabbed panel switch onglets" },
+      { ...insertCmd(ctx, "contact-form", "form"), small: true, keywords: "contact email enquiry inquiry form message" },
+      { ...s6b("R21", insertCmd(ctx, "embed", "video")), small: true }, { ...s6b("R21", insertCmd(ctx, "map", "pin")), small: true },
     ] },
     { label: "Shapes", commands: [{
       id: "shape-gallery", label: "Shapes…", icon: "star", opensDialog: true,

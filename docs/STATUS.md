@@ -49,6 +49,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   WordPress no longer thickens the line under a table header, and draws its
   caption as static HTML does; a caption can sit above, left or right. Files
   that share a name but not a type, a film and its poster, both import.
+- **Tabs** (Components) hold any content per tab: underlined, rounded or folder
+  style, five placements and a colour for the open one. Tabs are named, ordered
+  and removed in the inspector, and named on the page. Visitors use them with a
+  mouse, the keyboard or a link to something inside. Without JavaScript they
+  are expandable sections. Every style matched within a pixel in static HTML
+  and a fresh WordPress at 1300 and 390 px, left to right and right to left.
 - On right-to-left pages, icons that point left or right turn round, slideshow
   chevrons point outwards and slideshow words read normally. A page version
   that reads the other way starts with its left and right settings mirrored.

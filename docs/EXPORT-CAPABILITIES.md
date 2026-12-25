@@ -61,9 +61,11 @@ Generated from the application registry. This describes the destination export, 
 | `node.social-link` | emulated | native | emulated | none |
 | `node.social-links` | emulated | native | emulated | none |
 | `node.spacer` | emulated | native | emulated | none |
+| `node.tab` | emulated | native | emulated | none |
 | `node.table` | native | native | native | none |
 | `node.table-cell` | native | native | native | none |
 | `node.table-row` | native | native | native | none |
+| `node.tabs` | emulated | native | emulated | none |
 | `node.video` | emulated | native | emulated | none |
 | `section.gallery` | emulated | native | emulated | none |
 | `site.customCss` | native | native | native | none |
