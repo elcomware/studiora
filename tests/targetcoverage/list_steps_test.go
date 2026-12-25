@@ -21,16 +21,6 @@ func TestStepTimelineKeepsNativeNumberingAndKnownThemes(t *testing.T) {
 			d := src.Design.ForWrite()
 			src.Design = &d
 			out := compile(t, target, src)
-			if id == "drupal" {
-				found := false
-				for _, issue := range target.Compatibility(src) {
-					found = found || issue.Code == "list-steps-theme-only"
-				}
-				if !found {
-					t.Error("missing authored step list omission")
-				}
-				return
-			}
 			page := compiledPage(t, target, out, src.Slug)
 			for _, want := range []string{"start=\"9\"", "reversed", "list-style-type:upper-roman", "studiora-steps-circle", "studiora-step-number-upper-roman", "Step nine", "Step eight", "studiora-list-columns-3"} {
 				if !strings.Contains(page, want) {

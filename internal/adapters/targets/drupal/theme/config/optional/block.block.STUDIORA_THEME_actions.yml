@@ -1,0 +1,19 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - system
+  theme:
+    - STUDIORA_THEME
+id: STUDIORA_THEME_actions
+theme: STUDIORA_THEME
+region: highlighted
+weight: 2
+provider: null
+plugin: local_actions_block
+settings:
+  id: local_actions_block
+  label: actions
+  label_display: '0'
+  provider: core
+visibility: {  }

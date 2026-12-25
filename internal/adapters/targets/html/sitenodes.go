@@ -46,7 +46,7 @@ func (r *renderer) siteLogo(n design.Node, m, sc string) {
 }
 
 func (r *renderer) siteTagline(n design.Node, m, sc string) {
-	r.w("<p%s%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, r.writable("site:tagline"), esc(r.doc.Meta.Description))
+	r.w("<p%s%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, r.writable("site:tagline"), r.taglineText())
 }
 
 func (r *renderer) copyright(n design.Node, m, sc string) {
@@ -148,12 +148,12 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.topMenu(menu.ID, menu.Items, "", click, mega)
+		r.menuLinks(n, menu, "", click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
-		r.topMenu(menu.ID, menu.Items, n.Prop("itemGap"), click, mega)
+		r.menuLinks(n, menu, n.Prop("itemGap"), click, mega)
 		r.w("</div>")
 	}
 	r.w("</nav>")

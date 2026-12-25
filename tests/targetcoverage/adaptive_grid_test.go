@@ -22,19 +22,6 @@ func TestAdaptiveGridKeepsSourceOrderThroughSupportedTargets(t *testing.T) {
 			d := src.Design.ForWrite()
 			src.Design = &d
 			got := compile(t, target, src)
-			if id == "drupal" {
-				for name, bytes := range got.files {
-					if strings.Contains(string(bytes), "Adaptive authored first") {
-						t.Errorf("theme-only output contains authored card: %s", name)
-					}
-				}
-				for _, issue := range target.Compatibility(src) {
-					if issue.Path == "page:home/0" && issue.Code == "adaptive-grid-theme-only" && issue.Disposition == "omitted" {
-						return
-					}
-				}
-				t.Fatal("missing adaptive grid omission")
-			}
 			out := compiledPage(t, target, got, src.Slug)
 			first, last := strings.Index(out, "Adaptive authored first"), strings.Index(out, "Adaptive authored last")
 			if first < 0 || last <= first || !strings.Contains(out, "https://example.com/adaptive") {
@@ -61,11 +48,11 @@ func TestAdaptiveGridKeepsSourceOrderThroughSupportedTargets(t *testing.T) {
 				}
 				return
 			}
-			if id != "html" {
+			if id != "html" && id != "drupal" {
 				t.Fatalf("unreviewed target %q", id)
 			}
 			if !strings.Contains(out, "is-adaptive-grid") || !strings.Contains(out, "--studiora-card-min:200px") {
-				t.Fatal("missing typed static card grid")
+				t.Fatal("missing typed card grid")
 			}
 			for name, bytes := range got.files {
 				if strings.HasSuffix(name, ".css") && strings.Contains(string(bytes), "repeat(auto-fit, minmax(min(100%, var(--studiora-card-min)), 1fr))") {

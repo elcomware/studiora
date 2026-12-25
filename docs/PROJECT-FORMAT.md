@@ -130,8 +130,8 @@ and a canonical whole pixel value `gridMinCardWidth` from 160 to 480 (schema
 It does not use a row count, column count, spans or inherited parent tracks.
 Preview and Static HTML calculate columns from the actual available width.
 WordPress and WooCommerce export an editable native Grid Group; older core
-versions may leave empty tracks instead of expanding sparse rows. Drupal's
-theme-only export does not install this grid or its cards. Older documents
+versions may leave empty tracks instead of expanding sparse rows. Drupal
+shows the static one. Older documents
 that do not use this layout are not upgraded.
 
 A shared line divider style stores its private `dividerStyles` catalogue

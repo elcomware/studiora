@@ -19,23 +19,14 @@ func TestGridPlacementCompatibilityNamesActualFallback(t *testing.T) {
 			capable := false
 			for _, issue := range target.Compatibility(src) {
 				if issue.Path == "page:home/0" &&
-					((id == "drupal" && issue.Code == "grid-span-theme-only" && issue.Disposition == "omitted") ||
-						(isWordPressGridTarget(id) && issue.Code == "grid-span-stack-only" && issue.Disposition == "fallback")) {
+					isWordPressGridTarget(id) && issue.Code == "grid-span-stack-only" && issue.Disposition == "fallback" {
 					capable = true
 				}
 			}
-			if !capable && id != "html" {
+			if !capable && isWordPressGridTarget(id) {
 				t.Error("target must report the span behavior where it was authored")
 			}
 			got := compile(t, target, src)
-			if id == "drupal" {
-				for name, bytes := range got.files {
-					if strings.Contains(string(bytes), "spanned story") {
-						t.Errorf("theme-only bundle contains authored grid content: %s", name)
-					}
-				}
-				return
-			}
 			out := compiledPage(t, target, got, src.Slug)
 			if strings.Index(out, "Leading spanned story") < 0 || strings.Index(out, "Aside spanned story") <= strings.Index(out, "Leading spanned story") ||
 				strings.Index(out, "Closing spanned story") <= strings.Index(out, "Aside spanned story") {

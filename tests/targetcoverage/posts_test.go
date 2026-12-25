@@ -102,6 +102,14 @@ func checkS7Vocabulary(t *testing.T, target ports.Target, kind design.NodeType) 
 	out := compile(t, target, src)
 	wp := isBlockTheme(out, src.Slug)
 	want := sample.canvas
+	if isDrupal(out, src.Slug) {
+		// The posts' elements are reported; breadcrumbs become Twig.
+		twig := string(out.files["studiora_"+src.Slug+"/templates/layout/page--studiora-single.html.twig"])
+		if kind != design.NodeBreadcrumbs || !strings.Contains(twig, "studiora-breadcrumbs") || !strings.Contains(twig, "[studiora-breadcrumbs|Vocabulary%20start") {
+			t.Errorf("%s neither rendered nor reported %s", target.Info().ID, kind)
+		}
+		return true
+	}
 	if wp {
 		if reported(target, src, owner, string(kind)) {
 			return true
@@ -201,6 +209,15 @@ func TestS7MegaMenuIsCompiledOrReported(t *testing.T) {
 				return
 			}
 			page := compiledPage(t, target, out, src.Slug)
+			if isDrupal(out, src.Slug) {
+				// The theme writes the menu's links from Drupal's menu.
+				items := drupalContentOf(t, out, src.Slug).Menus[0].Items[0].Items
+				if len(items) != 2 || items[1].Label != "Vocabulary second column" || len(items[0].Items) != 1 || items[0].Items[0].Label != "Vocabulary third-level link" ||
+					!strings.Contains(out.markup, "[studiora-menu|coverage-vocabulary-menu|mega]") || !strings.Contains(page, "studiora-mega-menu") || !hasRule(out.css, "studiora-mega-menu", "display: grid") {
+					t.Error("Drupal did not get the menu's columns")
+				}
+				return
+			}
 			if !strings.Contains(page, "studiora-mega-menu") || !strings.Contains(page, "Vocabulary second column") ||
 				!strings.Contains(page, "Vocabulary third-level link") || !hasRule(out.css, "studiora-mega-menu", "display: grid") {
 				t.Errorf("%s neither compiled a column-based mega menu at %s nor reported submenu", target.Info().ID, owner)

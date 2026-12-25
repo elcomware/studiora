@@ -1357,9 +1357,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await file.getByRole("menuitem", { name: /^Export…/ }).click();
   const dialog = page.getByRole("dialog", { name: "Export as…" });
   await dialog.getByRole("radio", { name: /^Drupal/ }).check();
-  await expect(dialog.getByText("Install the theme on Drupal 11", { exact: false })).toBeVisible();
+  await expect(dialog.getByText("Put the theme's folder in Drupal's themes folder", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-drupal-theme-0.1.0.zip" })).toBeVisible();
+  await expect(dialog.locator("code", { hasText: /e2e-bakery-drupal-content-\d{8}-\d{6}\.zip/ })).toBeVisible();
 
   await dialog.getByRole("radio", { name: /^Static HTML/ }).check();
   await expect(dialog.getByText("What this export leaves out")).toBeVisible();

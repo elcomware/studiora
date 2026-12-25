@@ -29,16 +29,6 @@ func TestFeatureStatesStayAsMeaningfulNativeListText(t *testing.T) {
 			d := src.Design.ForWrite()
 			src.Design = &d
 			out := compile(t, target, src)
-			if id == "drupal" {
-				found := false
-				for _, issue := range target.Compatibility(src) {
-					found = found || issue.Code == "feature-list-theme-only"
-				}
-				if !found {
-					t.Error("theme must report the omitted authored feature list")
-				}
-				return
-			}
 			page := compiledPage(t, target, out, src.Slug)
 			for _, wanted := range []string{"Inclus</strong>", "Non inclus</strong>", "Partiellement inclus</strong>", "Un détail conservé", "Le numéro quatre", "<a href=", `start="4"`, "studiora-feature-state-excluded"} {
 				if !strings.Contains(page, wanted) {

@@ -19,9 +19,9 @@ export function ExportIssueReport({ doc, target, issues, onJump }: {
   const rows = (entries: ReportEntry[]) => <ul className="export-report-entries">
     {entries.map(({ issue, count, locations }) => {
       const message = issue.code === "section-sample-copy" ? "export.sectionSample" : issue.code && unfinishedMediaMessage[issue.code];
-      const richNote = locale === "fr" && (issue.code === "rich-list-native-content"
+      const richNote = locale === "fr" && issue.code === "rich-list-native-content"
         ? "Les détails sont modifiables dans les blocs de liste importés. Pour ajouter un nouvel élément enrichi, utilisez Studiora."
-        : issue.code === "rich-list-theme-only" ? "Le thème Drupal n’installe pas cet élément de liste ni ses détails." : "");
+        : "";
       const visibleLocations = locations.filter(({ path }) => !path.startsWith("target:"));
       return <li key={issue.code || issue.message}>
         <span>{richNote || (message ? text(message) : issue.message)}</span>

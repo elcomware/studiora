@@ -6,6 +6,25 @@ Drupal export and authored site languages have verification. Native Linux has
 separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 [the roadmap](ROADMAP.md) for what remains outside this handoff._
 
+## Drupal export (25 December 2026)
+
+A website now exports as a theme and a content module, instead of a theme
+only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
+
+- On a fresh stock Drupal 11.5.1, every element of all seven built-in starters
+  had the same position, size, colours and font as in the static export, at
+  1366 and 390 px. A site with one of each element differed only where Drupal
+  shows its own contact form and leaves the current page out of the home
+  page's breadcrumbs.
+- Opening and saving all pages and shared parts of the Harlow & Reed starter
+  in Drupal's own editor left all 16 comparisons the same.
+- `tests/drupal` installs an export on a disposable Drupal, reads every page,
+  imports again, checks that edits made in Drupal are kept, replaces them on
+  request, uninstalls the module and checks that the site stays. Passed
+  locally on 11.4.15, 11.5.1 and 12.0.1; the workflow runs all three.
+- Looks were not compared on 11.4 and 12.0, nor in other browsers than
+  Chromium. Not tried on a hosting provider or a large site.
+
 ## Authoring controls (24 December 2026)
 
 Closes gaps found while rebuilding real sites, and the export faults behind
@@ -61,8 +80,8 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   the fields and emails the answers; nothing is stored, and without the plugin
   visitors read a note. On a static site, sending opens the visitor's own email
   app with the answers filled in. Fields matched within a pixel in static HTML
-  and a fresh WordPress at 1300 and 390 px. Drupal leaves forms out. No file
-  uploads, no list of received answers.
+  and a fresh WordPress at 1300 and 390 px. Drupal uses
+  the static one. No file uploads, no list of received answers.
 - **A section's background** is a choice: colour only, a picture, a slideshow,
   moving colours or a video (Inspector, Appearance). What moves starts by
   itself without sound, in the section and never in a pop-up, with a play and
@@ -708,8 +727,8 @@ distribution, the owner's machine, or other native operating systems.
   host networking (Linux; Docker Desktop needs host networking enabled).
 - Cold offline errors were verified in the runtime and the Chromium Studio
   error panel. The offline panel was not exercised in native WebKitGTK.
-- Drupal content migration/home workspace and Joomla export are not part of
-  the delivered theme targets. WooCommerce payments and live orders were
+- A Drupal live preview and home workspace, and Joomla export, are not
+  delivered yet. WooCommerce payments and live orders were
   intentionally not exercised.
 
 ## Bugs found by verification and fixed

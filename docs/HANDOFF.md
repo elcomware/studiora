@@ -61,13 +61,13 @@ how Studiora answers it, so work from the audit.
 | Search, fonts and interface | SEO, social previews and sitemaps; local WOFF2 fonts; English/French Studio preferences separate from the site's content language ([#4](https://github.com/elcomware/studiora/pull/4), [#5](https://github.com/elcomware/studiora/pull/5), [#6](https://github.com/elcomware/studiora/pull/6)). |
 | WordPress contact | Optional native contact delivery, off until configured ([#7](https://github.com/elcomware/studiora/pull/7)). |
 | WooCommerce | [Storefront theme export](WOOCOMMERCE-EXPORT.md), native single-product fields and guest cart/checkout with actual WooCommerce. Product data and payments are managed in WooCommerce ([#8](https://github.com/elcomware/studiora/pull/8), [#13](https://github.com/elcomware/studiora/pull/13)). |
-| Drupal | [Drupal 11 theme export](DRUPAL-EXPORT.md) with Twig, theme regions and local assets. Drupal manages its own content and menus ([#9](https://github.com/elcomware/studiora/pull/9)). |
+| Drupal | [Drupal export](DRUPAL-EXPORT.md): first a theme with Twig, regions and local assets, since December 25 also the pages, menus and files ([#9](https://github.com/elcomware/studiora/pull/9)). |
 | Site languages | Linked and published translations in static exports, and an optional, explicitly applied Polylang handoff for imported native WordPress pages ([#10](https://github.com/elcomware/studiora/pull/10), [#12](https://github.com/elcomware/studiora/pull/12)). |
 | Native desktop | Repeatable Linux GTK4/WebKitGTK smoke test for the canvas and starting and stopping a real WordPress preview, in addition to the earlier native editing proof ([#11](https://github.com/elcomware/studiora/pull/11)). |
 
 ## Beyond this handoff
 
-Joomla, a Drupal home CMS or content migration, payment setup, signed
+Joomla, a Drupal home CMS, payment setup, signed
 distributions and native Windows/macOS verification remain outside this
 handoff. Keep unbuilt controls explicit rather than activating a stub. See
 the [roadmap](ROADMAP.md) for the remaining milestone criteria.

@@ -74,14 +74,8 @@ func TestEveryRegisteredTargetHandlesHeroFormAndSlider(t *testing.T) {
 					Children: []design.Node{slide("Authored opening slide"), slide("Authored following slide")}}),
 			)
 			out := compile(t, target, src)
-			if target.Info().ID == "drupal" {
-				if !reported(target, src, "page:"+page.ID, "") || strings.Contains(out.markup, "Authored hero section") {
-					t.Fatal("Drupal must report rather than drop or claim installed hero content")
-				}
-				return
-			}
 			for _, want := range []string{"section-category-hero", "Authored hero section", "Authored opening slide", "Authored following slide", "has-fade", "studiora-slideshow.js"} {
-				if !strings.Contains(out.markup, want) {
+				if !strings.Contains(out.markup+string(out.files["studiora_coverage/studiora_coverage.libraries.yml"]), want) {
 					t.Errorf("missing %q in published hero", want)
 				}
 			}
@@ -89,6 +83,10 @@ func TestEveryRegisteredTargetHandlesHeroFormAndSlider(t *testing.T) {
 			case "html":
 				if !reported(target, src, formAt, "") || !strings.Contains(out.markup, "This form cannot send messages on this site.") {
 					t.Fatal("static HTML must report the no-delivery contact fallback")
+				}
+			case "drupal":
+				if !reported(target, src, formAt, "") || !strings.Contains(out.markup, "[studiora-contact|Hero%20enquiry%20name") {
+					t.Fatal("Drupal must show its own contact form with the authored words")
 				}
 			case "wordpress", "woocommerce":
 				if !strings.Contains(out.markup, "Hero enquiry name") || !strings.Contains(out.markup, "data-studiora-contact") {
@@ -112,7 +110,7 @@ func TestEveryRegisteredTargetDeclaresAndHandlesGallery(t *testing.T) {
 			}, Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{
 				{Type: design.NodeImage, Props: map[string]string{"src": "assets/preview.png", "alt": "Selected gallery photo", "caption": "Authored gallery caption", "galleryCrop": "square"}},
 			}}}})
-			wantSupport := map[string]string{"html": "native", "wordpress": "emulated", "woocommerce": "emulated", "drupal": "none"}
+			wantSupport := map[string]string{"html": "native", "wordpress": "emulated", "woocommerce": "emulated", "drupal": "native"}
 			var support, note string
 			for _, cap := range info.Capabilities {
 				if cap.Feature == "section.gallery" {
@@ -124,7 +122,7 @@ func TestEveryRegisteredTargetDeclaresAndHandlesGallery(t *testing.T) {
 			}
 			out := compile(t, target, src)
 			onOutput := strings.Contains(out.markup, "Authored gallery caption")
-			viewer := strings.Contains(out.markup, "studiora-gallery.js")
+			viewer := strings.Contains(out.markup+string(out.files["studiora_coverage/studiora_coverage.libraries.yml"]), "studiora-gallery.js")
 			var report string
 			for _, issue := range compatibility(target, src) {
 				if issue.Path == designPath(page, i) && issue.Message == note {
@@ -176,18 +174,14 @@ func TestEveryRegisteredTargetHandlesDividerRecipes(t *testing.T) {
 			}
 			textRetained := strings.Contains(output.markup, "Authored divider center")
 			switch info.ID {
-			case "html":
+			case "html", "drupal":
 				if support != "native" || !textRetained || !strings.Contains(output.markup, `data-divider-style="double"`) || disposition != "" {
-					t.Fatal("Static must render the authored divider without a fallback")
+					t.Fatal("the target must render the authored divider without a fallback")
 				}
 			case "wordpress", "woocommerce":
 				if support != "emulated" || !textRetained || !strings.Contains(output.markup, "wp:separator") ||
 					!strings.Contains(output.markup, "divider-style-double") || disposition != "fallback" {
 					t.Fatal("destination must preserve the rule, separately editable center content and fallback note")
-				}
-			case "drupal":
-				if support != "none" || textRetained || disposition != "omitted" {
-					t.Fatal("theme-only target must name the content omission")
 				}
 			}
 		})
@@ -225,19 +219,15 @@ func TestEveryRegisteredTargetHandlesPortableGrid(t *testing.T) {
 			a := strings.Index(output.markup, "First grid cell body")
 			b := strings.Index(output.markup, "Second grid cell body")
 			switch info.ID {
-			case "html":
+			case "html", "drupal":
 				if support != "native" || a < 0 || b <= a || !strings.Contains(output.markup, "data-studiora-grid") ||
 					!strings.Contains(output.markup, "--studiora-grid-columns:2") || !strings.Contains(output.css, "grid-template-columns: repeat(var(--studiora-grid-columns)") || disposition != "" {
-					t.Fatal("static must retain the CSS tracks and authored order")
+					t.Fatal("the target must retain the CSS tracks and authored order")
 				}
 			case "wordpress", "woocommerce":
 				if support != "emulated" || a < 0 || b <= a || !strings.Contains(output.markup, "wp:group") ||
 					!strings.Contains(output.markup, `"orientation":"vertical"`) || strings.Contains(output.markup, "data-studiora-grid") || disposition != "fallback" {
 					t.Fatal("native editable Groups must retain the reading order and report the fallback")
-				}
-			case "drupal":
-				if support != "none" || a >= 0 || b >= 0 || disposition != "omitted" {
-					t.Fatal("theme-only destination must report the grid omission")
 				}
 			}
 		})

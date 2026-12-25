@@ -20,4 +20,4 @@ are audit references, not a claim that every entry has a control.
 
 The browser suite checks layout and source handling in the real Go-backed
 editor. Site export support is by target: native WordPress/HTML evidence does
-not imply Drupal imports authored page content.
+not imply the same for Drupal; see [its export](DRUPAL-EXPORT.md).

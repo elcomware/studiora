@@ -31,14 +31,20 @@ func hasAsset(src ports.Source, ref string) bool {
 
 func regionIssues(src ports.Source) []design.Issue {
 	var issues []design.Issue
+	if s := src.Design.Site; s != nil && s.Thumbnail != "" {
+		issues = append(issues, design.Issue{Path: "site.thumbnail", Message: "Static HTML has no theme preview for the thumbnail."})
+	}
+	return append(issues, mediaIssues(src)...)
+}
+
+// mediaIssues reports pictures and films that are missing or can't be shown.
+func mediaIssues(src ports.Source) []design.Issue {
+	var issues []design.Issue
 	add := func(owner, message string) {
 		issues = append(issues, design.Issue{Path: owner, Message: message})
 	}
 	d := src.Design
 	if s := d.Site; s != nil {
-		if s.Thumbnail != "" {
-			add("site.thumbnail", "Static HTML has no theme preview for the thumbnail.")
-		}
 		if s.Icon != "" && !hasAsset(src, s.Icon) {
 			add("site.icon", fmt.Sprintf("The site icon %q is unavailable in the export.", s.Icon))
 		}
@@ -48,7 +54,7 @@ func regionIssues(src ports.Source) []design.Issue {
 			return
 		}
 		if !supported {
-			add(owner, "Static HTML cannot render backgroundVideo on this container.")
+			add(owner, "The export cannot show backgroundVideo on this container.")
 		} else if strings.HasPrefix(ref, "assets/") && !hasAsset(src, ref) {
 			add(owner, fmt.Sprintf("The backgroundVideo file %q is unavailable in the export.", ref))
 		}
@@ -66,7 +72,7 @@ func regionIssues(src ports.Source) []design.Issue {
 		}
 		if code, _ := design.MediaPlaceholder(n); code == "" && (n.Type == design.NodeMap || n.Type == design.NodeEmbed) {
 			if _, invalid := consent.ForNode(n); invalid != "" {
-				add(owner, fmt.Sprintf("Static HTML cannot render this %s with an invalid %s.", n.Type, invalid))
+				add(owner, fmt.Sprintf("The export cannot show this %s with an invalid %s.", n.Type, invalid))
 			}
 		}
 	}
