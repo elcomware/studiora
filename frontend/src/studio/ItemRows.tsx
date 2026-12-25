@@ -19,6 +19,14 @@ const words = {
 
 export type ItemRow = { node: DNode; name: string; icon: IconName; kind?: string; mark?: string };
 
+/** Where a dragged row lands. It passes a neighbour once its near edge is half a
+ * closed row over it, so an open row, however tall, moves as easily as a closed one. */
+export function dropPlace(boxes: { top: number; bottom: number }[], from: number, shift: number, row: number): number {
+  const top = boxes[from].top + shift, bottom = boxes[from].bottom + shift;
+  return shift < 0 ? from - boxes.slice(0, from).filter((box) => top < box.bottom - row / 2).length
+    : from + boxes.slice(from + 1).filter((box) => bottom > box.top + row / 2).length;
+}
+
 /** The children of an element as rows: each opens in place to its settings,
  * and is dragged, or moved by key, to another place. */
 export function ItemRows({ rows, least, confirm, drop, body, onMove, onRemove, onDuplicate }: {
@@ -77,14 +85,15 @@ export function ItemRows({ rows, least, confirm, drop, body, onMove, onRemove, o
     const grip = event.currentTarget, items = [...list.current!.children] as HTMLElement[], item = items[from], start = event.clientY;
     const boxes = items.map((each) => each.getBoundingClientRect());
     const step = boxes[from].height + (boxes[1].top - boxes[0].bottom);
+    const row = grip.getBoundingClientRect().height;
     let to = from;
     grip.focus();
     grip.setPointerCapture(event.pointerId);
     item.dataset.dragging = "";
     const follow = (moved: globalThis.PointerEvent) => {
-      const shift = moved.clientY - start, middle = boxes[from].top + boxes[from].height / 2 + shift;
+      const shift = moved.clientY - start;
       item.style.transform = `translateY(${shift}px)`;
-      to = boxes.filter((box, at) => at !== from && box.top + box.height / 2 < middle).length;
+      to = dropPlace(boxes, from, shift, row);
       // The others make room, so the place it will take is seen.
       items.forEach((each, at) => {
         if (at !== from) each.style.transform = at > from && at <= to ? `translateY(${-step}px)` : at < from && at >= to ? `translateY(${step}px)` : "";
