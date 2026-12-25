@@ -12,6 +12,7 @@ import (
 	"io"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"studiora/internal/domain/design"
@@ -110,6 +111,17 @@ type Source struct {
 	// Year is the current year, for copyright lines. The application reads
 	// the clock so that Compile stays pure.
 	Year int
+}
+
+// SiteTitle is the name visitors see. It belongs to the design, so changing
+// it never renames the project, its folder or its theme.
+func (s Source) SiteTitle() string {
+	if s.Design != nil {
+		if title := strings.TrimSpace(s.Design.Meta.Name); title != "" {
+			return title
+		}
+	}
+	return s.Name
 }
 
 // Target compiles a project for one CMS. Compile is pure: no filesystem,
@@ -384,6 +396,9 @@ type StarterInfo struct {
 	// design, so choosing a starter does not mean opening every one.
 	Pages     int      `json:"pages,omitempty"`
 	Languages []string `json:"languages,omitempty"`
+	// Bare marks a starter with little or no design of its own, listed
+	// apart from the complete websites.
+	Bare bool `json:"bare,omitempty"`
 	// Translations holds the catalogue text by interface language.
 	Translations map[string]StarterText `json:"translations,omitempty"`
 }

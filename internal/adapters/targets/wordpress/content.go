@@ -40,13 +40,15 @@ type LivePage struct {
 }
 
 type liveContent struct {
-	Version int        `json:"version"`
-	Pages   []LivePage `json:"pages"`
+	Version int `json:"version"`
+	// Title is the site title; the plugin sets it when it changes.
+	Title string     `json:"title,omitempty"`
+	Pages []LivePage `json:"pages"`
 }
 
 func compileLiveContent(src ports.Source) (export.Bundle, error) {
 	d := src.Design
-	out := liveContent{Version: ContentVersion, Pages: []LivePage{}}
+	out := liveContent{Version: ContentVersion, Title: src.SiteTitle(), Pages: []LivePage{}}
 	for _, p := range d.Pages {
 		w := newBlockWriter(src)
 		w.language = d.PageLanguage(p)

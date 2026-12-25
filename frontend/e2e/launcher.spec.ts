@@ -12,8 +12,8 @@ async function create(page: Page, name: string, starter: string) {
 }
 
 test("shows each project as its own saved, styled home page", async ({ page }) => {
-  await create(page, "Cover proof", "Simple business");
-  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true });
+  await create(page, "Cover proof", "Business");
+  const heading = page.frameLocator("iframe.canvas").getByRole("heading", { name: "Design and building under one roof", exact: true });
   await heading.click();
   const field = page.getByRole("complementary", { name: "Inspector" }).getByLabel("Text", { exact: true }).first();
   await field.fill("Seen on the launcher");
@@ -94,7 +94,7 @@ test("fits Home in the window: a full-width banner, then the starters beside a p
     expect(rows, `layout rows at ${width}`).toBe(2);
     expect(await hidden(page), `nothing to scroll at ${width}x${height}`).toEqual([0, 0]);
   }
-  await page.getByRole("button", { name: "Blank page", exact: true }).click();
+  await page.getByRole("button", { name: "Blank", exact: true }).click();
   await expect(page.getByRole("radio", { name: "Blank", exact: true })).toBeChecked();
   for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 700], [1024, 640]]) {
     await page.setViewportSize({ width, height });
@@ -108,14 +108,18 @@ test("finds and uses a starter from the sidebar", async ({ page }) => {
   await page.getByRole("button", { name: "Starters", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Starters" })).toBeVisible();
   const cards = page.locator(".desk-starter-card");
-  await expect(cards).toHaveCount(4);
+  await expect(page.getByRole("region", { name: "Complete websites" }).locator(".desk-starter-card")).toHaveCount(4);
+  const bare = page.getByRole("region", { name: "Blank and bare" }).locator(".desk-starter-card");
+  await expect(bare).toHaveText([/Blank/, /Basic site/, /One page/, /Side menu/]);
+  await bare.first().click();
+  await expect(page.getByRole("region", { name: "Selected starter" }).getByRole("heading", { name: "Blank" })).toBeVisible();
   const details = page.getByRole("region", { name: "Selected starter" });
   await page.getByRole("searchbox", { name: "Find starters" }).fill("nothing like this");
   await expect(page.getByText("No starters match that search.")).toBeVisible();
   await page.getByRole("searchbox", { name: "Find starters" }).fill("food");
   await expect(cards).toHaveCount(1);
   await expect(details.getByRole("heading", { name: "Restaurant" })).toBeVisible();
-  await expect(details.getByText("4 pages · English")).toBeVisible();
+  await expect(details.getByText("6 pages · English")).toBeVisible();
   await details.getByRole("button", { name: "Use this starter" }).press("Enter");
   await expect(page.getByRole("radio", { name: "Restaurant", exact: true })).toBeChecked();
 });
@@ -134,7 +138,7 @@ test("keeps Home and the gallery in shape with many large starters", async ({ pa
   for (const [width, height] of [[1440, 900], [1024, 640], [390, 760]]) {
     await page.setViewportSize({ width, height });
     await page.getByRole("button", { name: "Home", exact: true }).click();
-    const all = page.getByRole("button", { name: "See all 13 starters", exact: true });
+    const all = page.getByRole("button", { name: "See all 17 starters", exact: true });
     await expect(all).toBeVisible();
     await expect(page.locator(".launcher-starter:visible")).toHaveCount(width > 760 ? 9 : 6);
     if (width > 760) {
@@ -143,7 +147,7 @@ test("keeps Home and the gallery in shape with many large starters", async ({ pa
     }
     expect((await hidden(page)).slice(0, width > 760 ? 2 : 1), `Home at ${width}`).toEqual(width > 760 ? [0, 0] : [0]);
     await all.click();
-    await expect(page.locator(".desk-starter-card")).toHaveCount(13);
+    await expect(page.locator(".desk-starter-card")).toHaveCount(17);
     await page.locator(".desk-starter-card").nth(8).click();
     const details = page.getByRole("region", { name: "Selected starter" });
     await expect(details.getByText("204 pages · English, French, Arabic")).toBeVisible();
@@ -159,7 +163,7 @@ test("changes language and preferences without opening a project", async ({ page
   await page.getByLabel("Interface language", { exact: true }).selectOption("fr");
   await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  await expect(page.getByRole("region", { name: "Aperçu", exact: true })).toContainText("Un menu, une page d’accueil");
+  await expect(page.getByRole("region", { name: "Aperçu", exact: true })).toContainText("Une entreprise de conception");
   await page.reload();
   await expect(page.getByRole("heading", { level: 1, name: "Bienvenue dans Studiora" })).toBeVisible();
 

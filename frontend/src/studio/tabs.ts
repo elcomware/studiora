@@ -1036,7 +1036,8 @@ function baseTabs(ctx: TabContext): Tab[] {
         {
           label: "Site",
           commands: [
-            siteCmd(ctx, "site-settings", "Website settings", "settings", "site-language", "language direction rtl preferences"),
+            siteCmd(ctx, "site-title", "Site title", "title", "site-title", "site name rename header browser tab"),
+            siteCmd(ctx, "site-settings", "Website settings", "settings", "", "language direction rtl preferences"),
             siteCmd(ctx, "favicon", "Favicon", "logo", "site-icon", "site icon browser tab"),
             siteCmd(ctx, "theme-thumbnail", "Theme thumbnail", "image", "site-thumbnail", "screenshot preview picture"),
           ],

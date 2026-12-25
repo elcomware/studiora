@@ -9,7 +9,7 @@ test("website settings panes keep one dialog size and deep links focus compact a
   const dialog = page.getByRole("dialog", { name: "Website settings", exact: true });
   await page.locator('[data-command="favicon"]').click();
   const tabs = dialog.getByRole("tablist", { name: "Website settings" });
-  await expect(tabs.getByRole("tab")).toHaveText(["Language", "Branding", "Search and sharing", "Storefront", "Code"]);
+  await expect(tabs.getByRole("tab")).toHaveText(["Site title", "Language", "Branding", "Search and sharing", "Storefront", "Code"]);
   const branding = tabs.getByRole("tab", { name: "Branding", exact: true });
   await expect(branding).toHaveAttribute("aria-selected", "true");
   await expect(dialog.getByLabel("Site icon (favicon)")).toBeFocused();

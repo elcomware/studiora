@@ -16,11 +16,13 @@ import (
 const UniqueID = "app.studiora.desktop"
 
 const nativeCloseEvent = "studiora:close-request"
+const writingKeyEvent = "studiora:writing-key"
 
 const nativeShutdownEvent = "studiora:shutdown-request"
 
 func init() {
 	application.RegisterEvent[int](nativeCloseEvent)
+	application.RegisterEvent[string](writingKeyEvent)
 	application.RegisterEvent[int](nativeShutdownEvent)
 }
 
@@ -106,6 +108,10 @@ func Run(assets fs.FS) error {
 			MinHeight:        640,
 			BackgroundColour: application.NewRGB(250, 250, 249),
 			URL:              "/",
+			// WebKit reports no keys from the scriptless page canvas. The
+			// window hears them all and passes on those that end or move a
+			// text; the browser still handles every key itself.
+			KeyBindings: ui.writingKeys("Escape", "Tab", "Shift+Tab", "Ctrl+S"),
 		})
 		ui.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 			if !ui.requestClose() {
@@ -137,6 +143,14 @@ type wailsUI struct {
 	app   *application.App
 	main  application.Window
 	close closeGate
+}
+
+func (u *wailsUI) writingKeys(names ...string) map[string]func(application.Window) {
+	bindings := make(map[string]func(application.Window), len(names))
+	for _, name := range names {
+		bindings[name] = func(application.Window) { u.app.Event.Emit(writingKeyEvent, name) }
+	}
+	return bindings
 }
 
 func (u *wailsUI) requestClose() bool {

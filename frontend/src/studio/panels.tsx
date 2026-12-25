@@ -21,6 +21,7 @@ import {
   findFirst,
   insertNear,
   setDescription,
+  setSiteTitle,
   setSidebar,
   productFields,
   type ProductField,
@@ -635,9 +636,36 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
   );
 }
 
-type WebsiteTab = "language" | "branding" | "search" | "storefront" | "code";
+type WebsiteTab = "general" | "language" | "branding" | "search" | "storefront" | "code";
+
+// The name and the line under it that visitors see. A site always has a name,
+// so an emptied field keeps the last one until new words are typed.
+export function SiteIdentity({ doc, onChange }: Pick<PanelProps, "doc" | "onChange">) {
+  const { text } = useText();
+  const [title, setTitle] = useState<string>();
+  return <>
+    <div className="field compact">
+      <label htmlFor="site-title">{text("websiteSettings.title")}</label>
+      <input id="site-title" maxLength={200} value={title ?? doc.meta.name} aria-describedby="site-title-help"
+        aria-invalid={title !== undefined && !title.trim()}
+        onChange={(event) => {
+          setTitle(event.target.value);
+          const next = event.target.value.trim();
+          if (next && next !== doc.meta.name) onChange(setSiteTitle(doc, next));
+        }}
+        onBlur={() => setTitle(undefined)} />
+      <small className="muted" id="site-title-help">{text("websiteSettings.titleHelp")}</small>
+    </div>
+    <div className="field compact">
+      <label htmlFor="site-tagline">{text("panel.taglineText")}</label>
+      <textarea id="site-tagline" rows={2} value={doc.meta.description}
+        onChange={(event) => onChange(setDescription(doc, event.target.value))} />
+    </div>
+  </>;
+}
 
 function websiteTabForField(field?: string): WebsiteTab {
+  if (!field || field === "site-title" || field === "site-description") return "general";
   if (field === "site-icon" || field === "site-thumbnail") return "branding";
   if (field?.startsWith("site-seo-")) return "search";
   if (field?.startsWith("site-store-") && ready.storefront) return "storefront";
@@ -662,6 +690,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
     }
   }, [activeTab]);
   const tabs: { id: WebsiteTab; label: string; icon: IconName }[] = [
+    { id: "general", label: text("websiteSettings.general"), icon: "title" },
     { id: "language", label: text("panel.language"), icon: "defaults" },
     { id: "branding", label: text("websiteSettings.branding"), icon: "logo" },
     { id: "search", label: text("panel.seo"), icon: "search" },
@@ -695,6 +724,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
           <Icon name={icon} size={14} /><span>{label}</span>
         </button>)}
       </div>
+      {pane("general", <SiteIdentity doc={doc} onChange={onChange} />)}
       {pane("language", <>
         <div className="field compact">
           <label htmlFor="site-language">{text("panel.language")}</label>

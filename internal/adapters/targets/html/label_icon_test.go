@@ -24,7 +24,7 @@ func TestLabelIconsRenderInsideTheirOneSemanticElement(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, body := range []string{string(output.Files["site/index.html"]), canvas.Body} {
+	for _, body := range []string{string(output.Files["site/index.html"]), withoutLabelCopy(canvas.Body)} {
 		for _, want := range []string{
 			`href="/apply/"`,
 			`class="studiora-label-icon is-start" aria-hidden="true"><svg`,

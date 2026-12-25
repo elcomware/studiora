@@ -99,7 +99,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 		},
 		design.NodeSiteTitle: {
 			design.Node{Type: design.NodeSiteTitle, Props: map[string]string{"level": "3"}},
-			[]string{`<h3 class="site-title"`, ">Coverage</a></h3>"},
+			[]string{`<h3 class="site-title"`, ">Basic site</a></h3>"},
 			[]string{"<!-- wp:site-title ", `"level":3`},
 		},
 		design.NodeMenu: {

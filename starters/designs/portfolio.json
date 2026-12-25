@@ -1,133 +1,3620 @@
 {
-  "schema": 1,
+  "schema": 28,
   "revision": 0,
-  "meta": { "name": "Northline Studio", "version": "0.1.0", "description": "An independent design portfolio with selected projects, a studio profile and a contact page.", "author": "" },
+  "meta": {
+    "name": "Northline Studio",
+    "version": "0.1.0",
+    "description": "Book and exhibition design",
+    "author": ""
+  },
   "tokens": {
     "colors": [
-      { "slug": "base", "name": "Paper", "value": "#faf7ef" },
-      { "slug": "contrast", "name": "Ink", "value": "#201c29" },
-      { "slug": "accent", "name": "Plum", "value": "#483471" },
-      { "slug": "lavender", "name": "Lavender", "value": "#ebe3fb" },
-      { "slug": "sage", "name": "Sage", "value": "#e4edd8" },
-      { "slug": "muted", "name": "Muted ink", "value": "#554b61" }
+      {
+        "slug": "paper",
+        "name": "Paper",
+        "value": "#ffffff"
+      },
+      {
+        "slug": "ink",
+        "name": "Ink",
+        "value": "#1b1a1d"
+      },
+      {
+        "slug": "lilac",
+        "name": "Lilac grey",
+        "value": "#edebf0"
+      },
+      {
+        "slug": "line",
+        "name": "Line",
+        "value": "#cfccd4"
+      },
+      {
+        "slug": "muted",
+        "name": "Grey",
+        "value": "#625e69"
+      },
+      {
+        "slug": "plum",
+        "name": "Plum",
+        "value": "#5b2a57"
+      }
     ],
     "fonts": [
-      { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" },
-      { "slug": "heading", "name": "Georgia", "stack": "Georgia, 'Times New Roman', serif" }
+      {
+        "slug": "body",
+        "name": "Instrument Sans",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/instrument-sans-regular.woff2"
+      },
+      {
+        "slug": "strong",
+        "name": "Instrument Sans Medium",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/instrument-sans-medium.woff2"
+      },
+      {
+        "slug": "heading",
+        "name": "Newsreader",
+        "stack": "Georgia, 'Times New Roman', serif",
+        "source": "assets/newsreader-regular.woff2"
+      }
     ],
     "fontSizes": [
-      { "slug": "small", "name": "Small", "value": "0.875rem" },
-      { "slug": "medium", "name": "Medium", "value": "1.0625rem" },
-      { "slug": "large", "name": "Large", "value": "1.75rem" },
-      { "slug": "huge", "name": "Huge", "value": "2.75rem" },
-      { "slug": "display", "name": "Display", "value": "4.5rem" }
+      {
+        "slug": "small",
+        "name": "Small",
+        "value": "0.9375rem"
+      },
+      {
+        "slug": "medium",
+        "name": "Text",
+        "value": "1.0625rem"
+      },
+      {
+        "slug": "lead",
+        "name": "Lead text",
+        "value": "1.5rem"
+      },
+      {
+        "slug": "large",
+        "name": "Card heading",
+        "value": "1.375rem"
+      },
+      {
+        "slug": "huge",
+        "name": "Section heading",
+        "value": "1.875rem"
+      },
+      {
+        "slug": "display",
+        "name": "Page heading",
+        "value": "2.875rem"
+      }
     ],
+    "contentWidth": "42rem",
+    "wideWidth": "82rem",
+    "base": {
+      "background": "paper",
+      "text": "ink",
+      "font": "body",
+      "headingFont": "heading",
+      "lineHeight": "1.6"
+    },
+    "regionGap": "0px",
     "spacing": [
-      { "slug": "gutter", "name": "Page gutter", "value": "1.25rem" },
-      { "slug": "panel", "name": "Panel padding", "value": "2rem" },
-      { "slug": "section", "name": "Section spacing", "value": "3.5rem" },
-      { "slug": "hero", "name": "Hero spacing", "value": "5.5rem" }
+      {
+        "slug": "gutter",
+        "name": "Page margin",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "gutter-wide",
+        "name": "Page margin, large screens",
+        "value": "3rem"
+      },
+      {
+        "slug": "section",
+        "name": "Section",
+        "value": "4.5rem"
+      },
+      {
+        "slug": "section-wide",
+        "name": "Section, large screens",
+        "value": "7.5rem"
+      },
+      {
+        "slug": "hero",
+        "name": "Top of page",
+        "value": "2.5rem"
+      },
+      {
+        "slug": "hero-wide",
+        "name": "Top of page, large screens",
+        "value": "4.5rem"
+      },
+      {
+        "slug": "half",
+        "name": "Small section",
+        "value": "2rem"
+      },
+      {
+        "slug": "half-wide",
+        "name": "Small section, large screens",
+        "value": "3.5rem"
+      }
     ],
-    "contentWidth": "740px",
-    "wideWidth": "1120px",
-    "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" },
     "elements": {
-      "h1": { "fontWeight": "400", "lineHeight": "1.05", "letterSpacing": "-0.035em" },
-      "h2": { "fontWeight": "400", "lineHeight": "1.18" },
-      "site-title": { "fontWeight": "700", "fontSize": "medium" },
-      "menu": { "color": "contrast", "fontSize": "small" },
-      "link": { "color": "accent" },
-      "button": { "background": "accent", "color": "base", "borderRadius": "2px" },
-      "button:hover": { "background": "contrast", "color": "base" }
+      "button": {
+        "background": "ink",
+        "borderRadius": "0px",
+        "borderWidth": "0px",
+        "color": "paper",
+        "fontFamily": "strong",
+        "padding": "0.8125rem 1.5rem"
+      },
+      "button-text": {
+        "color": "plum",
+        "fontFamily": "strong"
+      },
+      "button-text:hover": {
+        "color": "ink"
+      },
+      "button:hover": {
+        "background": "plum",
+        "color": "paper"
+      },
+      "h1": {
+        "fontSize": "display",
+        "fontSize@desktop": "6.5rem",
+        "fontSize@tablet": "4.5rem",
+        "letterSpacing": "-0.035em",
+        "lineHeight": "0.98"
+      },
+      "h2": {
+        "fontSize": "huge",
+        "fontSize@tablet": "2.75rem",
+        "letterSpacing": "-0.02em",
+        "lineHeight": "1.08"
+      },
+      "h3": {
+        "fontSize": "large",
+        "lineHeight": "1.3"
+      },
+      "heading": {
+        "fontWeight": "400"
+      },
+      "link:hover": {
+        "color": "plum"
+      },
+      "menu": {
+        "fontSize": "medium"
+      },
+      "site-title": {
+        "fontFamily": "heading",
+        "fontSize": "large",
+        "fontWeight": "400"
+      }
     }
   },
   "parts": [
-    { "id": "header", "name": "Header", "area": "header", "nodes": [
-      { "type": "group", "props": { "tag": "header", "layout": "row", "justify": "space-between", "gap": "0.75rem", "padding": "gutter", "background": "base" }, "children": [
-        { "type": "site-title", "props": { "level": "0" } },
-        { "type": "menu", "props": { "menu": "main" } }
-      ] }
-    ] },
-    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
-      { "type": "group", "props": { "tag": "footer", "layout": "constrained", "padding": "panel gutter", "background": "lavender", "color": "contrast" }, "children": [
-        { "type": "site-title", "props": { "level": "0" } },
-        { "type": "paragraph", "props": { "text": "Independent design and art direction.", "color": "muted", "fontSize": "small" } }
-      ] }
-    ] }
+    {
+      "id": "header",
+      "name": "Header",
+      "area": "header",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "1.75rem",
+            "tag": "header"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "site-title",
+                  "props": {
+                    "level": "0"
+                  }
+                },
+                {
+                  "type": "menu",
+                  "props": {
+                    "activeStyle": "line",
+                    "itemGap": "2rem",
+                    "menu": "main"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "area": "footer",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingBottom": "2rem",
+            "paddingTop": "1rem",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "footer"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "borderColor": "line",
+                "borderSides": "top",
+                "borderStyle": "solid",
+                "borderWidth": "1px",
+                "containerWidth": "wide",
+                "gap": "3rem",
+                "layout": "stack",
+                "paddingTop": "2.5rem"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "heading",
+                            "fontSize": "huge",
+                            "text": "Have something slow in mind?"
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "0.75rem",
+                            "style": "text",
+                            "text": "hello@example.com",
+                            "url": "mailto:hello@example.com"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "20%"
+                      },
+                      "children": [
+                        {
+                          "type": "menu",
+                          "props": {
+                            "itemGap": "0.5rem",
+                            "menu": "footer",
+                            "orientation": "vertical",
+                            "overlay": "never"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "20%"
+                      },
+                      "children": [
+                        {
+                          "type": "social-links",
+                          "props": {
+                            "justify": "start"
+                          },
+                          "children": [
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Instagram",
+                                "service": "instagram",
+                                "url": "#"
+                              }
+                            },
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Pinterest",
+                                "service": "pinterest",
+                                "url": "#"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "copyright",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   ],
   "templates": [
-    { "id": "index", "name": "Index", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter" }, "children": [
-        { "type": "page-title" }, { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "page", "name": "Page", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter" }, "children": [
-        { "type": "page-title" }, { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "front-page", "name": "Front page", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main" }, "children": [
-        { "type": "group", "props": { "tag": "section", "layout": "constrained", "padding": "section gutter", "padding@desktop": "hero gutter", "background": "lavender" }, "children": [
-          { "type": "paragraph", "props": { "text": "Design and art direction", "color": "muted", "fontSize": "small", "fontWeight": "700", "letterSpacing": "0.08em", "textTransform": "uppercase" } },
-          { "type": "heading", "props": { "level": "1", "text": "An identity for the work you do", "fontSize": "huge", "fontSize@desktop": "display" } },
-          { "type": "paragraph", "props": { "text": "I help publishers, cultural organisations and independent businesses turn complex ideas into clear visual systems." } },
-          { "type": "button", "props": { "text": "Tell me about your project", "page": "contact" } }
-        ] },
-        { "type": "group", "props": { "layout": "constrained", "padding": "section gutter" }, "children": [
-          { "type": "content" }
-        ] }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] }
+    {
+      "id": "index",
+      "name": "Any other page",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page with a title",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sections",
+      "name": "Page built from sections",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "0px",
+            "layout": "stack",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    }
   ],
   "pages": [
-    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
-      { "type": "heading", "props": { "level": "2", "text": "Selected work" } },
-      { "type": "paragraph", "props": { "text": "Two projects show how an identity can carry the same idea from a printed page to a roomful of people." } },
-      { "type": "slideshow", "props": { "transition": "slide" }, "children": [
-        { "type": "slide", "props": { "background": "sage", "color": "contrast", "padding": "panel section", "minHeight": "14rem" }, "children": [
-          { "type": "paragraph", "props": { "text": "Identity and wayfinding", "fontSize": "small", "color": "muted" } },
-          { "type": "heading", "props": { "level": "3", "text": "Fieldwork Film Weekend" } },
-          { "type": "paragraph", "props": { "text": "A grid borrowed from film contact sheets ties together the festival programme, venue signs and screen titles." } }
-        ] },
-        { "type": "slide", "props": { "background": "lavender", "color": "contrast", "padding": "panel section", "minHeight": "14rem" }, "children": [
-          { "type": "paragraph", "props": { "text": "Editorial design", "fontSize": "small", "color": "muted" } },
-          { "type": "heading", "props": { "level": "3", "text": "Lowbank Press" } },
-          { "type": "paragraph", "props": { "text": "A cover system for an essay series gives each author a distinct title treatment and each edition the same unmistakable spine." } }
-        ] }
-      ] },
-      { "type": "group", "props": { "tag": "section", "layout": "constrained", "margin": "panel 0 0", "padding": "panel", "background": "sage" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "How I work" } },
-        { "type": "paragraph", "props": { "text": "Each project starts with the people who will use it. Together we test a small set of visual directions against real materials, then build a guide your team can use after launch." } },
-        { "type": "button", "props": { "text": "About the studio", "page": "about" } }
-      ] }
-    ] },
-    { "id": "about", "slug": "about", "title": "About", "status": "publish", "nodes": [
-      { "type": "paragraph", "props": { "text": "Northline is an independent studio working across identity, editorial design and art direction. I work directly with small teams who need thoughtful design they can keep using when a project is over." } },
-      { "type": "group", "props": { "tag": "section", "layout": "constrained", "padding": "panel", "background": "lavender" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "What a project includes" } },
-        { "type": "paragraph", "props": { "text": "We begin with a brief and a review of your existing materials. You see working examples along the way, and the final handoff includes production files and a short guide for everyday decisions." } }
-      ] },
-      { "type": "button", "props": { "text": "Discuss a project", "page": "contact" } }
-    ] },
-    { "id": "contact", "slug": "contact", "title": "Contact", "status": "publish", "nodes": [
-      { "type": "paragraph", "props": { "text": "Tell me what you are making, who it is for and when it needs to be ready. A short note is enough to start a conversation." } },
-      { "type": "button", "props": { "text": "Email Northline Studio", "url": "mailto:hello@northline.example" } },
-      { "type": "heading", "props": { "level": "2", "text": "Existing clients" } },
-      { "type": "paragraph", "props": { "text": "Reply to your project thread for production questions or a new edition. That keeps the print specifications, files and deadlines together." } }
-    ] }
+    {
+      "id": "home",
+      "slug": "home",
+      "title": "Work",
+      "status": "publish",
+      "template": "sections",
+      "home": true,
+      "seo": {
+        "description": "Selected book design, exhibitions and identities by Mara Quill of Northline Studio."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "maxWidth": "62rem",
+                    "text": "Books, exhibitions and quiet identities by Mara Quill."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "start",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Black and white book standing against a pale wall, its cover showing a marble bust",
+                                "boxWidth": "100%",
+                                "src": "assets/stories-cover.webp"
+                              }
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.75rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "marginTop": "0.875rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "color": "ink",
+                                    "fontFamily": "heading",
+                                    "fontSize": "large",
+                                    "page": "the-stories-book",
+                                    "style": "text",
+                                    "text": "The Stories Book"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Book design, 2026"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop@tablet": "9rem"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Close-up study of a curling phacelia flower",
+                                "boxWidth": "100%",
+                                "src": "assets/phacelia.webp"
+                              }
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.75rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "marginTop": "0.875rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "color": "ink",
+                                    "fontFamily": "heading",
+                                    "fontSize": "large",
+                                    "page": "plant-forms",
+                                    "style": "text",
+                                    "text": "Plant Forms"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Exhibition, 2025"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "start",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Wind-bent tree on a hillside",
+                                "boxWidth": "100%",
+                                "imageFit": "cover",
+                                "imageRatio": "3:4",
+                                "src": "assets/hill-tree.webp"
+                              }
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.75rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "marginTop": "0.875rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Hill Walks"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Map and guide, 2024"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop@tablet": "6rem"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Wide meadow of red and yellow flowers under an evening sky",
+                                "boxWidth": "100%",
+                                "src": "assets/meadow.webp"
+                              }
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.75rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "marginTop": "0.875rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "color": "ink",
+                                    "fontFamily": "heading",
+                                    "fontSize": "large",
+                                    "page": "long-meadow",
+                                    "style": "text",
+                                    "text": "Long Meadow"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Identity, 2025"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "slideshow",
+                  "props": {
+                    "arrowAppearance": "arrow",
+                    "arrowBackground": "none",
+                    "arrowColor": "ink",
+                    "arrowPlacement": "bottom-end",
+                    "indicatorPlacement": "below",
+                    "indicatorStyle": "fraction"
+                  },
+                  "children": [
+                    {
+                      "type": "slide",
+                      "props": {
+                        "paddingBottom": "4rem"
+                      },
+                      "children": [
+                        {
+                          "type": "columns",
+                          "props": {
+                            "alignItems": "stretch",
+                            "alignItems@tablet": "end",
+                            "gap": "3rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "64%"
+                              },
+                              "children": [
+                                {
+                                  "type": "image",
+                                  "props": {
+                                    "alt": "Red hibiscus flower against a dark ground",
+                                    "boxWidth": "100%",
+                                    "imageFit": "cover",
+                                    "imageRatio": "3:2",
+                                    "src": "assets/hibiscus.webp"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "36%"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "layout": "stack"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Night Garden"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Poster series, 2023"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "maxWidth": "26rem",
+                                        "text": "Six posters for a run of evening openings, printed in two inks on uncoated paper."
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "slide",
+                      "props": {
+                        "paddingBottom": "4rem"
+                      },
+                      "children": [
+                        {
+                          "type": "columns",
+                          "props": {
+                            "alignItems": "stretch",
+                            "alignItems@tablet": "end",
+                            "gap": "3rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "64%"
+                              },
+                              "children": [
+                                {
+                                  "type": "image",
+                                  "props": {
+                                    "alt": "Person typing, seen from behind",
+                                    "boxWidth": "100%",
+                                    "imageFit": "cover",
+                                    "imageRatio": "3:2",
+                                    "src": "assets/typewriter.webp"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "36%"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "layout": "stack"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "The Typing Pool"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Exhibition graphics, 2023"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "maxWidth": "26rem",
+                                        "text": "Wall texts typed on the machines in the show, then enlarged to the height of a door."
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "slide",
+                      "props": {
+                        "paddingBottom": "4rem"
+                      },
+                      "children": [
+                        {
+                          "type": "columns",
+                          "props": {
+                            "alignItems": "stretch",
+                            "alignItems@tablet": "end",
+                            "gap": "3rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "64%"
+                              },
+                              "children": [
+                                {
+                                  "type": "image",
+                                  "props": {
+                                    "alt": "Botanical study of northern buttercups",
+                                    "boxWidth": "100%",
+                                    "imageFit": "cover",
+                                    "imageRatio": "3:2",
+                                    "src": "assets/buttercup.webp"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "36%"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "layout": "stack"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Field Notes"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Notebook series, 2022"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "maxWidth": "26rem",
+                                        "text": "Three pocket notebooks with a plant study on each cover and room for your own."
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lilac",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "46%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Pale calla lilies with broad leaves",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/calla.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "54%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "I like the slow part of the job."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "heading",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.25rem",
+                            "text": "Reading the manuscript twice. Holding paper up to the window. Printing one page at the real size and leaving it on the wall for a week."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.75rem",
+                            "page": "about",
+                            "style": "text",
+                            "text": "More about the studio"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "the-stories-book",
+      "slug": "the-stories-book",
+      "title": "The Stories Book",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "A collection of forty short stories, designed to be read one a night."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "1",
+                            "text": "The Stories Book"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "heading",
+                            "fontSize": "lead",
+                            "lineHeight": "1.4",
+                            "marginTop": "1.5rem",
+                            "maxWidth": "40rem",
+                            "text": "A collection of forty short stories, designed to be read one a night."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Client"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Example Press"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Year"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "2026"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Role"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Design and typesetting"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Format"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "148 by 210 mm, 320 pages"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Black book with a marble bust on its cover, standing against a pale wall",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "4:3",
+                    "src": "assets/stories-cover.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "One story, one evening"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "38rem",
+                            "text": "Every story opens on a right-hand page and none runs past ten minutes. The margins are wide enough for a thumb, so the text never disappears under your hand."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "38rem",
+                            "text": "The cover uses a single photograph from 1860. Inside there is one typeface in two sizes, and nothing else."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Person working at a typewriter",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "1:1",
+                            "src": "assets/typewriter.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Detail of the book cover",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "1:1",
+                            "src": "assets/stories-cover.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lilac",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "huge",
+                    "fontSize@tablet": "2.5rem",
+                    "level": "3",
+                    "lineHeight": "1.2",
+                    "maxWidth": "48rem",
+                    "text": "“Can it feel like borrowing a book from a friend?” was the whole brief."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "0.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small",
+                    "text": "Next project"
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "fontFamily": "heading",
+                    "fontSize": "display",
+                    "page": "plant-forms",
+                    "style": "text",
+                    "text": "Plant Forms"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "plant-forms",
+      "slug": "plant-forms",
+      "title": "Plant Forms",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "An exhibition of early plant photography, with a catalogue small enough for a coat pocket."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "1",
+                            "text": "Plant Forms"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "heading",
+                            "fontSize": "lead",
+                            "lineHeight": "1.4",
+                            "marginTop": "1.5rem",
+                            "maxWidth": "40rem",
+                            "text": "An exhibition of early plant photography, with a catalogue small enough for a coat pocket."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Client"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Example Gallery"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Year"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "2025"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Role"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Exhibition and catalogue"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Size"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "62 prints, two rooms"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Calla lilies photographed against grey",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "16:9",
+                    "src": "assets/calla.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Keep the labels out of the way"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "38rem",
+                            "text": "The photographs were made as teaching aids, enlarged until a stem looked like ironwork. We hung them at desk height, the way students first saw them."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "38rem",
+                            "text": "The labels sit on a low shelf in front of the wall. You read, then look up, and there is nothing beside the picture."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Curling phacelia flower",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "3:4",
+                            "src": "assets/phacelia.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Yellow buttercup against brown",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "3:4",
+                            "src": "assets/buttercup.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lilac",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "huge",
+                    "fontSize@tablet": "2.5rem",
+                    "level": "3",
+                    "lineHeight": "1.2",
+                    "maxWidth": "48rem",
+                    "text": "The catalogue has no page numbers. Each plate is named, and the names are in order."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "0.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small",
+                    "text": "Next project"
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "fontFamily": "heading",
+                    "fontSize": "display",
+                    "page": "long-meadow",
+                    "style": "text",
+                    "text": "Long Meadow"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "long-meadow",
+      "slug": "long-meadow",
+      "title": "Long Meadow",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "A name, a mark and trail signs for forty hectares of restored grassland."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "1",
+                            "text": "Long Meadow"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "heading",
+                            "fontSize": "lead",
+                            "lineHeight": "1.4",
+                            "marginTop": "1.5rem",
+                            "maxWidth": "40rem",
+                            "text": "A name, a mark and trail signs for forty hectares of restored grassland."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Client"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Example Land Trust"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Year"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "2025"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Role"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Identity and signs"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "columns",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "1rem",
+                                "mobileColumns": "keep",
+                                "paddingY": "0.625rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "36%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "muted",
+                                        "fontSize": "small",
+                                        "text": "Made with"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "column",
+                                  "props": {
+                                    "width": "64%"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "fontSize": "small",
+                                        "text": "Oak, enamel, patience"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Meadow in flower below a wide evening sky",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/meadow.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Signs that keep their voices down"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "38rem",
+                            "text": "There are nine signs in the whole meadow, all below knee height. The colours come from four flowers that grow there and change with the season they bloom in."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "38rem",
+                            "text": "The mark is a single line, drawn in one go, that follows the ridge."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Buttercup close up",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/buttercup.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Red flower on a dark ground",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/hibiscus.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lilac",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "huge",
+                    "fontSize@tablet": "2.5rem",
+                    "level": "3",
+                    "lineHeight": "1.2",
+                    "maxWidth": "48rem",
+                    "text": "The trust paints its own signs now, from a tin of each colour and a page of instructions."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "0.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small",
+                    "text": "Next project"
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "fontFamily": "heading",
+                    "fontSize": "display",
+                    "page": "the-stories-book",
+                    "style": "text",
+                    "text": "The Stories Book"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "slug": "about",
+      "title": "About",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "About Mara Quill, the designer behind Northline Studio."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.5rem",
+                            "level": "1",
+                            "text": "Northline is one designer, a big table and a lot of paper."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Black and white photograph of a person at a typewriter",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/typewriter.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Mara Quill"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "heading",
+                            "fontSize": "lead",
+                            "lineHeight": "1.4",
+                            "maxWidth": "40rem",
+                            "text": "I have designed books and exhibitions since 2011, first in a publishing house and since 2018 on my own."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.25rem",
+                            "maxWidth": "38rem",
+                            "text": "I work with publishers, galleries and small organisations that care about how things are made. I take on six projects a year and answer my own email."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "38rem",
+                            "text": "When a project needs an illustrator, a photographer or a printer, I bring in people I have worked with before."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "Selected work"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "0px",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1rem",
+                        "paddingY": "0.875rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "20%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "2026"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "45%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "The Stories Book"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "35%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Example Press"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1rem",
+                        "paddingY": "0.875rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "20%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "2025"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "45%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Plant Forms"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "35%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Example Gallery"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1rem",
+                        "paddingY": "0.875rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "20%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "2025"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "45%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Long Meadow"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "35%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Example Land Trust"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1rem",
+                        "paddingY": "0.875rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "20%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "2024"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "45%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Hill Walks"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "35%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Example Walking Club"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1rem",
+                        "paddingY": "0.875rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "20%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "2023"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "45%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Night Garden"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "35%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Example Theatre"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lilac",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "What I can help with"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "list",
+                          "props": {
+                            "marker": "dash"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Book design, from proposal to press"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Exhibition graphics and catalogues"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Identities for small organisations"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Advice on paper, printing and budgets"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "How to contact Northline Studio."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "maxWidth": "58rem",
+                    "text": "Write to me about a book, a room or a sign."
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "fontFamily": "heading",
+                    "fontSize": "huge",
+                    "style": "text",
+                    "text": "hello@example.com",
+                    "url": "mailto:hello@example.com"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "240",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "New projects"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "Tell me what it is, who it is for and when it has to exist. I reply within three working days."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Students"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "I read portfolios on the first Friday of each month and always write back."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Studio"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "rich": "Example Lane 8<br>Edinburgh EH1 0AA",
+                            "text": "Example Lane 8\nEdinburgh EH1 0AA"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "slug": "privacy",
+      "title": "Privacy",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "This page is a starting point. Replace it with a notice that matches how you really use personal information, and have it checked."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "What I keep"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "If you write to me I keep your message and your contact details so that I can reply."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Your choices"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "You can ask me to delete them at any time. Write to hello@example.com."
+          }
+        }
+      ],
+      "seo": {
+        "noIndex": true
+      }
+    }
   ],
   "menus": [
-    { "id": "main", "name": "Main", "items": [
-      { "label": "Work", "page": "home" },
-      { "label": "About", "page": "about" },
-      { "label": "Contact", "page": "contact" }
-    ] }
-  ]
+    {
+      "id": "main",
+      "name": "Main menu",
+      "items": [
+        {
+          "label": "Work",
+          "page": "home"
+        },
+        {
+          "label": "About",
+          "page": "about"
+        },
+        {
+          "label": "Contact",
+          "page": "contact"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer menu",
+      "items": [
+        {
+          "label": "Work",
+          "page": "home"
+        },
+        {
+          "label": "About",
+          "page": "about"
+        },
+        {
+          "label": "Contact",
+          "page": "contact"
+        },
+        {
+          "label": "Privacy",
+          "page": "privacy"
+        }
+      ]
+    }
+  ],
+  "site": {
+    "language": "en",
+    "icon": "assets/mark.svg"
+  }
 }

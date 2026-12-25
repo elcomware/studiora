@@ -38,6 +38,10 @@ const wrap: Record<string, string> = {
   mark: "mark",
 };
 
+// Pasted pages bring blocks; each starts a line, as a browser's own Enter does.
+const blocks = new Set(["div", "p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "ul", "ol", "blockquote", "pre", "tr", "table", "section", "article"]);
+const dropped = new Set(["style", "script", "title", "meta", "link", "template", "noscript"]);
+
 // serialize turns an editor's DOM into rich text and its plain words.
 // formatted is false when there is nothing but text.
 export function serialize(root: Node): {
@@ -51,8 +55,12 @@ export function serialize(root: Node): {
   const walk = (node: Node, inLink: boolean, first: { v: boolean }) => {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType === Node.TEXT_NODE) {
-        const t = (child.textContent ?? "").replace(/ /g, " ");
-        rich += esc(t);
+        let t = (child.textContent ?? "").replace(/\u00a0/g, " ");
+        // Shift+Enter writes a line feed here instead of a <br>, because the
+        // field keeps white space. The last one only holds an empty line open.
+        if (child === root.lastChild && t.endsWith("\n")) t = t.slice(0, -1);
+        if (t.includes("\n")) formatted = true;
+        rich += esc(t).replace(/\n/g, "<br>");
         text += t;
         first.v = false;
         continue;
@@ -68,7 +76,8 @@ export function serialize(root: Node): {
         formatted = true;
         continue;
       }
-      if (tag === "div" || tag === "p") {
+      if (dropped.has(tag)) continue;
+      if (blocks.has(tag)) {
         // Enter makes a block; in inline text it is a line break.
         if (!first.v) {
           rich += "<br>";
@@ -131,6 +140,8 @@ export type RichCommand =
   | "subscript"
   | "superscript"
   | "highlight"
+  | "undo"
+  | "redo"
   | "colour"
   | "words";
 
@@ -138,7 +149,7 @@ export type RichColour = WordToken;
 
 const browserCommand: Partial<Record<RichCommand, string>> = {
   bold: "bold", italic: "italic", "line-break": "insertLineBreak", underline: "underline",
-  strike: "strikeThrough", subscript: "subscript", superscript: "superscript",
+  strike: "strikeThrough", subscript: "subscript", superscript: "superscript", undo: "undo", redo: "redo",
 };
 
 // formatWords applies a command that needs no further choice to the selection.
@@ -157,6 +168,35 @@ export function formatWords(doc: Document, cmd: RichCommand) {
   el.appendChild(range.extractContents());
   if (cmd === "code" && !el.textContent) el.textContent = "code";
   if (el.textContent) range.insertNode(el);
+}
+
+/** The formats at the caret, for the pressed state of the tools. */
+export function formatsAt(doc: Document, root: HTMLElement): string {
+  const on = (["bold", "italic", "underline", "strike", "subscript", "superscript"] as RichCommand[])
+    .filter((command) => { try { return doc.queryCommandState(browserCommand[command]!); } catch { return false; } });
+  const node = doc.getSelection()?.anchorNode;
+  const around = node?.nodeType === 1 ? node as Element : node?.parentElement;
+  for (const [tag, command] of [["a", "link"], ["mark", "highlight"], ["code", "code"]] as const) {
+    const found = around?.closest(tag);
+    if (found && found !== root && root.contains(found)) on.push(command);
+  }
+  return on.join(" ");
+}
+
+// cleanPasted takes foreign looks off words the browser pasted by itself, so
+// the text looks at once as it will be stored. Words stay where they are.
+export function cleanPasted(records: MutationRecord[]) {
+  const clean = (el: HTMLElement) => {
+    if (el.matches("img, svg, video, audio, iframe, style, script, meta, link")) { el.remove(); return; }
+    if (!(el.localName === "span" && wordAttributes(el))) {
+      const { fontWeight } = el.style ?? {};
+      for (const { name } of Array.from(el.attributes)) if (name !== "href") el.removeAttribute(name);
+      if (fontWeight && el.localName === "span") el.style.fontWeight = fontWeight;
+    }
+    for (const child of Array.from(el.children)) clean(child as HTMLElement);
+  };
+  for (const record of records) for (const node of Array.from(record.addedNodes))
+    if (node.nodeType === 1 && node.isConnected) clean(node as HTMLElement);
 }
 
 // richCommand applies an Editor tab command to the text being written: the
@@ -181,6 +221,7 @@ export function RichText(props: {
   sizes?: WordToken[];
   colourPicker?: (apply: ApplyInlineColour) => ReactNode;
   hideHelp?: boolean;
+  onFormats?: (formats: string) => void;
   onChange: (text: string, rich: string) => void;
 }) {
   const { text } = useText();
@@ -191,6 +232,8 @@ export function RichText(props: {
   const [styling, setStyling] = useState(false);
   const colours = props.colours ?? [];
   const tokens = { colours, fonts: props.fonts ?? [], sizes: props.sizes ?? [] };
+  const formatsRef = useRef(props.onFormats);
+  formatsRef.current = props.onFormats;
   const tokensRef = useRef(tokens);
   tokensRef.current = tokens;
   const emit = (change = props.onChange) => {
@@ -231,7 +274,9 @@ export function RichText(props: {
   useEffect(() => {
     const save = () => {
       const sel = window.getSelection();
-      if (sel && sel.rangeCount && el.current?.contains(sel.anchorNode)) range.current = sel.getRangeAt(0).cloneRange();
+      if (!sel?.rangeCount || !el.current?.contains(sel.anchorNode)) return;
+      range.current = sel.getRangeAt(0).cloneRange();
+      formatsRef.current?.(formatsAt(document, el.current));
     };
     document.addEventListener("selectionchange", save);
     const remove = registerWriter({
@@ -243,6 +288,7 @@ export function RichText(props: {
         if (cmd === "link" || cmd === "colour" || cmd === "words") return;
         formatWords(document, cmd);
         emitRef.current();
+        if (el.current) formatsRef.current?.(formatsAt(document, el.current));
       },
     });
     return () => {

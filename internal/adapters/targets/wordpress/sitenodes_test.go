@@ -36,7 +36,8 @@ func TestSiteNodesCompileToCoreBlocks(t *testing.T) {
 	}
 	menu.Props["orientation"], menu.Props["overlay"], menu.Props["submenu"] = "vertical", "always", "click"
 
-	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Name: "Bakery", Slug: "my-site", Design: d, Year: 2026})
+	d.Meta.Name = "Bakery"
+	bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Name: "Bakery project", Slug: "my-site", Design: d, Year: 2026})
 	if err != nil {
 		t.Fatal(err)
 	}

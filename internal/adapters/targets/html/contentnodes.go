@@ -71,24 +71,24 @@ func (r *renderer) list(np string, n design.Node, m, sc string) {
 func (r *renderer) richListItem(d design.ListItemDetails) {
 	r.w(`<div class="studiora-rich-list-item">`)
 	if d.Summary != "" {
-		r.w("<p>%s</p>", esc(d.Summary))
+		r.w("<p%s>%s</p>", r.writable("richItemSummary"), esc(d.Summary))
 	}
 	if d.Badge != "" {
-		r.w(`<p class="studiora-rich-list-badge"><strong>%s</strong></p>`, esc(d.Badge))
+		r.w(`<p class="studiora-rich-list-badge"><strong%s>%s</strong></p>`, r.writable("richItemBadge"), esc(d.Badge))
 	}
 	if d.Image != "" {
 		r.w(`<img src="%s" alt="%s"%s>`, esc(r.assetSrc(d.Image)), esc(d.Alt), r.imageAttrs(d.Image, r.lazyImages))
 	}
 	if d.ActionLabel != "" {
-		r.w(`<div class="buttons"><a class="button is-outline" href="%s">%s</a></div>`, esc(d.Link), esc(d.ActionLabel))
+		r.w(`<div class="buttons"><a class="button is-outline" href="%s"%s>%s</a></div>`, esc(d.Link), r.writable("richItemAction"), esc(d.ActionLabel))
 	}
 	r.w("</div>")
 }
 
 func (r *renderer) quote(n design.Node, m, sc string) {
-	r.w("<blockquote%s%s><p>%s</p>", classAttr("quote", alignClass(n), sc), m, richText(n))
+	r.w("<blockquote%s%s><p%s>%s</p>", classAttr("quote", alignClass(n), sc), m, r.writable("text"), richText(n))
 	if c := n.Prop("cite"); c != "" {
-		r.w("<cite>%s</cite>", esc(c))
+		r.w("<cite%s>%s</cite>", r.writable("cite"), esc(c))
 	}
 	r.w("</blockquote>")
 }
@@ -163,7 +163,11 @@ func (r *renderer) pricing(p design.PricingComparison) {
 func (r *renderer) tableMarkup(np string, n design.Node, m, sc, video string, pricing bool) {
 	r.w("<figure%s%s><table>", classAttr("table", sc, stylecss.TableLinesClass(n), backgroundVideoClass(video)), m)
 	if c := n.Prop("caption"); c != "" {
-		r.w("<caption>%s</caption>", esc(c))
+		marker := ""
+		if !pricing {
+			marker = r.writable("caption")
+		}
+		r.w("<caption%s>%s</caption>", marker, esc(c))
 	}
 	rows := n.Children
 	header := n.Prop("header") == "true" && len(rows) > 0
@@ -189,7 +193,7 @@ func (r *renderer) tableMarkup(np string, n design.Node, m, sc, video string, pr
 			}
 			attrs := ""
 			if !pricing {
-				attrs = r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c)
+				attrs = r.nodeAttrs(fmt.Sprintf("%s/%d", rp, j), c) + r.writable("text")
 			}
 			r.w("<%s%s%s%s>%s</%s>", tag, classAttr(alignClass(c), styleClass(c)), scope, attrs, richText(c), tag)
 		}

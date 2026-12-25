@@ -22,6 +22,7 @@ func TestRichListItemKeepsNativeOrderPreviewAndExport(t *testing.T) {
 	protected := d.ForWrite()
 	for _, preview := range []bool{false, true} {
 		p := string(compile(t, ports.Source{Design: &protected, Preview: preview, Assets: map[string][]byte{"campus.png": {1}}}).Files["site/index.html"])
+		p = withoutWritable(p)
 		at := -1
 		for _, want := range []string{
 			`<ol class="list" reversed start="4"`,

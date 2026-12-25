@@ -95,7 +95,7 @@ func TestImageCaptionIsSelectableAndExportsAsFigure(t *testing.T) {
 	}
 	src.Preview = false
 	page := string(compile(t, src).Files[src.Slug+"/index.html"])
-	for _, markup := range []string{frame.Body, page} {
+	for _, markup := range []string{withoutWritable(frame.Body), page} {
 		for _, fragment := range []string{
 			`id="harbour"`, `alt="Two boats" style="width:240px"`,
 			`<figcaption>The harbour &lt;at sunrise&gt;</figcaption></figure>`,
@@ -123,7 +123,7 @@ func TestCollapsedDisclosureSourceRetainsNativeStructure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(frame.Body, `<summary>Delivery &lt;details&gt;</summary>`) ||
+	if !strings.Contains(withoutWritable(frame.Body), `<summary>Delivery &lt;details&gt;</summary>`) ||
 		!strings.Contains(frame.Body, "Ships in two days") || strings.Contains(frame.Body, " open>") {
 		t.Fatal("canvas source lost the native collapsed disclosure or its editable children")
 	}

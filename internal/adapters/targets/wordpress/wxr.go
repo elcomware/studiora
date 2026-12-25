@@ -264,7 +264,7 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		Excerpt: "http://wordpress.org/export/1.2/excerpt/",
 		DC:      "http://purl.org/dc/elements/1.1/",
 		Channel: wxrChannel{
-			Title: src.Name, Link: portableOrigin, Language: language, Version: "1.2",
+			Title: src.SiteTitle(), Link: portableOrigin, Language: language, Version: "1.2",
 			SiteURL: portableOrigin, BlogURL: portableOrigin, Author: author, Items: entries,
 		},
 	}
