@@ -14,6 +14,9 @@ func labelIconClass(n design.Node) string {
 		return ""
 	}
 	key := n.Prop("labelIcon") + ":" + string(n.Type) + ":" + n.Prop("labelIconPosition")
+	if gap := n.Prop("labelIconGap"); gap != "" {
+		key += ":" + gap
+	}
 	sum := sha256.Sum256([]byte(key))
 	return fmt.Sprintf("studiora-label-icon-%x", sum[:10])
 }
@@ -55,11 +58,19 @@ func writeLabelIconCSS(b *strings.Builder, d *design.Document, assetSize func(st
 			selector += " > .wp-block-button__link"
 		}
 		side, margin := "::before", "margin-inline-end"
-		if n.Prop("labelIconPosition") == "end" {
+		position, gap := n.Prop("labelIconPosition"), n.Prop("labelIconGap")
+		if position != "" {
 			side, margin = "::after", "margin-inline-start"
 		}
-		fmt.Fprintf(b, "%s%s { content: \"\"; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.12em; %s: .42em; %s }\n",
-			selector, side, margin, media)
+		if position == "edge" {
+			media += " flex: none;"
+			fmt.Fprintf(b, "%s { display: inline-flex; justify-content: space-between; align-items: center; }\n", selector)
+		}
+		if gap == "" {
+			gap = ".42em"
+		}
+		fmt.Fprintf(b, "%s%s { content: \"\"; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.12em; %s: %s; %s }\n",
+			selector, side, margin, gap, media)
 	}
 	for _, p := range d.Parts {
 		walkAnchorNodes("", p.Nodes, add)

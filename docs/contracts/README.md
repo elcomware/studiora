@@ -96,7 +96,8 @@ older builds then reject the project rather than drop the setting.
 
 **Text label icons (protected schema 27).** Button, Heading and Paragraph
 nodes may carry `labelIcon` (a built-in glyph or validated project SVG)
-and optional `labelIconPosition: "end"` (otherwise before text). The icon
+and optional `labelIconPosition: "end"` (otherwise before text). Schema 28 adds
+`"edge"`, the far edge of a button, and the length `labelIconGap`. The icon
 is decorative; authored text and the button’s single link remain editable.
 Canvas and Static HTML render the icon inside the label element. WordPress
 keeps native blocks and puts the decoration in the theme stylesheet; install

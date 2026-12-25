@@ -22,12 +22,12 @@ func propsNeedAuthoringControls(props map[string]string) bool {
 
 func (n Node) usesAuthoringControls() bool {
 	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) ||
-		newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
+		n.Prop("labelIconGap") != "" || newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
 		return true
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != "" || n.TextButton()
+		return n.Prop("pageAnchor") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
 	case NodeGroup:
 		return n.Prop("galleryColumns") != ""
 	case NodeMenu:

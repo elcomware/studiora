@@ -38,6 +38,10 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   gap for Columns, menus that collapse on tablets, a space between menu items
   and between header, page and footer, 163 more icons (docs/THIRD-PARTY.md).
   Imported icons still keep their own colours.
+- **Menus** draw one thin arrow in every output; it turns when open and takes the
+  active colour. A page in several sections is marked in one: the page it belongs
+  to (Page settings, Navigation menus), its own item, or the first section.
+- **Icons beside words** take a space, and on buttons can sit at the far edge.
 - **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
   bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a
@@ -48,7 +52,9 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   gallery crops were lost there; column padding widened a column there; a
   translated page was not marked in a menu shared by both languages; the link
   colour hid the words of filled buttons, and submenus had no arrow, in static
-  HTML.
+  HTML; a button as wide as its column kept the width of its words, and vertical
+  menus were looser, in WordPress; columns aligned to the middle or bottom moved
+  sideways once stacked in static HTML.
 
 Evidence: `frontend/e2e/authoring-controls.spec.ts` (Chromium, with a published
 static page), adjacent Go tests, and one made-up page exported to static HTML

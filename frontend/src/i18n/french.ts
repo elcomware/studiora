@@ -704,6 +704,8 @@ export const french: Record<Message, string> = {
   "inspector.labelIconPosition": "Position de l’icône",
   "inspector.labelIconBefore": "Avant le texte",
   "inspector.labelIconAfter": "Après le texte",
+  "inspector.labelIconEdge": "Au bord opposé",
+  "inspector.labelIconGap": "Espace à côté de l’icône",
   "inspector.removeLabelIcon": "Retirer l’icône",
   "canvas.contextMenu": "Actions sur l’élément",
   "canvas.deleteKey": "Suppr",

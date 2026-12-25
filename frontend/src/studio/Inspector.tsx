@@ -467,6 +467,7 @@ export default function NodeInspector(props: {
         {contentFields.map(renderField)}
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
+          gap={node.props?.labelIconGap ?? ""} button={node.type === "button"}
           edit={(key, value) => {
             const latest = props.latestDoc();
             if (!latest || !sameNode(getNode(latest, path), node)) return;
@@ -707,10 +708,12 @@ function RenderedAppearance({ rendered, typography }: { rendered?: RenderedEleme
   );
 }
 
-function LabelIconControls({ value, position, edit }: {
+function LabelIconControls({ value, position, gap, button, edit }: {
   value: string;
   position: string;
-  edit: (key: "labelIcon" | "labelIconPosition", value: string) => void;
+  gap: string;
+  button: boolean;
+  edit: (key: "labelIcon" | "labelIconPosition" | "labelIconGap", value: string) => void;
 }) {
   const { text } = useText();
   return <div className="field compact">
@@ -721,8 +724,12 @@ function LabelIconControls({ value, position, edit }: {
         <select value={position} onChange={event => edit("labelIconPosition", event.target.value)}>
           <option value="">{text("inspector.labelIconBefore")}</option>
           <option value="end">{text("inspector.labelIconAfter")}</option>
+          {button && <option value="edge">{text("inspector.labelIconEdge")}</option>}
         </select>
       </label>
+      <label htmlFor="f-labelIconGap">{text("inspector.labelIconGap")}</label>
+      <MeasurementInput id="f-labelIconGap" label={text("inspector.labelIconGap")} kind="length" value={gap}
+        place="0.42em" onChange={value => edit("labelIconGap", value)} />
       <button type="button" onClick={() => edit("labelIcon", "")}>{text("inspector.removeLabelIcon")}</button>
     </>}
   </div>;

@@ -42,3 +42,14 @@ func TestLabelIconsRenderInsideTheirOneSemanticElement(t *testing.T) {
 		}
 	}
 }
+
+func TestLabelIconSpaceAndFarEdge(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Schema = design.AuthoringControlsSchemaVersion
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeButton, Props: map[string]string{
+		"text": "Go", "url": "#", "labelIcon": "star", "labelIconPosition": "edge", "labelIconGap": "2rem"}})
+	body := string(compile(t, ports.Source{Design: d}).Files["site/index.html"])
+	if !strings.Contains(body, `Go<span class="studiora-label-icon is-end is-edge" style="margin-inline-start:2rem"`) {
+		t.Error("the icon lacks its space or its place at the far edge")
+	}
+}

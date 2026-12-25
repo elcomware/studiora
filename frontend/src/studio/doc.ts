@@ -302,7 +302,7 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
     // An attributed sample quote has two fields to review. Replacing its body
     // must not approve a citation that the author has not reviewed.
     if ((key === "text" || key === "summary") && !props.cite && (props[key] || "") !== value) delete props.sectionSample;
-    if (key === "labelIcon" && value === "") delete props.labelIconPosition;
+    if (key === "labelIcon" && value === "") { delete props.labelIconPosition; delete props.labelIconGap; }
     if (value === "") delete props[key];
     else {
       props[key] = value;

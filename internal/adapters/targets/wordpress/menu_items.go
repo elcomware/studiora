@@ -40,12 +40,18 @@ func (w *blockWriter) submenu(attrs map[string]any, write func()) {
 }
 
 func (w *blockWriter) menuBranch(items []design.MenuItem, top, mega bool) {
-	for _, it := range items {
+	for i, it := range items {
+		if top {
+			w.menuSection = i
+		}
 		sections := top && mega && it.PanelSections()
 		cls := menuItemArtworkClasses(it, top)
 		if sections {
 			// A caption takes the panel's picture into its own link.
 			cls = menuItemArtworkClasses(it, it.Panel == nil || it.Panel.Caption == "") + " " + stylecss.MegaSections
+		}
+		if section, listed := w.menuCurrent[it.Page]; listed && section != w.menuSection && it.Anchor == "" {
+			cls += " " + menuElsewhereClass
 		}
 		attrs := menuAttrs(it.Label, w.menuURL(it), it.Description, cls)
 		switch {
@@ -122,7 +128,9 @@ func menuPanelCSS(d *design.Document) string {
 }
 
 const (
-	menuTabletClass = "studiora-menu-tablet"
+	// A copy of a link to a page that counts as current in another section.
+	menuElsewhereClass = "studiora-menu-elsewhere"
+	menuTabletClass    = "studiora-menu-tablet"
 	// Between core's 600px and a desktop, keep the button and hide the bar.
 	menuTabletCSS = `@media (600px <= width < 1024px) {
   :root .studiora-menu-tablet .wp-block-navigation__responsive-container-open:not(.always-shown) { display: flex; }

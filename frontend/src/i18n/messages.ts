@@ -697,6 +697,8 @@ export const english = {
   "inspector.labelIconPosition": "Icon position",
   "inspector.labelIconBefore": "Before text",
   "inspector.labelIconAfter": "After text",
+  "inspector.labelIconEdge": "At the far edge",
+  "inspector.labelIconGap": "Space beside the icon",
   "inspector.removeLabelIcon": "Remove icon",
   "canvas.contextMenu": "Element actions",
   "canvas.deleteKey": "Delete",

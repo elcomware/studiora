@@ -154,6 +154,7 @@ func customCSS(d *design.Document) string {
 		// The item's padding keeps the pointer on it across that gap.
 		b.WriteString(":root " + megaBarList + ":is(.menu-active-line *) > .wp-block-navigation-item { padding-block-end: .4rem; }\n")
 		b.WriteString(":root " + megaBarList + ":is(.menu-active-line *) > .has-child > .wp-block-navigation__submenu-container { margin-block-start: .4rem; }\n")
+		b.WriteString(":root .menu-active-line:not(.is-vertical, .studiora-mega-menu) .wp-block-navigation__container:not(.is-menu-open *) > .has-child { padding-block-end: .4rem; margin-block-end: -.4rem; }\n")
 	}
 	if usesMegaMenu(d) {
 		writeMegaCSS(&b)
@@ -210,6 +211,19 @@ func customCSS(d *design.Document) string {
 		}
 		n := r.Node
 		n.Props = withoutAssets(n.Props)
+		if n.Type == design.NodeButton {
+			// The width belongs to the block around the link; the link fills it.
+			// Otherwise a share like 100% is a share of the words alone.
+			width := map[string]string{}
+			for k, v := range n.Props {
+				if base, _ := design.SplitProp(k); base == "boxWidth" {
+					width[k], n.Props[k] = v, "100%"
+				}
+			}
+			if len(width) > 0 {
+				styleOpts.Rules(&b, t, "", ":root ."+r.Class+".wp-block-button", width)
+			}
+		}
 		styleOpts.NodeRules(&b, t, n, sel, item)
 		stylecss.AuthoredGutterRules(&b, sel, n)
 	}

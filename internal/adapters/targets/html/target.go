@@ -167,6 +167,8 @@ type renderer struct {
 	hasGallery        bool
 	hasVisitorList    bool
 	megaDisclosure    bool
+	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
+	menuSection       int            // the top-level menu item being written
 	lazyImages        bool
 	faq               faqRender
 	b                 strings.Builder
