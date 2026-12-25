@@ -2,7 +2,6 @@ import { useState } from "react";
 import { errorMessage, type RecentEntry } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
-import { ProjectCover } from "./ProjectCover";
 import { StarterCover } from "./StarterCover";
 import { StarterPreview } from "./StarterPreview";
 import { useStarters } from "./useStarters";
@@ -12,31 +11,29 @@ const copy = {
     desk: "WEBSITE WORKSPACE", title: "Welcome to Studiora",
     intro: "Pick up a project, or begin with a complete website and make it your own.",
     starters: "Choose a starter", subtitle: "Complete websites. Every page stays editable.",
-    recent: "Recently opened", all: "See all projects", resume: (name: string) => `Continue ${name}`, preview: "Preview", previewHint: "The home page you start from.",
-    empty: "Projects you open will appear here.", allStarters: (count: string) => `See all ${count} starters`,
-    loadError: "Couldn’t load the starters.", opening: "Opening…",
+    resume: (name: string) => `Continue ${name}`, preview: "Preview", previewHint: "The home page you start from.",
+    allStarters: (count: string) => `See all ${count} starters`,
+    bare: "Or start with less:", loadError: "Couldn’t load the starters.", opening: "Opening…",
   },
   fr: {
     desk: "ESPACE DE CRÉATION WEB", title: "Bienvenue dans Studiora",
     intro: "Reprenez un projet, ou partez d’un site complet et faites-en le vôtre.",
     starters: "Choisir un modèle", subtitle: "Des sites complets, modifiables page par page.",
-    recent: "Ouverts récemment", all: "Voir tous les projets", resume: (name: string) => `Reprendre ${name}`, preview: "Aperçu", previewHint: "La page d’accueil dont vous partez.",
-    empty: "Les projets que vous ouvrez s’afficheront ici.", allStarters: (count: string) => `Voir les ${count} modèles`,
-    loadError: "Impossible de charger les modèles.", opening: "Ouverture…",
+    resume: (name: string) => `Reprendre ${name}`, preview: "Aperçu", previewHint: "La page d’accueil dont vous partez.",
+    allStarters: (count: string) => `Voir les ${count} modèles`,
+    bare: "Ou partez de presque rien :", loadError: "Impossible de charger les modèles.", opening: "Ouverture…",
   },
 };
 
-export default function Welcome({ onStart, onStarters, recent, onProject, onBrowse, onResume }: {
+export default function Welcome({ onStart, onStarters, recent, onResume }: {
   onStart: (starter: string) => void;
   onStarters: () => void;
   recent: RecentEntry[];
-  onProject: (dir: string) => void;
-  onBrowse: () => void;
   onResume: (dir: string) => Promise<void>;
 }) {
-  const { locale, text, date, number } = useText();
+  const { locale, text, number } = useText();
   const words = copy[locale];
-  const { starters, failed, retry } = useStarters();
+  const { starters, bare, failed, retry } = useStarters();
   const [selected, setSelected] = useState("");
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
@@ -71,18 +68,20 @@ export default function Welcome({ onStart, onStarters, recent, onProject, onBrow
       <section className="launcher-starters" aria-labelledby="launcher-starters-title">
         <div className="desk-section-title">
           <div><h2 id="launcher-starters-title">{words.starters}</h2><p>{words.subtitle}</p></div>
-          {!!starters?.length && <button type="button" className="link" onClick={onStarters}>{words.allStarters(number.format(starters.length))}</button>}
+          {!!starters?.length && <button type="button" className="link" onClick={onStarters}>{words.allStarters(number.format(starters.length + (bare?.length ?? 0)))}</button>}
         </div>
         {failed ? <p><span role="alert">{words.loadError}</span>{" "}
           <button type="button" className="link" onClick={retry}>{text("wizard.retry")}</button></p>
           : !starters ? <p className="muted">{text("project.loading")}</p>
           : <div className="launcher-starter-grid" data-many={starters.length > 4 || undefined}>
             {starters.slice(0, 9).map(({ id, name }) =>
-              <button type="button" className="launcher-starter" key={id} aria-pressed={id === starter?.id} onClick={() => setSelected(id)}>
+              <button type="button" className="launcher-starter" key={id} title={name} aria-pressed={id === starter?.id} onClick={() => setSelected(id)}>
                 <span className="starter-picture" aria-hidden="true"><StarterCover id={id} /></span>
                 <strong>{name}</strong>
               </button>)}
           </div>}
+        {!!bare?.length && <p className="launcher-bare"><span>{words.bare}</span>
+          {bare.map(({ id, name }) => <button type="button" key={id} onClick={() => onStart(id)}>{name}</button>)}</p>}
       </section>
       {starter && <section className="launcher-preview" aria-labelledby="launcher-preview-title">
         <div className="desk-section-title">
@@ -91,21 +90,5 @@ export default function Welcome({ onStart, onStarters, recent, onProject, onBrow
         <StarterPreview starter={starter} heading="h3" onUse={() => onStart(starter.id)} />
       </section>}
     </div>
-    <section className="launcher-recent" aria-labelledby="launcher-recent-title">
-      <div className="desk-section-title">
-        <h2 id="launcher-recent-title">{words.recent}</h2>
-        <button type="button" className="link" onClick={onBrowse}>{words.all}</button>
-      </div>
-      {recent.length ? <ul className="launcher-recent-list">
-        {recent.slice(0, 5).map((item) => <li key={item.dir}>
-          <button type="button" onClick={() => onProject(item.dir)}>
-            <ProjectCover dir={item.dir} />
-            <strong>{item.name}</strong>
-            <span title={item.dir}>{item.dir}</span>
-            {Number.isFinite(Date.parse(item.openedAt)) && <time dateTime={item.openedAt}>{date.format(new Date(item.openedAt))}</time>}
-          </button>
-        </li>)}
-      </ul> : <p className="desk-empty">{words.empty}</p>}
-    </section>
   </section>;
 }

@@ -15,7 +15,7 @@ import pyatspi
 from gi.repository import GLib
 from Xlib import X, display, protocol
 
-from smoke import BUTTONS, PROJECT, click, info, tree, visible, wait
+from smoke import BUTTONS, click, info, open_project, tree, visible, wait
 
 TEXT = "Pending native edit saved on window close"
 TYPED = "Native keyboard writing keeps the whole line"
@@ -143,8 +143,7 @@ def divider_gallery_case(app, binary, log, project, baseline):
         raise AssertionError("No exact double divider on disk after normal close")
     reopened = subprocess.Popen([binary], stdout=log, stderr=log)
     try:
-        click(PROJECT, prefix=True)
-        click("Open Studio")
+        open_project()
         wait(lambda n: n.name == "Find an element" and visible(n), "reopened native Structure", timeout=15)
         if reopened.poll() is not None:
             raise AssertionError("The native project did not reopen")
@@ -231,8 +230,7 @@ def grid_picker_case(app, binary, log, project, baseline):
     verify()
     reopened = subprocess.Popen([binary], stdout=log, stderr=log)
     try:
-        click(PROJECT, prefix=True)
-        click("Open Studio")
+        open_project()
         wait(lambda n: n.name == "Find an element" and visible(n), "reopened native Structure", timeout=15)
         if reopened.poll() is not None:
             raise AssertionError("The native project did not reopen")
@@ -310,8 +308,7 @@ def nested_list_case(app, binary, log, project, baseline):
         raise AssertionError("The saved nested list changed text or placement")
     reopened = subprocess.Popen([binary], stdout=log, stderr=log)
     try:
-        click(PROJECT, prefix=True)
-        click("Open Studio")
+        open_project()
         wait(lambda n: (n.name or "") == "Second point" and visible(n), "reopened native nested item", timeout=15)
         if reopened.poll() is not None or not check(json.loads(project.read_text())):
             raise AssertionError("The native nested item did not survive reopen")
@@ -463,8 +460,7 @@ def expanded_hard_stop(app, binary, log, project, baseline):
 
     reopened = subprocess.Popen([binary], stdout=log, stderr=log)
     try:
-        click(PROJECT, prefix=True)
-        click("Open Studio")
+        open_project()
         wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
              "original saved canvas heading", timeout=15)
         click_at_visible_bounds(reopened.pid, "Review recovered writing", BUTTONS)
@@ -572,8 +568,7 @@ def main():
     with open(sys.argv[2], "w", encoding="utf-8") as log:
         app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
         try:
-            click(PROJECT, prefix=True)
-            click("Open Studio")
+            open_project()
             pointer_only = "--canvas-pointer" in sys.argv[3:]
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
@@ -624,8 +619,7 @@ def main():
                 ):
                     raise AssertionError("No native ready-made section on disk after normal close")
                 app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
-                click(PROJECT, prefix=True)
-                click("Open Studio")
+                open_project()
                 search = wait(lambda n: n.name == "Find an element" and visible(n), "reopened Structure search")
                 focus_x_window(app.pid)
                 focus_editor(search, "reopened Structure search")
@@ -724,8 +718,7 @@ def main():
                         # the preserved bytes are safe, but must be discoverable.
                         project.parent.chmod(mode)
                         app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
-                        click(PROJECT, prefix=True)
-                        click("Open Studio")
+                        open_project()
                         wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
                              "old saved heading is still visible, no automatic replacement", timeout=12)
                         wait(lambda n: n.name == "Review recovery copy" and n.getRoleName() in BUTTONS and visible(n),
@@ -786,8 +779,7 @@ def main():
                 original = project.read_bytes()
                 expanded_shutdown(app, project, original)
                 app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
-                click(PROJECT, prefix=True)
-                click("Open Studio")
+                open_project()
                 wait(lambda n: n.getRoleName() == "heading" and visible(n) and n.name == "What we do",
                      "original heading before reviewing private expanded draft", timeout=12)
                 click_at_visible_bounds(app.pid, "Review recovery copy", BUTTONS)

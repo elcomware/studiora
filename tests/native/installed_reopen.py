@@ -6,7 +6,7 @@ import subprocess
 import sys
 
 from close_smoke import TEXT, close_target, fixture_headings
-from smoke import PROJECT, click, visible, wait
+from smoke import click, open_project, visible, wait
 
 binary = Path(sys.argv[1]).resolve(strict=True)
 if binary != Path("/usr/local/bin/studiora"):
@@ -18,8 +18,7 @@ if TEXT not in fixture_headings(json.loads(project.read_text())):
 with open(sys.argv[2], "w", encoding="utf-8") as log:
     app = subprocess.Popen([str(binary)], stdout=log, stderr=log)
     try:
-        click(PROJECT, prefix=True)
-        click("Open Studio")
+        open_project()
         wait(lambda n: n.name == TEXT and n.getRoleName() == "heading" and visible(n),
              "saved text in installed Linux canvas", timeout=20)
         if Path(f"/proc/{app.pid}/exe").resolve() != binary:

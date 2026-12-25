@@ -1,17 +1,26 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { Desktop, errorMessage, type KindOption, type StarterInfo, type TargetInfo } from "../api";
+import { Desktop, errorMessage, type KindOption, type RecentEntry, type StarterInfo, type TargetInfo } from "../api";
 import { shell } from "../shell";
 import { Icon, type IconName } from "../studio/icons";
 import { settleNativeInput } from "../studio/nativeInput";
-import { canCreateProject, defaultStarter, initialWizard, projectChoices, type Kind } from "../wizard";
+import { canCreateProject, defaultStarter, folderOf, initialWizard, projectChoices, type Kind } from "../wizard";
 import type { Kind as ProjectKind } from "../../bindings/studiora/internal/domain/project/models";
 import "./new-project.css";
 import { StarterCover } from "./StarterCover";
-import { starterCopy } from "./starterCopy";
+import { starterCopy, starterFacts } from "./starterCopy";
 
 type Catalog = { browser: boolean; kinds: KindOption[]; targets: TargetInfo[]; starters: StarterInfo[] };
 type Destination = { key: string; dir: string; error?: string };
+
+const copy = {
+  en: { stage: "Starter preview", intro: "Choose a starter, give it a name, and start designing.",
+    previous: "Previous starter", next: "Next starter", position: (at: number, of: number) => `${at} of ${of}`,
+    folderHelp: "Help with the project folder", platformHelp: "Help with the platform" },
+  fr: { stage: "Aperçu du modèle", intro: "Choisissez un modèle, donnez-lui un nom et commencez à créer.",
+    previous: "Modèle précédent", next: "Modèle suivant", position: (at: number, of: number) => `${at} sur ${of}`,
+    folderHelp: "Aide sur le dossier du projet", platformHelp: "Aide sur la plateforme" },
+};
 
 const kindIcon: Record<Kind, IconName> = { site: "page", theme: "template", plugin: "part" };
 
@@ -35,14 +44,16 @@ const keepTyping = (event: MouseEvent) => {
   if (isTyping() && (event.target as Element).closest("button")) event.preventDefault();
 };
 
-export default function NewProject({ onCancel, onCreated, startingStarter }: {
+export default function NewProject({ onCancel, onCreated, startingStarter, recent }: {
   onCancel: () => void;
   onCreated: (dir: string) => void;
   startingStarter?: string;
+  recent: RecentEntry[];
 }) {
   const { text, locale } = useText();
-  const french = locale === "fr";
-  const [draft, setDraft] = useState(() => ({ ...initialWizard, starterId: startingStarter ?? initialWizard.starterId }));
+  const words = copy[locale];
+  const [draft, setDraft] = useState(() => ({ ...initialWizard, starterId: startingStarter ?? initialWizard.starterId,
+    parentDir: folderOf(recent[0]?.dir) }));
   const [catalog, setCatalog] = useState<Catalog>();
   const [loadError, setLoadError] = useState("");
   const [reload, setReload] = useState(0);
@@ -75,6 +86,14 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
   const starting = useRef(false);
   const matchingPreview = preview?.key === key ? preview : undefined;
   const scope = catalog?.kinds.find((choice) => choice.id === kind);
+  const locked = busy || !!created;
+  const position = fitting.findIndex((item) => item.id === starterId);
+
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    strip.current?.querySelector(":checked")?.closest("label")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [starterId, catalog]);
+  const pick = (id: string) => setDraft((current) => ({ ...current, starterId: id }));
 
   // The displayed path must belong to the exact current inputs. Slow
   // previews of earlier names or folders can never replace that path.
@@ -133,154 +152,128 @@ export default function NewProject({ onCancel, onCreated, startingStarter }: {
 
   return (
     <section className="project-setup" aria-labelledby="project-setup-title">
-      <header className="setup-heading">
-        <span className="desk-kicker">{french ? "CONFIGURATION" : "PROJECT SETUP"}</span>
-        <h1 id="project-setup-title">{text("project.new")}</h1>
-        <p>{french ? "Nommez le projet et choisissez son emplacement." : "Name your project and choose where to save it."}</p>
-      </header>
-
       {!catalog && <div className="setup-loading">
+        <h1 id="project-setup-title">{text("project.new")}</h1>
         <p role={loadError ? "alert" : "status"}>{loadError || text("wizard.loading")}</p>
         {loadError && <button type="button" onClick={() => setReload((value) => value + 1)}>{text("wizard.retry")}</button>}
         <button type="button" onClick={onCancel}>{text("common.cancel")}</button>
       </div>}
 
       {catalog && <form onMouseDown={keepTyping} onSubmit={(event) => { event.preventDefault(); void createAndOpen(); }}>
-        <div className="setup-columns">
+        <section className="setup-stage" aria-label={words.stage} data-kind={kind}>
+          <div className="setup-show" aria-hidden="true">
+            <div className="setup-window">
+              <div className="setup-window-bar"><span>{name || text("wizard.untitled")}</span></div>
+              <div className="setup-window-page" key={starterId}>
+                {kind === "plugin" ? <span className="setup-plugin"><Icon name="part" size={64} /></span>
+                  : starter && starter.id !== "blank" ? <StarterCover id={starter.id} large /> : <BlankPage />}
+              </div>
+            </div>
+          </div>
+          <div className="setup-caption">
+            <div>
+              <strong>{starter?.name ?? text("wizard.noStarter")}</strong>
+              {starter && <p>{[starterFacts(locale, starter), starter.description].filter(Boolean).join(" · ")}</p>}
+            </div>
+            {fitting.length > 1 && <div className="setup-pager">
+              <button type="button" aria-label={words.previous} title={words.previous} disabled={locked || position < 1}
+                onClick={() => pick(fitting[position - 1].id)}><Icon name="back" size={16} /></button>
+              <span>{words.position(position + 1, fitting.length)}</span>
+              <button type="button" aria-label={words.next} title={words.next} disabled={locked || position >= fitting.length - 1}
+                onClick={() => pick(fitting[position + 1].id)}><Icon name="forward" size={16} /></button>
+            </div>}
+          </div>
+          {fitting.length > 1 && <div className="setup-strip" role="radiogroup" aria-label={text("wizard.step.starter")} ref={strip}>
+            {fitting.map((item) => <label key={item.id} title={item.name}>
+              <input type="radio" name="project-starter" value={item.id} checked={starterId === item.id} disabled={locked}
+                onChange={() => pick(item.id)} />
+              <span className="setup-strip-picture" aria-hidden="true">{item.id === "blank" ? <BlankPage /> : <StarterCover id={item.id} />}</span>
+              <span className="setup-strip-name">{item.name}</span>
+            </label>)}
+          </div>}
+        </section>
+
+        <div className="setup-form">
+          <header>
+            <h1 id="project-setup-title">{text("project.new")}</h1>
+            <p>{words.intro}</p>
+          </header>
+
           <div className="setup-fields">
-            <section className="setup-section">
-              <header>
-                <h2 id="setup-kind">{text("wizard.kind")}</h2>
-                <p id="setup-kind-help">{text(`project.kind.${kind}Help`)}</p>
-              </header>
+            <div className="field">
+              <label htmlFor="setup-name">{text("wizard.name")}</label>
+              <input id="setup-name" autoFocus value={draft.name} maxLength={80} disabled={locked} autoComplete="off"
+                placeholder={text("wizard.nameSample")} onChange={(event) => {
+                  lastEdit.current = performance.now();
+                  setDraft((current) => ({ ...current, name: event.target.value }));
+                  setError("");
+                }} />
+            </div>
+
+            <div className="field">
+              <span id="setup-kind">{text("wizard.kind")}</span>
               <div className="setup-kinds" role="radiogroup" aria-labelledby="setup-kind" aria-describedby="setup-kind-help">
                 {catalog.kinds.map((option) => {
                   if (!option.id) return null;
                   const id = option.id as Kind;
                   return <label key={id} className="setup-choice">
-                    <input type="radio" name="project-kind" value={id} checked={kind === id} disabled={busy || !!created}
+                    <input type="radio" name="project-kind" value={id} checked={kind === id} disabled={locked}
                       onChange={() => setDraft((current) => ({ ...current, kind: id, starterId: defaultStarter[id] }))} />
                     <Icon name={kindIcon[id]} size={18} />
                     <span>{text(`project.kind.${id}`)}</span>
                   </label>;
                 })}
               </div>
-            </section>
+              <small id="setup-kind-help" className="setup-hint">{text(`project.kind.${kind}Help`)}</small>
+            </div>
 
-            <section className="setup-section" aria-labelledby="setup-details">
-              <header>
-                <h2 id="setup-details">{french ? "Informations du projet" : "Project details"}</h2>
-                <p>{french ? "Le projet est enregistré dans son propre dossier." : "The project is saved in a folder of its own."}</p>
-              </header>
-              <div className="setup-controls">
-                <div className="setup-basics">
-                  <div className="field">
-                    <label htmlFor="setup-name">{text("wizard.name")}</label>
-                    <input id="setup-name" autoFocus value={draft.name} maxLength={80} disabled={busy || !!created}
-                      placeholder={text("wizard.nameSample")} onChange={(event) => {
-                        lastEdit.current = performance.now();
-                        setDraft((current) => ({ ...current, name: event.target.value }));
-                        setError("");
-                      }} />
-                  </div>
-
-                  <div className="field">
-                    {catalog.browser ? <>
-                      <div className="setup-field-label">
-                        <label htmlFor="setup-folder">{text("wizard.serverFolder")}</label>
-                        <SetupHelp label={french ? "Aide sur le dossier du projet" : "Help with the project folder"}>
-                          {text("wizard.serverFolderHelp")}
-                        </SetupHelp>
-                      </div>
-                      <input id="setup-folder" value={draft.parentDir} spellCheck={false} disabled={busy || !!created}
-                        placeholder="/home/you/Sites"
-                        onChange={(event) => { setDraft((current) => ({ ...current, parentDir: event.target.value })); setError(""); }} />
-                    </> : <>
-                      <span>{text("wizard.step.folder")}</span>
-                      <div className="setup-native-folder">
-                        <button type="button" onClick={() => void chooseFolder()} disabled={busy || picking || !!created}>
-                          {text(parentDir ? "wizard.changeFolder" : "wizard.chooseFolder")}
-                        </button>
-                        <span>{parentDir || text("wizard.noFolder")}</span>
-                      </div>
-                    </>}
-                  </div>
+            <div className="field">
+              {catalog.browser ? <>
+                <div className="setup-field-label">
+                  <label htmlFor="setup-folder">{text("wizard.serverFolder")}</label>
+                  <SetupHelp label={words.folderHelp}>{text("wizard.serverFolderHelp")}</SetupHelp>
                 </div>
+                <input id="setup-folder" value={draft.parentDir} spellCheck={false} disabled={locked}
+                  placeholder="/home/you/Sites"
+                  onChange={(event) => { setDraft((current) => ({ ...current, parentDir: event.target.value })); setError(""); }} />
+              </> : <>
+                <span>{text("wizard.step.folder")}</span>
+                <div className="setup-native-folder">
+                  <span title={parentDir || undefined}>{parentDir || text("wizard.noFolder")}</span>
+                  <button type="button" onClick={() => void chooseFolder()} disabled={locked || picking}>{text("wizard.chooseFolder")}</button>
+                </div>
+              </>}
+            </div>
 
-                <details className="setup-options" open={startingStarter ? true : undefined}>
-                  <summary><span>{text("wizard.options")}</span>
-                    <small>{[target?.name, starter?.name].filter(Boolean).join(" · ")}</small>
-                  </summary>
-                  <div className="setup-option-fields">
-                    <div className="field">
-                      <div className="setup-field-label">
-                        <label htmlFor="setup-target">{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</label>
-                        <SetupHelp label={french ? "Aide sur la plateforme" : "Help with the platform"}>
-                          {text(scope?.portable ? "wizard.whyCMS" : "wizard.whyPluginCMS")}
-                        </SetupHelp>
-                      </div>
-                      <select id="setup-target" value={targetId} disabled={busy || !!created}
-                        onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))}>
-                        {forKind.map((item) => <option key={item.id} value={item.id} disabled={item.status !== "available"}>
-                          {item.status === "available" ? item.name : `${item.name} · ${text("wizard.planned", { milestone: item.milestone ?? "" })}`}
-                        </option>)}
-                      </select>
-
-                    </div>
-                    <div className="field">
-                      <label htmlFor="setup-starter">{text("wizard.step.starter")}</label>
-                      <select id="setup-starter" value={starterId} disabled={!fitting.length || busy || !!created}
-                        onChange={(event) => setDraft((current) => ({ ...current, starterId: event.target.value }))}>
-                        {fitting.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-                      </select>
-                      {!starter && <small className="setup-hint">{text("wizard.noStarter")}</small>}
-                    </div>
-                  </div>
-                </details>
+            <div className="field">
+              <div className="setup-field-label">
+                <label htmlFor="setup-target">{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</label>
+                <SetupHelp label={words.platformHelp}>{text(scope?.portable ? "wizard.whyCMS" : "wizard.whyPluginCMS")}</SetupHelp>
               </div>
-            </section>
-            {error && <p className="banner error" role="alert">{error}</p>}
-            {fitting.length > 1 && <section className="setup-section" aria-labelledby="setup-layouts">
-              <header>
-                <h2 id="setup-layouts">{french ? "Choisir un modèle" : "Choose a starter"}</h2>
-                <p>{french ? "Vous pourrez modifier chaque partie ensuite." : "You can edit every part of it afterwards."}</p>
-              </header>
-              <div className="setup-starter-grid" data-many={fitting.length > 5 || undefined}>
-                {fitting.map((item) => <button type="button" key={item.id} data-blank={item.id === "blank" || undefined} aria-pressed={starterId === item.id}
-                  disabled={busy || !!created}
-                  onClick={() => setDraft((current) => ({ ...current, starterId: item.id }))}>
-                  <span className="setup-card-preview" aria-hidden="true">{item.id === "blank" ? <BlankPage /> : <StarterCover id={item.id} />}</span>
-                  <span className="setup-card-copy"><strong>{item.name}</strong><small>{item.description}</small></span>
-                </button>)}
-              </div>
-            </section>}
+              <select id="setup-target" value={targetId} disabled={locked}
+                onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))}>
+                {forKind.map((item) => <option key={item.id} value={item.id} disabled={item.status !== "available"}>
+                  {item.status === "available" ? item.name : `${item.name} · ${text("wizard.planned", { milestone: item.milestone ?? "" })}`}
+                </option>)}
+              </select>
+            </div>
           </div>
 
-          <aside className="setup-summary" aria-label={text("wizard.summary")}>
-            <div className="setup-summary-body">
-              <h2 className="desk-kicker">{text("wizard.summary")}</h2>
-              {kind !== "plugin" && <div className="setup-thumbnail" aria-hidden="true">
-                {starter && starter.id !== "blank" ? <StarterCover key={starter.id} id={starter.id} /> : <BlankPage />}
-              </div>}
-              <dl>
-                <div><dt>{text("wizard.name")}</dt><dd>{name || text("wizard.untitled")}</dd></div>
-                <div><dt>{text("wizard.step.starter")}</dt><dd><span>{starter?.name ?? "—"}</span>{starter && <small className="setup-hint">{starter.description}</small>}</dd></div>
-                <div><dt>{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</dt><dd>{target?.name ?? "—"}</dd></div>
-                <div className="setup-destination">
-                  <dt>{text("wizard.destination")}</dt>
-                  <dd aria-live="polite">{created || matchingPreview?.dir ? <code>{created || matchingPreview?.dir}</code> :
-                    matchingPreview?.error ? text("wizard.previewUnavailable") : valid ?
-                      text("wizard.findingFolder") : text("wizard.destinationPending")}</dd>
-                </div>
-              </dl>
-              <footer className="setup-actions">
-                <button type="submit" className="primary" disabled={busy || picking || (!valid && !created)}>
-                  {text(busy ? (created ? "wizard.opening" : "wizard.creating") : created ? "wizard.openAgain" : "wizard.createAndOpen")}
-                </button>
-                <button type="button" onClick={onCancel} disabled={busy}>{text("common.cancel")}</button>
-              </footer>
+          <footer>
+            {error && <p className="banner error" role="alert">{error}</p>}
+            <div className="setup-destination">
+              <span>{text("wizard.destination")}</span>
+              <div aria-live="polite">{created || matchingPreview?.dir ? <code>{created || matchingPreview?.dir}</code> :
+                matchingPreview?.error ? text("wizard.previewUnavailable") : valid ?
+                  text("wizard.findingFolder") : text("wizard.destinationPending")}</div>
             </div>
-          </aside>
+            <div className="setup-actions">
+              <button type="button" onClick={onCancel} disabled={busy}>{text("common.cancel")}</button>
+              <button type="submit" className="primary" disabled={busy || picking || (!valid && !created)}>
+                {text(busy ? (created ? "wizard.opening" : "wizard.creating") : created ? "wizard.openAgain" : "wizard.createAndOpen")}
+              </button>
+            </div>
+          </footer>
         </div>
       </form>}
     </section>

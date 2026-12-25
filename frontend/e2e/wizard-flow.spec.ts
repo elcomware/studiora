@@ -113,20 +113,33 @@ test("starts from a real starter preview and keeps the create action next to the
   await expect.poll(() => selected.locator("img").evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([1280]);
   await selected.getByRole("button", { name: "Use this starter", exact: true }).press("Enter");
   await expect(page.getByLabel("Project name", { exact: true })).toBeFocused();
-  await expect(page.getByLabel("Starting point", { exact: true })).toHaveValue("restaurant");
-  const summary = page.getByRole("complementary", { name: "Project summary" });
-  await expect(summary.getByText("Restaurant", { exact: true }).first()).toBeVisible();
-  await expect.poll(() => summary.locator("img").evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([640]);
-  await expect(page.locator(".setup-starter-grid button[aria-pressed=true] img")).toHaveCount(1);
-  await expect(summary.getByRole("button", { name: "Create and open editor" })).toBeDisabled();
+  const choice = page.getByRole("radio", { name: "Restaurant", exact: true });
+  await expect(choice).toBeChecked();
+  const stage = page.getByRole("region", { name: "Starter preview", exact: true });
+  await expect(stage.locator(".setup-caption")).toContainText("Restaurant");
+  await expect(stage.getByText("5 of 8", { exact: true })).toBeVisible();
+  await expect.poll(() => stage.locator(".setup-window img").evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([1280]);
+  const create = page.getByRole("button", { name: "Create and open editor", exact: true });
+  await expect(create).toBeDisabled();
+
+  // The arrow buttons and the arrow keys walk through the same list.
+  await stage.getByRole("button", { name: "Previous starter", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Portfolio", exact: true })).toBeChecked();
+  await page.getByRole("radio", { name: "Portfolio", exact: true }).press("ArrowRight");
+  await expect(choice).toBeChecked();
+  const next = stage.getByRole("button", { name: "Next starter", exact: true });
+  for (let step = 0; step < 3; step++) await next.click();
+  await expect(page.getByRole("radio", { name: "Side menu", exact: true })).toBeChecked();
+  await expect(next).toBeDisabled();
+  await choice.check();
 
   await page.setViewportSize({ width: 390, height: 760 });
   await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.getByLabel("Project name", { exact: true }).fill("Restaurant from the launcher");
   await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
-  await expect(summary.getByText(/restaurant-from-the-launcher/)).toBeVisible();
-  await summary.getByRole("button", { name: "Create and open editor" }).click();
+  await expect(page.getByText(/restaurant-from-the-launcher/)).toBeVisible();
+  await create.click();
   await expect(page).toHaveURL(/studio=.*restaurant-from-the-launcher/);
   await expect(page.frameLocator("iframe.canvas").getByRole("heading", { level: 1, name: "A long table by the fire." })).toBeVisible();
 });
@@ -148,8 +161,6 @@ test("resumes a real project from Home and finds it in My projects", async ({ pa
   await help.press("Escape");
   await expect(help).toHaveAttribute("aria-expanded", "false");
   await page.getByRole("button", { name: "Home", exact: true }).click();
-  const recent = page.getByRole("region", { name: "Recently opened" });
-  await expect(recent.getByRole("button", { name: /Library workflow proof/ })).toBeVisible();
   await page.getByRole("button", { name: "Continue Library workflow proof", exact: true }).click();
   await expect(page).toHaveURL(/studio=.*library-workflow-proof/);
   await page.getByRole("button", { name: "← Projects" }).click();
@@ -173,4 +184,22 @@ test("resumes a real project from Home and finds it in My projects", async ({ pa
   await open.focus();
   await open.press("Enter");
   await expect(page).toHaveURL(/studio=.*library-workflow-proof/);
+});
+
+test("suggests the folder of the last project, so a name is enough", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "New project", exact: true }).click();
+  await page.getByLabel("Project name", { exact: true }).fill("First of two");
+  await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
+  await expect(page.locator(".setup-destination code")).toHaveText(/first-of-two$/);
+  const parent = (await page.locator(".setup-destination code").innerText()).replace(/\/first-of-two$/, "");
+  await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
+  await expect(page.getByText("All changes saved")).toBeVisible();
+  await page.getByRole("button", { name: "← Projects" }).click();
+
+  await page.getByRole("button", { name: "New project", exact: true }).click();
+  await page.getByLabel("Project name", { exact: true }).fill("Second of two");
+  await expect(page.locator(".setup-destination code")).toHaveText(`${parent}/second-of-two`);
+  await page.getByLabel("Project name", { exact: true }).press("Enter");
+  await expect(page).toHaveURL(/studio=.*second-of-two/);
 });
