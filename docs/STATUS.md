@@ -244,6 +244,27 @@ and French. This is not a check on the owner's Linux Mint computer or of an
 installed package.
 
 
+## Mac and Windows installers (25 December 2026)
+
+Unsigned, and proven on GitHub's hosted machines by the installed-alpha
+workflow, not on a person's own computer:
+
+- **Mac** (Apple silicon and Intel): the disk image installs. The app opens a
+  project, saves a heading typed with real keys, closes from its window and
+  reopens it. macOS refuses a downloaded copy until it is signed and notarized.
+- **Windows** (x64 and ARM): the per-user installer passes the same journey and
+  uninstalls.
+- **Live preview** boots a real WordPress with Node.js on macOS and Windows,
+  shows a saved change and stops. Before this it could not start on Windows:
+  Playground refuses folder pairs whose path has a colon. Docker is not offered
+  on Windows for the same reason.
+- An app opened from the Dock, Start menu or launcher lacks the shell's PATH, so
+  the preview now also looks where Homebrew, nvm, fnm, Volta, mise, asdf and the
+  Windows installer put Node.js (unit tests).
+
+Not proven: macOS before 15, Windows 10, the disk image's look in Finder, the
+folder chooser, and live preview inside the installed Mac and Windows windows.
+
 ## Linux test package (24 December 2026)
 
 First deb for the owner to try, version `0.1.1+test1-1`, built at `14cb930`

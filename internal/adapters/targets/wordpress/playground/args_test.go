@@ -2,6 +2,7 @@ package playground
 
 import (
 	"encoding/json"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -23,12 +24,24 @@ func TestArgsOrderAndFlags(t *testing.T) {
 	got := strings.Join(Args("@wp-playground/cli@1.2.3", s, Mounts(s, "/app/studiora"), 9400, "/p/bp.json"), " ")
 	want := "--yes --prefer-offline --fetch-retries=0 --loglevel=http @wp-playground/cli@1.2.3 server --port=9400 --site-url=http://127.0.0.1:9400 --login --debug " +
 		"--blueprint=/p/bp.json --wp=https://wordpress.org/wordpress-7.2.zip --php=8.3 " +
-		"--mount-before-install=/p/.studiora/runtime/wordpress:/wordpress/wp-content " +
+		"--mount-before-install=" + filepath.FromSlash("/p/.studiora/runtime/wordpress") + ":/wordpress/wp-content " +
 		"--mount=/app/studiora:/wordpress/wp-content/plugins/studiora " +
-		"--mount=/p/.studiora/build/wordpress/acme:/wordpress/wp-content/themes/acme " +
-		"--mount=/p/.studiora/build/wordpress/acme-content:/wordpress/wp-content/studiora-content"
+		"--mount=" + filepath.FromSlash("/p/.studiora/build/wordpress/acme") + ":/wordpress/wp-content/themes/acme " +
+		"--mount=" + filepath.FromSlash("/p/.studiora/build/wordpress/acme-content") + ":/wordpress/wp-content/studiora-content"
 	if got != want {
 		t.Fatalf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
+// Every Windows path has a colon, which the host:guest form cannot carry.
+func TestArgsMountPathsWithAColon(t *testing.T) {
+	got := strings.Join(Args("cli", ports.SiteSpec{}, []Mount{
+		{Host: `C:\Sites\acme`, Guest: "/wordpress/wp-content", BeforeInstall: true},
+		{Host: `C:\Sites\theme`, Guest: "/wordpress/wp-content/themes/acme"},
+	}, 9400, "bp.json"), " ")
+	want := `--mount-dir-before-install C:\Sites\acme /wordpress/wp-content --mount-dir C:\Sites\theme /wordpress/wp-content/themes/acme`
+	if !strings.HasSuffix(got, " "+want) {
+		t.Fatalf("got\n%s\nwant it to end with\n%s", got, want)
 	}
 }
 
@@ -49,7 +62,7 @@ func TestDockerPersistsBothBootCaches(t *testing.T) {
 	got := strings.Join(DockerArgs(DockerSpec{
 		Image: "node:test", Name: "studiora-test", CacheDir: "/cache/npm",
 	}, nil), " ")
-	for _, flag := range []string{"-v /cache/npm:/npm-cache", "-v /cache/npm/wordpress:/tmp/.wordpress-playground"} {
+	for _, flag := range []string{"-v /cache/npm:/npm-cache", "-v " + filepath.FromSlash("/cache/npm/wordpress") + ":/tmp/.wordpress-playground"} {
 		if !strings.Contains(got, flag) {
 			t.Errorf("Docker args lack %q: %s", flag, got)
 		}

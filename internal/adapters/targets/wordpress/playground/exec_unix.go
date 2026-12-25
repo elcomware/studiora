@@ -18,3 +18,6 @@ func interruptGroup(cmd *exec.Cmd) error {
 func killGroup(cmd *exec.Cmd) error {
 	return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL)
 }
+
+// hideConsole matters only on Windows.
+func hideConsole(*exec.Cmd) {}

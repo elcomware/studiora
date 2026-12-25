@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -90,14 +91,24 @@ func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint s
 	if v := spec.Pins["php"]; v != "" {
 		args = append(args, "--php="+v)
 	}
+	// host:guest cannot carry a host path with a colon, as every Windows path
+	// has. One form serves all mounts, so their order stays the same.
+	colon := slices.ContainsFunc(mounts, func(m Mount) bool { return strings.Contains(m.Host, ":") })
+	mount := func(flag string, m Mount) {
+		if colon {
+			args = append(args, strings.Replace(flag, "--mount", "--mount-dir", 1), m.Host, m.Guest)
+		} else {
+			args = append(args, flag+"="+m.Host+":"+m.Guest)
+		}
+	}
 	for _, m := range mounts {
 		if m.BeforeInstall {
-			args = append(args, "--mount-before-install="+m.Host+":"+m.Guest)
+			mount("--mount-before-install", m)
 		}
 	}
 	for _, m := range mounts {
 		if !m.BeforeInstall {
-			args = append(args, "--mount="+m.Host+":"+m.Guest)
+			mount("--mount", m)
 		}
 	}
 	return args

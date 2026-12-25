@@ -8,6 +8,8 @@ on:
       - 'build/linux/nfpm/**'
       - 'build/windows/nsis/**'
       - 'build/windows/info.json'
+      - 'build/darwin/**'
+      - 'internal/adapters/targets/wordpress/playground/**'
       - '.gitignore'
       - 'tests/native/installed_reopen.py'
       - 'tests/install/**'
@@ -17,6 +19,8 @@ on:
       - 'build/linux/nfpm/**'
       - 'build/windows/nsis/**'
       - 'build/windows/info.json'
+      - 'build/darwin/**'
+      - 'internal/adapters/targets/wordpress/playground/**'
       - '.gitignore'
       - 'tests/native/installed_reopen.py'
       - 'tests/install/**'
@@ -27,7 +31,7 @@ permissions:
 env:
   SOURCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
 
-# Keep both installers on their disposable runners. This workflow never
+# Keep every installer on its disposable runner. This workflow never
 # publishes an artifact, attaches a package, signs, tags, or releases.
 jobs:
   linux-deb:
@@ -103,8 +107,17 @@ jobs:
           printf 'Installed Linux receipt for %s: package, binary, normal close and native reopen verified.\n' "$SOURCE_COMMIT"
 
   windows-nsis:
-    runs-on: windows-2025
+    name: windows-nsis (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 28
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: windows-2025, arch: amd64 }
+          - { runner: windows-11-arm, arch: arm64 }
+    env:
+      TARGET_ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -128,11 +141,11 @@ jobs:
           Push-Location frontend
           try { bun install --frozen-lockfile; bun run build } finally { Pop-Location }
           $null = New-Item -ItemType Directory -Force bin
-          wails3 generate syso -arch amd64 -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out wails_windows_amd64.syso
+          wails3 generate syso -arch $env:TARGET_ARCH -icon build/windows/icon.ico -manifest build/windows/wails.exe.manifest -info build/windows/info.json -out "wails_windows_$env:TARGET_ARCH.syso"
           $env:CGO_ENABLED = '0'
-          $env:GOARCH = 'amd64'
+          $env:GOARCH = $env:TARGET_ARCH
           $resource = (go list -f '{{join .SysoFiles " "}}' .).Trim()
-          if ($resource -notmatch '(^| )wails_windows_amd64\.syso($| )') { throw "Prepared version resource missing from Go build inputs: $resource" }
+          if ($resource -notmatch "(^| )wails_windows_$env:TARGET_ARCH\.syso(`$| )") { throw "Prepared version resource missing from Go build inputs: $resource" }
           go build -buildvcs=true -tags production -trimpath '-ldflags=-w -s -H windowsgui' -o bin/studiora.exe .
           $payloadInfo = (Get-Item -LiteralPath bin/studiora.exe).VersionInfo
           Write-Output "Built PE metadata: product='$($payloadInfo.ProductName)' version='$($payloadInfo.ProductVersion)' company='$($payloadInfo.CompanyName)' language='$($payloadInfo.Language)'"
@@ -145,7 +158,7 @@ jobs:
           $payload = (Resolve-Path bin/studiora.exe).Path
           Push-Location build/windows/nsis
           try {
-            & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_AMD64_BINARY=$payload" project.nsi
+            & $nsis '/DWAILS_INSTALL_SCOPE=user' '/DREQUEST_EXECUTION_LEVEL=user' "/DARG_WAILS_$($env:TARGET_ARCH.ToUpper())_BINARY=$payload" project.nsi
           } finally { Pop-Location }
       - name: Verify per-user Windows install and actual WebView2 save and reopen
         shell: pwsh
@@ -161,6 +174,8 @@ jobs:
           }
           $root = Join-Path $env:RUNNER_TEMP "studiora-install-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $null = New-Item -ItemType Directory $root
+          $screens = Join-Path $env:RUNNER_TEMP 'studiora-windows-screens'
+          $null = New-Item -ItemType Directory -Force $screens
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.studiora.desktop'
           $installed = Join-Path $env:LOCALAPPDATA 'Programs\Studiora\studiora.exe'
           if ((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) { throw 'Runner already has Studiora; refusing to touch it' }
@@ -184,7 +199,10 @@ jobs:
               $null = New-Item -ItemType Directory $env:APPDATA, $env:LOCALAPPDATA, $env:STUDIORA_NATIVE_PROJECT_PARENT
               go test -tags native_smoke -count=1 ./tests/native
               $project = Join-Path $env:STUDIORA_NATIVE_PROJECT_PARENT 'studiora-native-bakery\design\site.json'
-              & ./tests/install/installed-windows.ps1 -Binary $installed -Project $project
+              # The hosted ARM image leaves Windows' own first-run setup page
+              # open in front of everything. It would receive the test's keys.
+              Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
+              & ./tests/install/installed-windows.ps1 -Binary $installed -Project $project -Screens $screens
             } finally {
               $env:APPDATA = $appData
               $env:LOCALAPPDATA = $localData
@@ -199,3 +217,98 @@ jobs:
               if ((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) { throw 'Isolated per-user install was not removed' }
             }
           }
+      # Pictures of a synthetic project only, never the app or its installer.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-screens-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/studiora-windows-screens/
+          if-no-files-found: ignore
+
+  macos-dmg:
+    name: macos-dmg (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.5.0" }
+      - name: Build one disk image for Apple silicon and Intel
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
+          # The hosted Macs drop module downloads now and then.
+          for try in 1 2 3; do
+            go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0 && go mod download && break
+            test "$try" != 3
+          done
+          wails3 task darwin:package:dmg:universal
+      - name: Install from the disk image, edit, close and reopen
+        run: |
+          set -euo pipefail
+          app=/Applications/Studiora.app
+          test ! -e "$app"
+          root="$(mktemp -d)"
+          shots="$RUNNER_TEMP/studiora-mac-screens"
+          mkdir -p "$shots" "$root/disk" "$root/projects"
+          hdiutil verify bin/Studiora.dmg
+          hdiutil attach bin/Studiora.dmg -nobrowse -readonly -mountpoint "$root/disk"
+          test -L "$root/disk/Applications"
+          cp -R "$root/disk/Studiora.app" "$app"
+          hdiutil detach "$root/disk"
+          codesign --verify --deep --strict "$app"
+          lipo "$app/Contents/MacOS/studiora" -verify_arch x86_64 arm64
+          version="$(/usr/bin/python3 -c 'import json; print(json.load(open("build/windows/info.json"))["info"]["0409"]["ProductVersion"])')"
+          test "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$version"
+          test "$(plutil -extract CFBundleName raw "$app/Contents/Info.plist")" = Studiora
+          # Not notarized: say so instead of claiming a double-click works.
+          spctl --assess --type execute --verbose=2 "$app" || echo 'Gatekeeper refuses this unsigned build, as expected.'
+          export STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
+          go test -tags native_smoke -count=1 ./tests/native
+          swiftc -O -o "$root/drive" tests/install/installed-macos.swift
+          "$root/drive" "$app" "$root/projects/studiora-native-bakery/design/site.json" "$shots"
+          shasum -a 256 bin/Studiora.dmg "$app/Contents/MacOS/studiora"
+          printf 'Installed Mac receipt for %s on %s.\n' "$SOURCE_COMMIT" "$(uname -m)"
+      # Pictures of a synthetic project only, never the app or its disk image.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-screens-${{ matrix.runner }}
+          path: ${{ runner.temp }}/studiora-mac-screens/
+          if-no-files-found: ignore
+
+  live-preview:
+    name: live-preview (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, windows-2025]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-go@v5
+        with: { go-version-file: go.mod }
+      - uses: actions/setup-node@v4
+        with: { node-version: "24" }
+      - name: Unit tests of finding and stopping Node.js on this system
+        run: go test -count=1 ./internal/adapters/targets/wordpress/playground
+      - name: Boot a real WordPress preview with Node.js
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          go test -tags live -count=1 -timeout 15m -v ./tests/live/ | tee "$RUNNER_TEMP/live.log"
+          # A machine without a usable Node.js skips these; that is no proof.
+          if grep -q -- '--- SKIP' "$RUNNER_TEMP/live.log"; then exit 1; fi
+          grep -q -- '--- PASS' "$RUNNER_TEMP/live.log"

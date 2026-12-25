@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -84,14 +83,14 @@ func (p dockerProcess) Terminate(grace time.Duration) error {
 	ctx, cancel := context.WithTimeout(context.Background(), grace+10*time.Second)
 	defer cancel()
 	secs := fmt.Sprint(int(grace.Seconds()))
-	_ = exec.CommandContext(ctx, p.docker, "stop", "-t", secs, p.name).Run()
-	_ = exec.CommandContext(ctx, p.docker, "rm", "-f", p.name).Run()
+	_ = toolCommand(ctx, p.docker, "stop", "-t", secs, p.name).Run()
+	_ = toolCommand(ctx, p.docker, "rm", "-f", p.name).Run()
 	return p.Process.Terminate(grace)
 }
 
 // dockerAvailable reports whether the Docker daemon answers.
 func dockerAvailable(ctx context.Context, docker string) error {
-	out, err := exec.CommandContext(ctx, docker, "version", "--format", "{{.Server.Version}}").CombinedOutput()
+	out, err := toolCommand(ctx, docker, "version", "--format", "{{.Server.Version}}").CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("docker: %v: %s", err, strings.TrimSpace(string(out)))
 	}
@@ -99,7 +98,7 @@ func dockerAvailable(ctx context.Context, docker string) error {
 }
 
 func (r *Runtime) launchDocker(name string, npxArgs []string, binds []string, dir string, log io.Writer) (Process, error) {
-	_ = exec.Command(r.Docker, "rm", "-f", name).Run() // a container left by a crash
+	_ = toolCommand(context.Background(), r.Docker, "rm", "-f", name).Run() // a container left by a crash
 	if r.CacheDir != "" {
 		if err := os.MkdirAll(dockerCoreCache(r.CacheDir), 0o755); err != nil {
 			return nil, err

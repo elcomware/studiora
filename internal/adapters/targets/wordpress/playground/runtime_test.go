@@ -96,7 +96,11 @@ func TestStartInDocker(t *testing.T) {
 	}
 	joined := strings.Join(gotArgs, " ")
 	internal := s.Layout.Internal()
-	for _, want := range []string{"run --rm --name studiora-p1 --network host", "-v " + internal + ":" + internal, "-v /companion:/companion", "node:test npx --yes", "--mount-before-install=" + s.Layout.RuntimeState(TargetID)} {
+	state := "--mount-before-install=" + s.Layout.RuntimeState(TargetID)
+	if strings.Contains(internal, ":") { // a Windows test folder
+		state = "--mount-dir-before-install " + s.Layout.RuntimeState(TargetID)
+	}
+	for _, want := range []string{"run --rm --name studiora-p1 --network host", "-v " + internal + ":" + internal, "-v /companion:/companion", "node:test npx --yes", state} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("docker args lack %q:\n%s", want, joined)
 		}
