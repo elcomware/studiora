@@ -80,6 +80,7 @@ const NodeOutline = lazy(() => import("./NodeOutline"));
 const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
 const InspectorResizer = lazy(() => import("./InspectorResizer"));
 const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineHelp })));
+const OutlineSpread = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineSpread })));
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
 const WriterRecoveryNotice = lazy(() => import("./WriterRecoveryNotice"));
@@ -219,6 +220,18 @@ export function Studio(props: StudioProps) {
   const [canvasFocus, setCanvasFocus] = useState(false);
   const [showPages, setShowPages] = useState(true);
   const outlineRows = useRef<HTMLElement>(null);
+  const [outlineSpread, setOutlineSpread] = useState({ open: false, count: 0 });
+  const pointedElement = useRef<Element>();
+  // A row under the pointer shows where its element is on the canvas.
+  const pointAtElement = (row?: Element | null) => {
+    const path = row?.querySelector("[data-outline-path]")?.getAttribute("data-outline-path");
+    const element = path && outlineRows.current?.ownerDocument.querySelector<HTMLIFrameElement>("iframe.canvas")
+      ?.contentDocument?.querySelector(`[data-studiora="${CSS.escape(path)}"]`) || undefined;
+    if (pointedElement.current === element) return;
+    pointedElement.current?.removeAttribute("data-studiora-host-hovered");
+    element?.setAttribute("data-studiora-host-hovered", "");
+    pointedElement.current = element;
+  };
   const [showInspector, setShowInspector] = useState(true);
   const narrowWorkspace = useRef(false);
   const [previousPanels, setPreviousPanels] = useState<[boolean, boolean, boolean]>();
@@ -1596,7 +1609,8 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.outline")}</span>
             </aside>
           )}
-          <aside className="pages" ref={outlineRows} aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
+          <aside id="studio-outline" className="pages" ref={outlineRows} aria-label={text("studio.outlineLabel")} hidden={canvasFocus || !showPages}>
+            {!canvasFocus && showPages && <Suspense fallback={null}><InspectorResizer side="outline" /></Suspense>}
             <div className="panel-head">
               <h2>{text("studio.outline")}</h2>
               <button
@@ -1620,6 +1634,7 @@ export function Studio(props: StudioProps) {
             {page && !postView && !canvasFocus && showPages && <Suspense fallback={null}><OutlineSplitter /></Suspense>}
             {page && !postView && (
               <section id="studio-outline-structure-panel" className="editor-page-structure" key={page.id} aria-labelledby="outline-structure-heading"
+                onPointerOver={(event) => pointAtElement((event.target as Element).closest(".outline-node-line"))} onPointerLeave={() => pointAtElement()}
                 onKeyDown={event => {
                   const row = (event.target as HTMLElement).closest("button[data-outline-path]");
                   if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
@@ -1628,7 +1643,11 @@ export function Studio(props: StudioProps) {
                   if (!event.repeat) void changeBlockGroup(event.shiftKey ? undefined : "stack");
                 }}>
                 <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: shownPart?.name ?? page.title })}</h3>
-                {!canvasFocus && showPages && <Suspense fallback={null}><OutlineHelp /></Suspense>}
+                {!canvasFocus && showPages && <Suspense fallback={null}>
+                  <OutlineHelp />
+                  {!!shownNodes?.length && <OutlineSpread open={outlineSpread.open}
+                    onChange={() => setOutlineSpread(({ open, count }) => ({ open: !open, count: count + 1 }))} />}
+                </Suspense>}
                 {regions.length > 0 && <div className="outline-regions" role="group" aria-labelledby="outline-structure-heading">
                   <button type="button" aria-pressed={!shownPart} onClick={() => setSelected("")}>{caption("Page")}</button>
                   {regions.map((part) => <button key={part.id} type="button" aria-pressed={shownPart?.id === part.id}
@@ -1641,10 +1660,10 @@ export function Studio(props: StudioProps) {
                   aria-label={frenchGrouping ? "Grouper les blocs sélectionnés" : "Group selected blocks"}>
                   <span className="small muted" role="status">{number.format(range.capture.paths.length)} {range.capture.paths.length === 1
                     ? (frenchGrouping ? "bloc sélectionné" : "block selected") : (frenchGrouping ? "blocs sélectionnés" : "blocks selected")}</span>
-                  <button className="link small" type="button" onClick={() => void changeBlockGroup("stack")}>
+                  <button className="outline-chip-button" type="button" onClick={() => void changeBlockGroup("stack")}>
                     {frenchGrouping ? "Grouper verticalement" : "Group vertically"}
                   </button>
-                  <button className="link small" type="button" onClick={() => void changeBlockGroup("row")}>
+                  <button className="outline-chip-button" type="button" onClick={() => void changeBlockGroup("row")}>
                     {frenchGrouping ? "Grouper horizontalement" : "Group horizontally"}
                   </button>
                 </div>}
@@ -1668,6 +1687,7 @@ export function Studio(props: StudioProps) {
                       return result.path;
                     }}
                     dragMove={dragMove}
+                    spread={outlineSpread}
                   /></Suspense>
                 ) : <p className="muted small">{text("studio.outlineNoBlocks")}</p>}
                 </div>

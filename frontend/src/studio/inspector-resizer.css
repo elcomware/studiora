@@ -19,3 +19,6 @@
 }
 .inspector-resizer:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; transition: visibility 0s .5s; }
 @media (prefers-reduced-motion: reduce) { .inspector-resizer::before, .inspector-resizer::after { transition: none; } }
+
+.inspector-resizer[data-side="outline"] { inset-inline: calc(var(--workspace-outline) - 5px) auto; }
+.inspector-resizer[data-side="outline"] > [role="tooltip"] { inset-inline: 12px auto; }
