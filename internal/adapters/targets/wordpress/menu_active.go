@@ -14,7 +14,8 @@ var menuActive = stylecss.MenuActiveSelectors{
 	Active: []string{
 		`:has(> [aria-current])`,
 		`:has(> .wp-block-navigation__submenu-container [aria-current])`,
-		`:has(> [aria-expanded="true"])`,
+		// An open overlay shows every submenu, and core marks one as expanded.
+		`:has(> [aria-expanded="true"]):not(.is-menu-open *)`,
 		".has-child:hover",
 	},
 	Label: []string{".wp-block-navigation-item__content"},

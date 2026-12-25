@@ -1,0 +1,875 @@
+{
+  "schema": 28,
+  "revision": 0,
+  "meta": {
+    "name": "One page",
+    "version": "0.1.0",
+    "description": "A single page with every section in place",
+    "author": ""
+  },
+  "tokens": {
+    "colors": [
+      {
+        "slug": "base",
+        "name": "Background",
+        "value": "#ffffff"
+      },
+      {
+        "slug": "contrast",
+        "name": "Text",
+        "value": "#18191b"
+      },
+      {
+        "slug": "accent",
+        "name": "Accent",
+        "value": "#2f5d50"
+      },
+      {
+        "slug": "muted",
+        "name": "Quiet background",
+        "value": "#f2f3f2"
+      },
+      {
+        "slug": "line",
+        "name": "Line",
+        "value": "#d5d7d5"
+      },
+      {
+        "slug": "quiet",
+        "name": "Quiet text",
+        "value": "#5b5f5d"
+      }
+    ],
+    "fonts": [
+      {
+        "slug": "body",
+        "name": "System",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif"
+      }
+    ],
+    "fontSizes": [
+      {
+        "slug": "small",
+        "name": "Small",
+        "value": "0.9375rem"
+      },
+      {
+        "slug": "medium",
+        "name": "Text",
+        "value": "1.0625rem"
+      },
+      {
+        "slug": "lead",
+        "name": "Lead text",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "large",
+        "name": "Card heading",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "huge",
+        "name": "Section heading",
+        "value": "1.875rem"
+      },
+      {
+        "slug": "display",
+        "name": "Page heading",
+        "value": "2.5rem"
+      }
+    ],
+    "contentWidth": "44rem",
+    "wideWidth": "72rem",
+    "base": {
+      "background": "base",
+      "text": "contrast",
+      "font": "body",
+      "lineHeight": "1.6"
+    },
+    "regionGap": "0px",
+    "spacing": [
+      {
+        "slug": "gutter",
+        "name": "Page margin",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "gutter-wide",
+        "name": "Page margin, large screens",
+        "value": "3rem"
+      },
+      {
+        "slug": "section",
+        "name": "Section",
+        "value": "4rem"
+      },
+      {
+        "slug": "section-wide",
+        "name": "Section, large screens",
+        "value": "6rem"
+      },
+      {
+        "slug": "hero",
+        "name": "Top of page",
+        "value": "3rem"
+      },
+      {
+        "slug": "hero-wide",
+        "name": "Top of page, large screens",
+        "value": "5rem"
+      },
+      {
+        "slug": "half",
+        "name": "Small section",
+        "value": "2rem"
+      },
+      {
+        "slug": "half-wide",
+        "name": "Small section, large screens",
+        "value": "3.5rem"
+      }
+    ],
+    "elements": {
+      "button": {
+        "background": "contrast",
+        "borderRadius": "4px",
+        "borderWidth": "0px",
+        "color": "base",
+        "fontWeight": "600",
+        "padding": "0.75rem 1.25rem"
+      },
+      "button-text": {
+        "color": "contrast",
+        "fontWeight": "600"
+      },
+      "button-text:hover": {
+        "color": "accent"
+      },
+      "button:hover": {
+        "background": "accent",
+        "color": "base"
+      },
+      "h1": {
+        "fontSize": "display",
+        "fontSize@tablet": "3.5rem",
+        "letterSpacing": "-0.03em",
+        "lineHeight": "1.05"
+      },
+      "h2": {
+        "fontSize": "huge",
+        "letterSpacing": "-0.02em",
+        "lineHeight": "1.2"
+      },
+      "h3": {
+        "fontSize": "large",
+        "lineHeight": "1.3"
+      },
+      "heading": {
+        "fontWeight": "600"
+      },
+      "link:hover": {
+        "color": "accent"
+      },
+      "menu": {
+        "fontSize": "medium"
+      },
+      "site-title": {
+        "fontSize": "large",
+        "fontWeight": "600"
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "header",
+      "name": "Header",
+      "area": "header",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "base",
+            "borderColor": "line",
+            "borderSides": "bottom",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "1.25rem",
+            "tag": "header"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "site-title",
+                  "props": {
+                    "level": "0"
+                  }
+                },
+                {
+                  "type": "menu",
+                  "props": {
+                    "activeStyle": "line",
+                    "itemGap": "1.75rem",
+                    "menu": "main"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sticky": true
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "area": "footer",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "borderColor": "line",
+            "borderSides": "top",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "2rem",
+            "tag": "footer"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "color": "quiet",
+                "containerWidth": "wide",
+                "fontSize": "small",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "copyright"
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "text": "hello@example.com"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "index",
+      "name": "Any other page",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page with a title",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sections",
+      "name": "Page built from sections",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "0px",
+            "layout": "stack",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "slug": "home",
+      "title": "Home",
+      "status": "publish",
+      "template": "sections",
+      "home": true,
+      "seo": {
+        "description": "One clear sentence about what you offer."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "anchor": "top",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "maxWidth": "44rem",
+                    "text": "One clear sentence about what you offer"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "quiet",
+                    "fontSize": "lead",
+                    "maxWidth": "36rem",
+                    "text": "Add who it is for and what happens next. Two lines are enough."
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "page": "home",
+                    "pageAnchor": "contact",
+                    "text": "Get in touch"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "offer",
+            "background": "muted",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "What you offer"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.5rem",
+                    "gridMinCardWidth": "250",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderRadius": "4px",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "padding": "1.5rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "First thing"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "quiet",
+                            "marginTop": "0.5rem",
+                            "text": "Say what it is and who needs it."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderRadius": "4px",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "padding": "1.5rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Second thing"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "quiet",
+                            "marginTop": "0.5rem",
+                            "text": "Say what makes it worth choosing."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderRadius": "4px",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "padding": "1.5rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Third thing"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "quiet",
+                            "marginTop": "0.5rem",
+                            "text": "Say what people get at the end."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "about",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "About"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "text": "Tell people who you are, where you work and why you started. Write it the way you would say it."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "quiet",
+                            "marginTop": "1rem",
+                            "text": "Use a second paragraph for facts that build trust, such as training, years of work or the places you serve."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "questions",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Questions"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "What does it cost?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Give a price, a range or the way you work it out."
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "How long does it take?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Describe a usual job from first message to finish."
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "Where do you work?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Name the places, or say that you work online."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "contact",
+            "background": "contrast",
+            "color": "base",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "Get in touch"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "fontSize": "lead",
+                    "maxWidth": "36rem",
+                    "text": "Say how you like to be contacted and how soon you reply."
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "background": "base",
+                    "color": "contrast",
+                    "text": "Write an email",
+                    "url": "mailto:hello@example.com"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "id": "main",
+      "name": "Main menu",
+      "items": [
+        {
+          "label": "What you offer",
+          "page": "home",
+          "anchor": "offer"
+        },
+        {
+          "label": "About",
+          "page": "home",
+          "anchor": "about"
+        },
+        {
+          "label": "Questions",
+          "page": "home",
+          "anchor": "questions"
+        },
+        {
+          "label": "Contact",
+          "page": "home",
+          "anchor": "contact"
+        }
+      ]
+    }
+  ],
+  "site": {
+    "language": "en"
+  }
+}

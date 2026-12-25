@@ -1,0 +1,4288 @@
+{
+  "schema": 28,
+  "revision": 0,
+  "meta": {
+    "name": "Harlow & Reed",
+    "version": "0.1.0",
+    "description": "Design and building for homes",
+    "author": ""
+  },
+  "tokens": {
+    "colors": [
+      {
+        "slug": "white",
+        "name": "White",
+        "value": "#ffffff"
+      },
+      {
+        "slug": "ink",
+        "name": "Ink",
+        "value": "#1c272c"
+      },
+      {
+        "slug": "slate",
+        "name": "Slate",
+        "value": "#1d2b31"
+      },
+      {
+        "slug": "slate-line",
+        "name": "Slate line",
+        "value": "#3c4c53"
+      },
+      {
+        "slug": "pale",
+        "name": "Pale slate",
+        "value": "#c5cfd2"
+      },
+      {
+        "slug": "stone",
+        "name": "Stone",
+        "value": "#eef0ee"
+      },
+      {
+        "slug": "line",
+        "name": "Line",
+        "value": "#d3d8d6"
+      },
+      {
+        "slug": "muted",
+        "name": "Grey",
+        "value": "#55636a"
+      },
+      {
+        "slug": "accent",
+        "name": "Cedar",
+        "value": "#a4552b"
+      },
+      {
+        "slug": "accent-dark",
+        "name": "Dark cedar",
+        "value": "#84421f"
+      }
+    ],
+    "fonts": [
+      {
+        "slug": "body",
+        "name": "Hanken Grotesk",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/hanken-grotesk-regular.woff2"
+      },
+      {
+        "slug": "strong",
+        "name": "Hanken Grotesk SemiBold",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/hanken-grotesk-semibold.woff2"
+      }
+    ],
+    "fontSizes": [
+      {
+        "slug": "small",
+        "name": "Small",
+        "value": "0.9375rem"
+      },
+      {
+        "slug": "medium",
+        "name": "Text",
+        "value": "1.0625rem"
+      },
+      {
+        "slug": "lead",
+        "name": "Lead text",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "large",
+        "name": "Card heading",
+        "value": "1.3125rem"
+      },
+      {
+        "slug": "huge",
+        "name": "Section heading",
+        "value": "1.875rem"
+      },
+      {
+        "slug": "display",
+        "name": "Page heading",
+        "value": "2.625rem"
+      }
+    ],
+    "contentWidth": "44rem",
+    "wideWidth": "80rem",
+    "base": {
+      "background": "white",
+      "text": "ink",
+      "font": "body",
+      "headingFont": "strong",
+      "lineHeight": "1.6"
+    },
+    "regionGap": "0px",
+    "spacing": [
+      {
+        "slug": "gutter",
+        "name": "Page margin",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "gutter-wide",
+        "name": "Page margin, large screens",
+        "value": "3rem"
+      },
+      {
+        "slug": "section",
+        "name": "Section",
+        "value": "4rem"
+      },
+      {
+        "slug": "section-wide",
+        "name": "Section, large screens",
+        "value": "7rem"
+      },
+      {
+        "slug": "hero",
+        "name": "Top of page",
+        "value": "3rem"
+      },
+      {
+        "slug": "hero-wide",
+        "name": "Top of page, large screens",
+        "value": "5rem"
+      },
+      {
+        "slug": "half",
+        "name": "Small section",
+        "value": "2rem"
+      },
+      {
+        "slug": "half-wide",
+        "name": "Small section, large screens",
+        "value": "3.5rem"
+      }
+    ],
+    "elements": {
+      "button": {
+        "background": "accent",
+        "borderRadius": "2px",
+        "borderWidth": "0px",
+        "color": "white",
+        "fontFamily": "strong",
+        "padding": "0.8125rem 1.375rem"
+      },
+      "button-text": {
+        "color": "accent",
+        "fontFamily": "strong"
+      },
+      "button-text:hover": {
+        "color": "accent-dark"
+      },
+      "button:hover": {
+        "background": "accent-dark",
+        "color": "white"
+      },
+      "h1": {
+        "fontSize": "display",
+        "fontSize@desktop": "4.5rem",
+        "fontSize@tablet": "3.5rem",
+        "letterSpacing": "-0.035em",
+        "lineHeight": "1.02"
+      },
+      "h2": {
+        "fontSize": "huge",
+        "fontSize@tablet": "2.5rem",
+        "letterSpacing": "-0.025em",
+        "lineHeight": "1.12"
+      },
+      "h3": {
+        "fontSize": "large",
+        "letterSpacing": "-0.01em",
+        "lineHeight": "1.3"
+      },
+      "heading": {
+        "fontWeight": "400"
+      },
+      "link:hover": {
+        "color": "accent"
+      },
+      "menu": {
+        "fontSize": "small"
+      },
+      "site-title": {
+        "fontFamily": "strong",
+        "fontSize": "large",
+        "fontWeight": "400",
+        "letterSpacing": "-0.02em"
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "header",
+      "name": "Header",
+      "area": "header",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "1rem",
+            "tag": "header"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "0.625rem",
+                    "justify": "start",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "site-logo",
+                      "props": {
+                        "src": "assets/mark.svg",
+                        "width": "30px"
+                      }
+                    },
+                    {
+                      "type": "site-title",
+                      "props": {
+                        "level": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "menu",
+                  "props": {
+                    "activeColor": "accent",
+                    "activeStyle": "line",
+                    "itemGap": "1.75rem",
+                    "menu": "main",
+                    "overlay": "tablet"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "sticky": true
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "area": "footer",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "pale",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingBottom": "1.5rem",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "footer"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "3rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "46%"
+                      },
+                      "children": [
+                        {
+                          "type": "site-title",
+                          "props": {
+                            "level": "0"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "0.75rem",
+                            "maxWidth": "20rem",
+                            "text": "Design and building for homes, from one workshop."
+                          }
+                        },
+                        {
+                          "type": "social-links",
+                          "props": {
+                            "justify": "start",
+                            "marginTop": "1.25rem",
+                            "size": "small"
+                          },
+                          "children": [
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Instagram",
+                                "service": "instagram",
+                                "url": "#"
+                              }
+                            },
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "LinkedIn",
+                                "service": "linkedin",
+                                "url": "#"
+                              }
+                            },
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Email",
+                                "service": "mail",
+                                "url": "mailto:hello@example.com"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "24%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0.75rem",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "white",
+                                "fontFamily": "strong",
+                                "text": "Explore"
+                              }
+                            },
+                            {
+                              "type": "menu",
+                              "props": {
+                                "itemGap": "0.5rem",
+                                "menu": "footer",
+                                "orientation": "vertical",
+                                "overlay": "never"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "30%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0.75rem",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "white",
+                                "fontFamily": "strong",
+                                "text": "Workshop"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "rich": "12 Example Street<br>London E1 0AA",
+                                "text": "12 Example Street\nLondon E1 0AA"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "020 7946 0112"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "borderColor": "slate-line",
+                    "borderSides": "top",
+                    "borderStyle": "solid",
+                    "borderWidth": "1px",
+                    "fontSize": "small",
+                    "gap": "1rem",
+                    "justify": "space-between",
+                    "layout": "row",
+                    "paddingTop": "1.25rem"
+                  },
+                  "children": [
+                    {
+                      "type": "copyright"
+                    },
+                    {
+                      "type": "menu",
+                      "props": {
+                        "menu": "legal",
+                        "overlay": "never"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "index",
+      "name": "Any other page",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page with a title",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sections",
+      "name": "Page built from sections",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "0px",
+            "layout": "stack",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "slug": "home",
+      "title": "Home",
+      "status": "publish",
+      "template": "sections",
+      "home": true,
+      "seo": {
+        "description": "Harlow & Reed designs and builds extensions, renovations and new houses with one team from first sketch to final coat."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "2.5rem",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "2rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "1",
+                            "maxWidth": "46rem",
+                            "text": "Homes rebuilt around the way you live."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.5",
+                            "maxWidth": "38rem",
+                            "text": "Harlow & Reed designs and builds extensions, renovations and new houses, with one team from first sketch to final coat."
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "1.5rem",
+                            "layout": "row",
+                            "marginTop": "1.5rem"
+                          },
+                          "children": [
+                            {
+                              "type": "button",
+                              "props": {
+                                "page": "contact",
+                                "text": "Arrange a visit"
+                              }
+                            },
+                            {
+                              "type": "button",
+                              "props": {
+                                "page": "projects",
+                                "style": "text",
+                                "text": "See our projects"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "0.75rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Single-storey house with a deep cedar roof and tall black-framed windows",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "16:9",
+                    "src": "assets/cedar-house.webp"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small",
+                    "text": "Cedar House, finished last autumn"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "stone",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "accent",
+                            "fontFamily": "strong",
+                            "fontSize": "small",
+                            "text": "What we do"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "marginTop": "0.75rem",
+                            "text": "Design and building under one roof"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.5",
+                            "text": "Most problems on a building project start in the gap between the person who drew it and the person who builds it. We closed that gap. The architect who draws your kitchen works two desks from the joiner who makes it."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "280",
+                    "layout": "adaptive-grid",
+                    "marginTop": "1rem"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Bright open-plan living room with a round timber table",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/living-room.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1.25rem",
+                            "text": "Extensions"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "More room, and better light in the rooms you already have."
+                          }
+                        },
+                        {
+                          "type": "list",
+                          "props": {
+                            "fontSize": "small",
+                            "marginTop": "1rem",
+                            "marker": "dash"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Planning drawings"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Structure and foundations"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Roof lights and glazing"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Black and white kitchen with three timber stools at the island",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/kitchen.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1.25rem",
+                            "text": "Kitchens and interiors"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "Joinery made in our own workshop and fitted by the people who made it."
+                          }
+                        },
+                        {
+                          "type": "list",
+                          "props": {
+                            "fontSize": "small",
+                            "marginTop": "1rem",
+                            "marker": "dash"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Fitted joinery"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Stone and timber worktops"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Lighting plans"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Bathroom with a round basin on a timber vanity unit",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/bathroom.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1.25rem",
+                            "text": "Whole-house renovation"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "Wiring, plumbing, insulation and finishes, in the right order."
+                          }
+                        },
+                        {
+                          "type": "list",
+                          "props": {
+                            "fontSize": "small",
+                            "marginTop": "1rem",
+                            "marker": "dash"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Survey and scope"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Heating and insulation"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Bathrooms and finishes"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "70%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Recent projects"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "30%"
+                      },
+                      "children": [
+                        {
+                          "type": "button",
+                          "props": {
+                            "page": "projects",
+                            "style": "text",
+                            "text": "All projects",
+                            "textAlign": "left"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "start",
+                    "gap": "2.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Kitchen island with timber stools in front of a wide window",
+                                "boxWidth": "100%",
+                                "imageFit": "cover",
+                                "imageRatio": "3:2",
+                                "src": "assets/kitchen.webp"
+                              }
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.25rem",
+                                "layout": "stack",
+                                "marginTop": "1rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Mill Lane"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Kitchen and ground floor, 14 weeks"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Reading corner with a black day bed beside a tall window",
+                                "boxWidth": "100%",
+                                "imageFit": "cover",
+                                "imageRatio": "4:3",
+                                "src": "assets/study.webp"
+                              }
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.25rem",
+                                "layout": "stack",
+                                "marginTop": "1rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "The Old Dairy"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Two bedrooms in a former barn, 9 weeks"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "How a project runs"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "230",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "accent",
+                            "fontFamily": "strong",
+                            "fontSize": "small",
+                            "text": "First"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "0.5rem",
+                            "text": "Visit and brief"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "We walk through the house with you, measure it and agree what matters most."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "accent",
+                            "fontFamily": "strong",
+                            "fontSize": "small",
+                            "text": "Then"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "0.5rem",
+                            "text": "Design and price"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "You get drawings, a materials list and one fixed price before anything is ordered."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "accent",
+                            "fontFamily": "strong",
+                            "fontSize": "small",
+                            "text": "Next"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "0.5rem",
+                            "text": "Build"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "One site lead is there every day and sends you a short note every Friday."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "accent",
+                            "fontFamily": "strong",
+                            "fontSize": "small",
+                            "text": "After"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "0.5rem",
+                            "text": "Aftercare"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "We come back at six weeks and at twelve months to put right anything that has moved."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "white",
+                            "fontSize": "display",
+                            "fontSize@desktop": "3.5rem",
+                            "level": "2",
+                            "maxWidth": "34rem",
+                            "text": "Tell us about your house."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "pale",
+                            "text": "Send a few photos and a rough idea of the budget. We reply within two working days with a date for a first visit."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "contact",
+                            "text": "Arrange a visit"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Extensions, kitchens and whole-house renovation from one design and build team."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.25rem",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "accent",
+                        "fontFamily": "strong",
+                        "fontSize": "small",
+                        "text": "Services"
+                      }
+                    },
+                    {
+                      "type": "heading",
+                      "props": {
+                        "level": "1",
+                        "maxWidth": "46rem",
+                        "text": "One team for the drawings and the building."
+                      }
+                    },
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "muted",
+                        "fontSize": "lead",
+                        "lineHeight": "1.5",
+                        "maxWidth": "38rem",
+                        "text": "Choose a single room or the whole house. The people, the price and the paperwork stay in one place."
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "extensions",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Open-plan living room with a sofa and a wide window",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/living-room.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Extensions"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "1rem",
+                            "text": "We start with where the light falls and how you use the house now. Often the best extension is smaller than people expect."
+                          }
+                        },
+                        {
+                          "type": "list",
+                          "props": {
+                            "marginTop": "1.25rem",
+                            "marker": "check"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Feasibility sketch before you commit"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Planning and building control handled"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Usually 12 to 20 weeks on site"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "interiors",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Kitchens and interiors"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "1rem",
+                            "text": "Our workshop makes cabinets, stairs, shelving and doors to the millimetre, so nothing is packed out with filler."
+                          }
+                        },
+                        {
+                          "type": "list",
+                          "props": {
+                            "marginTop": "1.25rem",
+                            "marker": "check"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Full-size mock-up of the island"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Hard-wearing finishes you can repair"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Usually 5 to 9 weeks on site"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Kitchen with dark cabinets and a white island",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/kitchen.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "renovation",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Bathroom with a walk-in shower and round basin",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/bathroom.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Whole-house renovation"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "1rem",
+                            "text": "Old houses hide things. We open up early, tell you what we find and price it before the work carries on."
+                          }
+                        },
+                        {
+                          "type": "list",
+                          "props": {
+                            "marginTop": "1.25rem",
+                            "marker": "check"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Room-by-room schedule"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Insulation and heating planned together"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "A place to live while we work, if you need one"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "stone",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "What is included in every project"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.5rem",
+                    "gridMinCardWidth": "260",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "background": "white",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "padding": "1.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "props": {
+                            "color": "accent",
+                            "name": "check",
+                            "size": "1.75rem"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "A fixed price"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "Agreed before we order anything. Changes are priced and signed first."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "background": "white",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "padding": "1.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "props": {
+                            "color": "accent",
+                            "name": "calendar",
+                            "size": "1.75rem"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "A dated programme"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "You know which week the kitchen goes and which week it comes back."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "background": "white",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "padding": "1.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "icon",
+                          "props": {
+                            "color": "accent",
+                            "name": "user",
+                            "size": "1.75rem"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "One site lead"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "0.5rem",
+                            "text": "The same person on site every day, with a phone number that gets answered."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "white",
+                            "fontSize": "display",
+                            "fontSize@desktop": "3.5rem",
+                            "level": "2",
+                            "maxWidth": "34rem",
+                            "text": "Tell us about your house."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "pale",
+                            "text": "Send a few photos and a rough idea of the budget. We reply within two working days with a date for a first visit."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "contact",
+                            "text": "Arrange a visit"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "projects",
+      "slug": "projects",
+      "title": "Projects",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "New houses, extensions and renovations by Harlow & Reed."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.25rem",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "accent",
+                        "fontFamily": "strong",
+                        "fontSize": "small",
+                        "text": "Projects"
+                      }
+                    },
+                    {
+                      "type": "heading",
+                      "props": {
+                        "level": "1",
+                        "maxWidth": "46rem",
+                        "text": "Work we would be glad to show you round."
+                      }
+                    },
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "muted",
+                        "fontSize": "lead",
+                        "lineHeight": "1.5",
+                        "maxWidth": "38rem",
+                        "text": "Every owner here has agreed to take a call from people who are thinking about a project of their own."
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Low house with a cedar roof among trees",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/cedar-house.webp"
+                  }
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem",
+                    "marginTop": "0.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Cedar House"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "text": "A new house on the footprint of a bungalow, with a roof that shades the glass in summer and lets the sun in when it is low."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1rem",
+                            "page": "cedar-house",
+                            "style": "text",
+                            "text": "Read about Cedar House"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2.5rem",
+                    "gridMinCardWidth": "480",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Kitchen island with timber stools",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/kitchen.webp"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0.25rem",
+                            "layout": "stack",
+                            "marginTop": "1rem"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Mill Lane"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "Kitchen and ground floor, 14 weeks"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "White living room with a round timber table",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/living-room.webp"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0.25rem",
+                            "layout": "stack",
+                            "marginTop": "1rem"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Harbour View"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "Extension and new stair, 18 weeks"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Reading corner with a tall black-framed window",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/study.webp"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0.25rem",
+                            "layout": "stack",
+                            "marginTop": "1rem"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "The Old Dairy"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "Two bedrooms in a former barn, 9 weeks"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Round basin on a timber vanity",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/bathroom.webp"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0.25rem",
+                            "layout": "stack",
+                            "marginTop": "1rem"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Park Terrace"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "text": "Bathrooms and heating, 6 weeks"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "white",
+                            "fontSize": "display",
+                            "fontSize@desktop": "3.5rem",
+                            "level": "2",
+                            "maxWidth": "34rem",
+                            "text": "Tell us about your house."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "pale",
+                            "text": "Send a few photos and a rough idea of the budget. We reply within two working days with a date for a first visit."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "contact",
+                            "text": "Arrange a visit"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cedar-house",
+      "slug": "cedar-house",
+      "title": "Cedar House",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "A timber-framed house with a deep cedar roof, designed and built by Harlow & Reed."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.25rem",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "accent",
+                        "fontFamily": "strong",
+                        "fontSize": "small",
+                        "text": "New house"
+                      }
+                    },
+                    {
+                      "type": "heading",
+                      "props": {
+                        "level": "1",
+                        "maxWidth": "46rem",
+                        "text": "Cedar House"
+                      }
+                    },
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "muted",
+                        "fontSize": "lead",
+                        "lineHeight": "1.5",
+                        "maxWidth": "38rem",
+                        "text": "A two-bedroom house that replaces a cold bungalow and uses about a quarter of the energy."
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Cedar roof overhanging tall windows",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "16:9",
+                    "src": "assets/cedar-house.webp"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "200",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0.125rem",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Size"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "text": "142 square metres"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0.125rem",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "On site"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "text": "38 weeks"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0.125rem",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Structure"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "text": "Timber frame"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0.125rem",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Heating"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "text": "Air source heat pump"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "36%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "The brief"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "64%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.5",
+                            "text": "The owners had lived on the plot for twenty years and knew exactly where the sun came in. They wanted one floor, fewer rooms and a view of the trees from the kitchen."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "1.25rem",
+                            "text": "We kept the old foundations where they were sound, which saved six weeks and a great many lorries."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Living room opening on to the kitchen",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/living-room.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Day bed beside a tall window",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/study.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem",
+                    "marginTop": "1rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "36%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "How it went"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "64%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "text": "The frame arrived in two loads and was up in nine days. Every joint in the roof was cut in our workshop first, so the scaffolding came down a week early."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.25rem",
+                            "text": "The kitchen looks straight into the trees. In the evening the roof catches the last of the light."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "white",
+                            "fontSize": "display",
+                            "fontSize@desktop": "3.5rem",
+                            "level": "2",
+                            "maxWidth": "34rem",
+                            "text": "Tell us about your house."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "pale",
+                            "text": "Send a few photos and a rough idea of the budget. We reply within two working days with a date for a first visit."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "contact",
+                            "text": "Arrange a visit"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "slug": "about",
+      "title": "About",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "The people behind Harlow & Reed, a design and build company."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.25rem",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "accent",
+                        "fontFamily": "strong",
+                        "fontSize": "small",
+                        "text": "About"
+                      }
+                    },
+                    {
+                      "type": "heading",
+                      "props": {
+                        "level": "1",
+                        "maxWidth": "46rem",
+                        "text": "Two trades, one workshop, since 2009."
+                      }
+                    },
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "muted",
+                        "fontSize": "lead",
+                        "lineHeight": "1.5",
+                        "maxWidth": "38rem",
+                        "text": "Tom Harlow is a joiner. Ingrid Reed is an architect. They met arguing over a staircase and have worked together ever since."
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Finished kitchen in black, white and timber",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/kitchen.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "We take on about ten projects a year."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.5",
+                            "text": "That is as many as we can visit properly. It means there is sometimes a wait, and it means the person who drew your house will know the name of your dog."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "1.25rem",
+                            "text": "We are twenty-two people: architects, joiners, bricklayers, electricians and one very organised office. Everyone is employed, and four of us started as apprentices here."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "stone",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "Who you will meet"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.5rem",
+                    "gridMinCardWidth": "220",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Portrait of Tom Harlow",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "1:1",
+                            "src": "assets/tom.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "Tom Harlow"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Founder, joinery"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Portrait of Ingrid Reed",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "1:1",
+                            "src": "assets/ingrid.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "Ingrid Reed"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Founder, architecture"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Portrait of Marcus Bell",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "1:1",
+                            "src": "assets/marcus.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "Marcus Bell"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Site lead"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "0px",
+                        "layout": "stack"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Portrait of Naomi Sato",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "1:1",
+                            "src": "assets/naomi.webp"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "marginTop": "1rem",
+                            "text": "Naomi Sato"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Interiors"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "white",
+                            "fontSize": "display",
+                            "fontSize@desktop": "3.5rem",
+                            "level": "2",
+                            "maxWidth": "34rem",
+                            "text": "Tell us about your house."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "pale",
+                            "text": "Send a few photos and a rough idea of the budget. We reply within two working days with a date for a first visit."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "contact",
+                            "text": "Arrange a visit"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "questions",
+      "slug": "questions",
+      "title": "Questions",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Answers about prices, timing and living at home during building work."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.25rem",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "accent",
+                        "fontFamily": "strong",
+                        "fontSize": "small",
+                        "text": "Questions"
+                      }
+                    },
+                    {
+                      "type": "heading",
+                      "props": {
+                        "level": "1",
+                        "maxWidth": "46rem",
+                        "text": "What people ask before they start."
+                      }
+                    },
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "muted",
+                        "fontSize": "lead",
+                        "lineHeight": "1.5",
+                        "maxWidth": "38rem",
+                        "text": "If yours is not here, call us. A real person answers."
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "32%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Money"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "68%"
+                      },
+                      "children": [
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "How much does a first visit cost?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Nothing. We come for about an hour, look at the house and tell you honestly whether we are the right people."
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "When do I pay?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "There is a deposit when you sign, then stage payments every four weeks for work you can see. The last five per cent waits until you are happy."
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "What if the price changes?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "It changes only if you change your mind or we find something nobody could have seen. Either way you approve the new figure first."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem",
+                    "marginTop": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "32%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "On site"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "68%"
+                      },
+                      "children": [
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "Can we live there while you work?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Usually. We seal off the working rooms and set up a small kitchen for you. For whole-house projects we suggest moving out for the middle eight weeks."
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "How long is the wait?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "We are normally booked three to five months ahead. Design work can start sooner."
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "details",
+                          "props": {
+                            "borderColor": "line",
+                            "borderSides": "bottom",
+                            "borderStyle": "solid",
+                            "borderWidth": "1px",
+                            "paddingY": "1.125rem",
+                            "summary": "Who looks after planning permission?"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "We do. We prepare the drawings, send the application and answer the questions that come back."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "slate",
+            "color": "white",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "60%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "white",
+                            "fontSize": "display",
+                            "fontSize@desktop": "3.5rem",
+                            "level": "2",
+                            "maxWidth": "34rem",
+                            "text": "Tell us about your house."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "pale",
+                            "text": "Send a few photos and a rough idea of the budget. We reply within two working days with a date for a first visit."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "contact",
+                            "text": "Arrange a visit"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Email, call or visit the Harlow & Reed workshop."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "56%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "accent",
+                            "fontFamily": "strong",
+                            "fontSize": "small",
+                            "text": "Contact"
+                          }
+                        },
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "1",
+                            "marginTop": "1rem",
+                            "maxWidth": "46rem",
+                            "text": "Start with a conversation."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.5",
+                            "marginTop": "1.25rem",
+                            "maxWidth": "38rem",
+                            "text": "Tell us where the house is, what you would like to change and roughly when. Photos help more than drawings at this stage."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "2rem",
+                            "text": "Email the studio",
+                            "url": "mailto:hello@example.com"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "44%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "background": "stone",
+                            "gap": "2rem",
+                            "layout": "stack",
+                            "padding": "2rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.25rem",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Call"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "text": "020 7946 0112"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Monday to Friday, 8 am to 5 pm"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.25rem",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Visit the workshop"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "rich": "12 Example Street<br>London E1 0AA",
+                                    "text": "12 Example Street\nLondon E1 0AA"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Please call first so that someone can show you round."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0.25rem",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Current clients"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "text": "Your site lead’s number is on the front page of your programme."
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Reading corner beside a tall window",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/study.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "slug": "privacy",
+      "title": "Privacy",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "This page is a starting point. Replace it with the notice that matches how your business really uses personal information, and have it checked."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "What we keep"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "When you contact us we keep your name, your contact details and what you told us about your project, so that we can reply and prepare a price."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "How long we keep it"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "If we do not work together, we delete your details after twelve months. Records of finished projects are kept for as long as the law requires."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Your choices"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "You can ask to see, correct or delete what we hold. Write to hello@example.com."
+          }
+        }
+      ],
+      "seo": {
+        "noIndex": true
+      }
+    }
+  ],
+  "menus": [
+    {
+      "id": "main",
+      "name": "Main menu",
+      "items": [
+        {
+          "label": "Services",
+          "page": "services",
+          "items": [
+            {
+              "label": "Extensions",
+              "page": "services",
+              "anchor": "extensions"
+            },
+            {
+              "label": "Kitchens and interiors",
+              "page": "services",
+              "anchor": "interiors"
+            },
+            {
+              "label": "Whole-house renovation",
+              "page": "services",
+              "anchor": "renovation"
+            }
+          ]
+        },
+        {
+          "label": "Projects",
+          "page": "projects"
+        },
+        {
+          "label": "About",
+          "page": "about"
+        },
+        {
+          "label": "Questions",
+          "page": "questions"
+        },
+        {
+          "label": "Contact",
+          "page": "contact"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer menu",
+      "items": [
+        {
+          "label": "Services",
+          "page": "services"
+        },
+        {
+          "label": "Projects",
+          "page": "projects"
+        },
+        {
+          "label": "About",
+          "page": "about"
+        },
+        {
+          "label": "Questions",
+          "page": "questions"
+        },
+        {
+          "label": "Contact",
+          "page": "contact"
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "name": "Legal",
+      "items": [
+        {
+          "label": "Privacy",
+          "page": "privacy"
+        }
+      ]
+    }
+  ],
+  "site": {
+    "language": "en",
+    "icon": "assets/mark.svg"
+  }
+}

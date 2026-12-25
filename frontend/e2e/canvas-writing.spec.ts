@@ -331,3 +331,20 @@ test("the Editor tab formats the words selected on the page", async ({ page }) =
   await page.locator('.ribbon [data-command]:not([disabled])').first().click();
   await expect(heading).not.toHaveAttribute("contenteditable", "true");
 });
+
+test("keeps a line break typed in the inspector, with Enter or Shift+Enter", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Line breaks");
+  const canvas = page.frameLocator("iframe.canvas");
+  await canvas.getByText("Describe your main service.", { exact: true }).click();
+  const field = page.getByRole("complementary", { name: "Inspector" }).getByRole("textbox", { name: "Text", exact: true });
+  for (const key of ["Shift+Enter", "Enter"]) {
+    await field.click();
+    await page.keyboard.press("ControlOrMeta+a");
+    await page.keyboard.type("12 Example Street");
+    await page.keyboard.press(key);
+    await page.keyboard.type(`London ${key}`);
+    await expect(canvas.locator("p", { hasText: `London ${key}` }).locator("br")).toHaveCount(1);
+  }
+  await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
+});

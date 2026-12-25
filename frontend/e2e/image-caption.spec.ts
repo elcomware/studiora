@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { useDiningRoom } from "./fixtures/dining-room";
 
 test("caption is separate from alt text and survives reopening without reloading the canvas on edit", async ({ page }) => {
   await page.goto("/");
@@ -44,6 +45,7 @@ test("shortens an About portrait without covering its caption or following conte
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await createProject(page, "Portrait height demo", "restaurant");
+  await useDiningRoom(page);
   await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: "About", exact: true }).click();
   const iframe = page.locator("iframe.canvas");
   const frame = iframe.contentFrame();
@@ -222,6 +224,7 @@ test("checks the same About portrait and menu around adaptive widths in Studio, 
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/");
   await createProject(page, "About viewport proof", "restaurant");
+  await useDiningRoom(page);
   const project = new URL(page.url()).searchParams.get("studio");
   async function call(name: string, ...data: unknown[]) {
     const id = [...`studiora/internal/presentation/desktop.API.${name}`]
