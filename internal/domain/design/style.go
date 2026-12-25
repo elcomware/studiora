@@ -94,8 +94,9 @@ var StyleProps = map[string]StyleProp{
 	"marginLeft":         {Kind: KindSpacing, Auto: true},
 	"marginX":            {Kind: KindSpacing, Auto: true},
 	"marginY":            {Kind: KindSpacing, Auto: true},
-	"borderWidth":        {Kind: KindLength},
-	"borderStyle":        {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
+	// One width, or up to four like padding (schema 28).
+	"borderWidth": {Kind: KindBox},
+	"borderStyle": {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
 	// Schema 28: the edges that carry the border; every edge when empty, and
 	// "all" undoes the edges a site default or a smaller screen chose.
 	"borderSides":  {Kind: KindEnum, Values: []string{"all", "top", "right", "bottom", "left", "top bottom"}},

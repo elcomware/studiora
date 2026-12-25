@@ -150,7 +150,11 @@ func TestAssetsLifecycle(t *testing.T) {
 	if data, err := e.studio.PreviewFile(ctx, id, "assets/shop-front.png"); err != nil || !bytes.Equal(data, pngBytes(t)) {
 		t.Fatalf("preview of the new asset: %v", err)
 	}
-	again, err := e.studio.AddAsset(ctx, dir, "shop-front.png", pngBytes(t))
+	// The same picture again is the same file; another one keeps both.
+	if same, err := e.studio.AddAsset(ctx, dir, "Shop front.png", pngBytes(t)); err != nil || same.Name != a.Name {
+		t.Fatalf("the same upload = %q, %v", same.Name, err)
+	}
+	again, err := e.studio.AddAsset(ctx, dir, "shop-front.png", append(pngBytes(t), 0))
 	if err != nil || again.Name != "shop-front-2.png" {
 		t.Fatalf("second upload = %q, %v", again.Name, err)
 	}

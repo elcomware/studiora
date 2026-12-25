@@ -35,11 +35,16 @@ func foldBorderSides(byDev map[design.Device]map[string]string) {
 		if width == "" {
 			width = "1px"
 		}
+		// Four widths, as CSS reads one to four of them.
+		widths := strings.Fields(width)
+		for len(widths) < 4 {
+			widths = append(widths, widths[max(0, len(widths)-2)])
+		}
 		edges := []string{"top", "right", "bottom", "left"}
 		for i, edge := range edges {
 			edges[i] = "0"
 			if sides == "all" || strings.Contains(" "+sides+" ", " "+edge+" ") {
-				edges[i] = width
+				edges[i] = widths[i]
 			}
 		}
 		props["borderWidth"] = strings.Join(edges, " ")

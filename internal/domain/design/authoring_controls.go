@@ -9,7 +9,7 @@ import "strings"
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
 	return value != "" && (ImageFrameProp(base) || SlideshowStyleProp(base) || base == "backgroundWidth" || base == "backgroundInset" || base == "backgroundRepeat" ||
-		base == "backgroundPosition" && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
+		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -30,7 +30,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeButton:
 		return n.Prop("pageAnchor") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
 	case NodeColumns:
-		return n.StacksOnTablets()
+		return n.StacksOnTablets() || n.Prop("cardHeights") != ""
 	case NodeGroup:
 		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != ""
 	case NodeMenu:
@@ -80,6 +80,15 @@ func (d Document) MarksActiveMenuItems() bool {
 func (n Node) StacksOnTablets() bool {
 	return n.Type == NodeColumns && n.Prop("tabletColumns") == "stack"
 }
+
+// LevelsCards reports a row whose columns each hold one card, all as tall as
+// the tallest.
+func (n Node) LevelsCards() bool {
+	return n.Type == NodeColumns && n.Prop("cardHeights") == "equal"
+}
+
+// LevelsCards reports whether any row in the design does.
+func (d Document) LevelsCards() bool { return d.anyDesignNode(Node.LevelsCards, false) }
 
 // StacksOnTablets reports whether any row in the design does.
 func (d Document) StacksOnTablets() bool {

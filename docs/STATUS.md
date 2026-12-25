@@ -28,6 +28,8 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   can dim the page behind them. A click elsewhere closes the panel, so two never
   overlap. A page outside the menu can name the page it belongs to. Panels can
   open under the whole header, or span it.
+- **Columns** can make their cards one height, and each **border** edge takes its
+  own width. The same file uploaded twice is stored once.
 - **Slideshows** can show up to six slides at once, per screen size, with the
   arrows above them and as words. **Background pictures** take a width of their
   own, once or repeated, and a distance from an edge. **Tables** can head rows.

@@ -94,9 +94,9 @@ func TestMediaMutationsUseInventoryWithoutLoadingOtherFiles(t *testing.T) {
 	}
 	spy := &countedCanvasStore{ProjectStore: e.studio.Store}
 	e.studio.Store = spy
-	another, err := e.studio.AddAsset(ctx, dir, "photo.png", file)
+	another, err := e.studio.AddAsset(ctx, dir, "photo.png", append(pngBytes(t), 0))
 	if err != nil || another.Name != "photo-2.png" {
-		t.Fatalf("a duplicate upload must keep the first file: %+v, %v", another, err)
+		t.Fatalf("another picture of the same name must keep the first file: %+v, %v", another, err)
 	}
 	if err := e.studio.RemoveAsset(ctx, dir, another.Name); err != nil {
 		t.Fatal(err)

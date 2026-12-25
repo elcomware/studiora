@@ -111,7 +111,7 @@ func (w *blockWriter) node(n design.Node) {
 		if scroll := stylecss.PhoneColumnScrollClass(n); scroll != "" {
 			decoration = scroll
 		}
-		decoration = strings.TrimSpace(join(decoration, strings.TrimSpace(join(separators, stylecss.TabletColumnsClass(n)))))
+		decoration = strings.TrimSpace(join(decoration, strings.TrimSpace(join(separators, join(stylecss.TabletColumnsClass(n), stylecss.EqualCardsClass(n))))))
 		if decoration != "" {
 			if prev, _ := attrs["className"].(string); prev != "" {
 				attrs["className"] = join(prev, decoration)

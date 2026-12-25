@@ -30,7 +30,7 @@ func validSharedLineAppearance(t Tokens, a sharedLineAppearance) bool {
 	if a.Fixed != "" && !ValidDividerColor(a.Fixed) {
 		return false
 	}
-	return a.Thickness == "" || t.checkStyle("borderWidth", StyleProps["borderWidth"], a.Thickness) == ""
+	return a.Thickness == "" || lenRe.MatchString(a.Thickness)
 }
 
 func matchesSharedLineAppearance(n Node, before sharedLineAppearance) bool {

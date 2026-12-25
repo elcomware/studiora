@@ -371,6 +371,17 @@ export default function NodeInspector(props: {
           if (current && getNode(current, path) === node) props.onChange(setProp(current, path, "tabletColumns", value));
         }}
       />
+      <FieldControl
+        field={{ key: "cardHeights", kind: "select", label: locale === "fr" ? "Hauteur des cartes" : "Card heights", options: locale === "fr"
+          ? [{ value: "", label: "Selon le contenu" }, { value: "equal", label: "Toutes comme la plus haute" }]
+          : [{ value: "", label: "As tall as their content" }, { value: "equal", label: "All as tall as the tallest" }] }}
+        doc={doc}
+        value={node.props?.cardHeights ?? ""}
+        onChange={value => {
+          const current = props.latestDoc();
+          if (current && getNode(current, path) === node) props.onChange(setProp(current, path, "cardHeights", value));
+        }}
+      />
     </div>
   );
   const labels = {
@@ -679,15 +690,16 @@ export default function NodeInspector(props: {
           ↓
         </button>
         {s?.container && (
-          <button disabled={node.type === "description-item"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
+          <button disabled={node.type === "description-item"} aria-expanded={adding === "inside"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
-        <button disabled={fixedGridCell || fixedDefinition} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
+        <button disabled={fixedGridCell || fixedDefinition} aria-expanded={adding === "after"} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
         {node.props?.gridCell !== "true" && node.type !== "slide" && !fixedDefinition && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
         </button>}
       </div>
       {adding && (
-        <div className="palette" role="menu">
+        // The list opens at the foot of a long panel: bring it into view.
+        <div key={adding} className="palette" role="menu" ref={list => list?.scrollIntoView({ block: "nearest" })}>
           {choices.map((c) => (
             <button key={c.type} role="menuitem" onClick={() => add(c.type)}>
               {caption(c.label)}

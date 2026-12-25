@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net/http"
 	"path"
@@ -220,12 +221,26 @@ func (s *Service) AddAsset(ctx context.Context, dir, name string, data []byte) (
 	if err := checkAsset(path.Ext(clean), data); err != nil {
 		return Asset{}, err
 	}
+	// The same file again is the one the project already has.
+	if own, err := AssetName(name, nil); err == nil && own != clean && files[own].Size == int64(len(data)) && s.holdsAsset(ctx, l, own, data) {
+		return Asset{Name: own, Size: int64(len(data)), Kind: assetKind(own)}, nil
+	}
 	clean, err = s.createAsset(ctx, l, name, data, taken)
 	if err != nil {
 		return Asset{}, err
 	}
 	s.assetsChanged(ctx, dir)
 	return Asset{Name: clean, Size: int64(len(data)), Kind: assetKind(clean)}, nil
+}
+
+func (s *Service) holdsAsset(ctx context.Context, l project.Layout, name string, data []byte) bool {
+	file, err := s.Store.OpenMedia(ctx, l, name)
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	stored, err := io.ReadAll(io.LimitReader(file, int64(len(data))+1))
+	return err == nil && bytes.Equal(stored, data)
 }
 
 // createAsset selects a different name if another writer claimed the original

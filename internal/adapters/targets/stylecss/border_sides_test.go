@@ -15,6 +15,14 @@ func TestEveryEdgeCanComeBack(t *testing.T) {
 	}
 }
 
+func TestEachEdgeKeepsItsOwnWidth(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeButton, ".x", map[string]string{"borderWidth": "1px 2px 0", "borderSides@desktop": "top bottom", "borderWidth@desktop": "1px 2px 3px"})
+	if got := b.String(); !strings.Contains(got, ".x { border-width: 1px 2px 0; }") || !strings.Contains(got, "border-width: 1px 0 3px 0;") {
+		t.Errorf("edges lost their own widths: %s", got)
+	}
+}
+
 func TestBorderSidesKeepsTheOtherEdgesOffOnEveryScreen(t *testing.T) {
 	var b strings.Builder
 	opts.Rules(&b, tokens, design.NodeButton, ".x", map[string]string{

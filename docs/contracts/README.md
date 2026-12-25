@@ -60,6 +60,8 @@ older builds then reject the project rather than drop the setting.
 - *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
   between top-level items.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
+  `cardHeights: "equal"` makes the only element of each column as tall as the
+  row.
 - *Mega panel placement.* `panelPlacement: "header"` opens a menu's Mega
   panels under the header around it instead of under the menu words;
   `"window"` also makes them as wide as that header, with their columns kept
@@ -73,7 +75,8 @@ older builds then reject the project rather than drop the setting.
   `backgroundRepeat` (`no-repeat`, `repeat`, `repeat-x`, `repeat-y`), corners in
   `backgroundPosition`, and `backgroundInset`, the distance from the edges it
   names. They shape the picture, not a texture or gradient over it.
-- *Border edges.* `borderSides: "all"` brings back every edge.
+- *Border edges.* `borderSides: "all"` brings back every edge, and
+  `borderWidth` takes one to four values, like padding.
 - *Filter by label.* A `group` with `filterCards: "true"` gives visitors one
   button per label of its direct children, plus a first button (`filterAll`,
   or the page language's word). Any node may carry `filterLabels`: up to 8

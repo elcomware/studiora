@@ -266,6 +266,9 @@ body > :not(.skip-link) + *,
 	if d.FiltersCards() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, cardfilter.CSS)
 	}
+	if d.LevelsCards() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.EqualCardsCSS)
+	}
 	if d.StacksOnTablets() {
 		fmt.Fprintf(&b, "@layer %s {%s}\n", layerBase, stylecss.TabletColumnsCSS)
 	}
