@@ -41,7 +41,7 @@
 
 .inspector .field.property-row {
   position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr);
-  align-items: center; gap: 3px 6px; min-block-size: 28px;
+  align-items: center; align-content: start; gap: 3px 6px; min-block-size: 28px;
 }
 .inspector .property-row > * { grid-column: 2; min-inline-size: 0; }
 .inspector .property-row > :is(label, .property-label) {

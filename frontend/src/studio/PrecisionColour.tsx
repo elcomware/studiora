@@ -20,6 +20,8 @@ export type ColourPalette = {
   colours: readonly { slug: string; name: string; value: string }[];
   /** What the default is called, such as "Default" or "From All: Navy". */
   standard: string;
+  /** The default is known to be no colour at all. */
+  bare?: boolean;
   onPick: (slug: string) => void;
 };
 
@@ -86,7 +88,7 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     {palette ? <button ref={opener} id={palette.id} type="button" className="colour-field" value={palette.slug} data-default={!picked || undefined}
       aria-label={`${label}: ${pickedName}`} title={selected ? `${pickedName} (${selected})` : pickedName} aria-description={selected}
       aria-expanded={open} aria-controls={open ? id : undefined} onClick={open ? close : begin}>
-      <span className="precision-colour-chip" {...(selected ? chip(selected) : { "aria-hidden": true })} />
+      <span className="precision-colour-chip" {...(selected ? chip(selected) : { "aria-hidden": true, "data-bare": palette.bare || undefined })} />
       <span className="colour-field-name">{pickedName}</span>
       {selected && opacityOf(selected) < 100 && !pickedName.includes("%") && <small>{opacityOf(selected)}%</small>}
       <Icon name="forward" size={11} />

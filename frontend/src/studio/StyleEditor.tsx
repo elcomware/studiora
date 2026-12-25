@@ -348,6 +348,7 @@ function StyleControl(props: {
       control = <PrecisionColour label={caption(p.label === "Colour" ? props.section : p.label)} usePalette withAlpha
         value={doc.tokens.colors?.find(c => c.slug === (value || props.inherited))?.value ?? (measured?.startsWith("#") ? measured : undefined)}
         palette={{ id, slug: value, colours: doc.tokens.colors ?? [], onPick: (slug) => { if (slug !== value) props.onChange(slug); },
+          bare: !value && !props.inherited && measured === "transparent",
           standard: props.inherited ? text("style.inherited", { value: siteName(doc, p, props.inherited) ?? props.inherited })
             : measured === "transparent" ? word("transparent") : text("style.default") }}
         onApply={hex => {

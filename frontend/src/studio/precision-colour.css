@@ -67,7 +67,7 @@
 .precision-colour-opacity { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 2px 8px; }
 .precision-colour-opacity > label { grid-column: 1 / -1; }
 .precision-colour-panel input[type="range"] { padding: 0; accent-color: var(--accent); }
-.precision-colour-sample code { font-size: 11px; }
+.precision-colour-sample code { padding: 0; font-size: 11px; white-space: nowrap; }
 .precision-colour-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .token-colour .precision-colour { margin-block: 3px 9px; }
 
@@ -91,7 +91,8 @@
 .colour-field small { color: var(--muted); }
 .colour-field > .icon { color: var(--muted); rotate: 90deg; }
 .colour-field[aria-expanded="true"] > .icon { rotate: -90deg; }
-.colour-field > .precision-colour-chip:not([style]) { background: linear-gradient(to top right, #fff 46%, #c4312b 47% 53%, #fff 54%); }
+.colour-field > .precision-colour-chip:not([style]) { border-style: dashed; border-color: #8b94a3; }
+.colour-field > .precision-colour-chip[data-bare] { border-style: solid; background: linear-gradient(to top right, #fff 46%, #c4312b 47% 53%, #fff 54%); }
 
 .precision-colour-title { font-size: 11px; font-weight: 600; color: var(--muted); }
 .colour-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(24px, 1fr)); gap: 5px; max-block-size: 122px; overflow: auto; padding: 2px; }
