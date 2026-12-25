@@ -18,6 +18,7 @@ import (
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/adapters/targets/tabs"
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/adapters/targets/visitorlist"
 	"studiora/internal/domain/design"
@@ -114,6 +115,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasCardFilter {
 			files[path.Join(root, cardfilter.Script)] = []byte(cardfilter.JS)
 		}
+		if r.hasTabs {
+			files[path.Join(root, tabs.Script)] = []byte(tabs.JS)
+		}
 		if r.hasVisitorList {
 			files[path.Join(root, visitorlist.Script)] = []byte(visitorlist.JS)
 			files[path.Join(root, visitorlist.Style)] = []byte(visitorlist.CSS)
@@ -171,6 +175,7 @@ type renderer struct {
 	hasGallery        bool
 	hasVisitorList    bool
 	hasCardFilter     bool
+	hasTabs           bool
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
 	menuSection       int            // the top-level menu item being written
@@ -222,6 +227,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasGallery = false
 	r.hasVisitorList = false
 	r.hasCardFilter = false
+	r.hasTabs = false
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
@@ -289,6 +295,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasCardFilter {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), cardfilter.Script)
+	}
+	if r.hasTabs {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), tabs.Script)
 	}
 	if r.hasVisitorList {
 		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorlist.Style)
@@ -771,6 +780,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			r.nodes("part:"+part.ID, part.Nodes)
 			r.w("</aside>\n</div>")
 		}
+	case design.NodeTabs:
+		r.tabs(np, n, m, sc)
 	case design.NodeSlideshow:
 		r.slideshow(np, n, m, sc, video)
 	case design.NodeArea:

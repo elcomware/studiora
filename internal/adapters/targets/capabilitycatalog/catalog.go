@@ -53,9 +53,11 @@ func Nodes(support ports.CapabilitySupport, note string) []ports.Capability {
 		"node.social-link",
 		"node.social-links",
 		"node.spacer",
+		"node.tab",
 		"node.table",
 		"node.table-cell",
 		"node.table-row",
+		"node.tabs",
 		"node.video",
 	)
 }

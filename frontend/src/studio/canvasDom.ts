@@ -35,6 +35,25 @@ export function settleDisclosures(doc: Document, selected: string) {
   });
 }
 
+// The tab each group shows, kept while the person works elsewhere on the page.
+const shownTabs = new WeakMap<Document, Map<string, string>>();
+const pathOf = (el?: Element | null) => el?.getAttribute("data-studiora") ?? "";
+
+/** Shows the tab that holds the selection, or the one last shown. */
+export function settleTabs(doc: Document, selected: string) {
+  const shown = shownTabs.get(doc) ?? new Map<string, string>();
+  shownTabs.set(doc, shown);
+  doc.querySelectorAll(".studiora-tabs[data-studiora]").forEach((group) => {
+    const panels = Array.from(group.children).filter((el) => el.matches(".studiora-tab"));
+    const chosen = panels.find((el) => selected === pathOf(el) || selected.startsWith(`${pathOf(el)}/`));
+    if (chosen) shown.set(pathOf(group), pathOf(chosen));
+    const open = pathOf(panels.find((el) => pathOf(el) === shown.get(pathOf(group))));
+    if (!open) return;
+    for (const el of panels) el.toggleAttribute("hidden", pathOf(el) !== open);
+    group.querySelectorAll(":scope > .studiora-tab-list > *").forEach((el) => el.setAttribute("aria-selected", String(pathOf(el) === open)));
+  });
+}
+
 function floats(el: Element | null): boolean {
   for (; el; el = el.parentElement)
     if (/^(absolute|fixed)$/.test(el.ownerDocument.defaultView?.getComputedStyle(el).position ?? "")) return true;

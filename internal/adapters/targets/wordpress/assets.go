@@ -11,6 +11,7 @@ import (
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
+	"studiora/internal/adapters/targets/tabs"
 	"studiora/internal/adapters/targets/totop"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
@@ -190,6 +191,7 @@ type themeFeatures struct {
 	FAQ            bool // native Details mode and public structured data
 	VisitorList    bool
 	CardFilter     bool
+	Tabs           bool
 	PricingBilling bool
 	ToTop          bool // the back-to-top button (R2), printed in the footer
 	Site           siteThemeFiles
@@ -201,7 +203,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -213,7 +215,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter {
+	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.Tabs {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
@@ -229,6 +231,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		}
 		if f.CardFilter {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-card-filter', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, cardfilter.Script, version)
+		}
+		if f.Tabs {
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-tabs', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, tabs.Script, version)
 		}
 		if f.PricingBilling {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-pricing-billing', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, pricingBillingStyle, version)

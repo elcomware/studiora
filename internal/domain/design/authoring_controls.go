@@ -31,6 +31,8 @@ func (n Node) usesAuthoringControls() bool {
 		return n.Prop("pageAnchor") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
 	case NodeTable:
 		return n.Prop("lines") != "" || n.Prop("lineColor") != "" || n.Prop("captionPlacement") != "" || n.Prop("captionAlign") != ""
+	case NodeTabs, NodeTab:
+		return true
 	case NodeDetails:
 		return n.Prop("toggleStyle") != "" || n.Prop("toggleMark") != "" || n.Prop("toggleColor") != ""
 	case NodeDownloadList:
@@ -114,7 +116,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 	if n.Type == NodeGroup && n.Prop("galleryColumns") != "" && n.GalleryLayout() == "" {
 		v.add(path, "galleryColumns belongs only to a configured gallery section")
 	}
-	for key, owner := range map[string]NodeType{"arrowColor": NodeSlideshow, "activeColor": NodeMenu, "lineColor": NodeTable, "toggleColor": NodeDetails} {
+	for key, owner := range map[string]NodeType{"arrowColor": NodeSlideshow, "activeColor": NodeMenu, "lineColor": NodeTable, "toggleColor": NodeDetails, "tabsColor": NodeTabs} {
 		if color := n.Prop(key); n.Type == owner && color != "" {
 			if _, ok := v.doc.Tokens.Color(color); !ok {
 				v.add(path, "%s must be a site palette token", key)

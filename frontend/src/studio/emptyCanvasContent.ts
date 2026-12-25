@@ -2,7 +2,7 @@ import { ribbonCaption, searchable } from "../i18n/ribbon";
 import { readGridPlacement } from "./gridPlacement";
 import { formatPath, getNode, insert, insertable, parentOf, parsePath, type Doc, type DNode } from "./doc";
 
-const typedContainers = new Set(["list", "description-list", "slideshow", "social-links"]);
+const typedContainers = new Set(["list", "description-list", "slideshow", "tabs", "social-links"]);
 
 export function canvasContentTarget(doc: Doc, path: string): DNode | undefined {
   const p = parsePath(path);
@@ -17,7 +17,7 @@ export function canvasContentTarget(doc: Doc, path: string): DNode | undefined {
     const index = p.indexes[p.indexes.length - 1];
     return placement && !placement.covered.has(index) ? target : undefined;
   }
-  if (typedContainers.has(target.type) || target.type === "slide" || target.type === "details" ||
+  if (typedContainers.has(target.type) || target.type === "slide" || target.type === "tab" || target.type === "details" ||
       target.type === "area" && p.scope !== "page") return target;
   if (target.type === "group" && !target.props?.sectionSlot && !target.props?.sectionCategory &&
       target.props?.layout !== "grid") return target;
@@ -27,7 +27,7 @@ export function canvasContentTarget(doc: Doc, path: string): DNode | undefined {
 // Defaults which can be added as one authored edit. Menus, media workflows,
 // structured rows and other specialised tools keep their existing flows.
 const quickChoices = ["heading", "paragraph", "image", "button", "quote", "separator", "spacer", "group", "details",
-  "description-list", "icon", "slideshow"];
+  "description-list", "icon", "slideshow", "tabs"];
 
 export function canvasContentChoices(doc: Doc, path: string, target: DNode, query = "", recent: readonly string[] = []) {
   const p = parsePath(path);

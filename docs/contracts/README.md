@@ -98,6 +98,14 @@ older builds then reject the project rather than drop the setting.
   different labels. Labels travel as class names; the generated script draws
   the buttons, so without it everything stays visible, and an element without
   a label is never hidden.
+- *Tabs.* `tabs` holds only `tab` children, and at least one. A `tab` has a
+  required `text`, its name, and any content; `open: "true"` marks the one
+  shown first (otherwise the first). `tabsStyle` is empty (underlined), `pill`
+  or `box`; `tabsPlacement` is empty, `center`, `end`, `stretch` or `side`
+  (beside the content from 600px up); `tabsColor` is a palette token. Exports
+  write native expandable sections that the generated script turns into tabs,
+  so without it everything can still be opened. WordPress keeps each tab an
+  editable Details block; Drupal omits them.
 - *Regions.* `tokens.regionGap` is the space between header, page and footer.
 - *Icons.* Names added after the first 22 (`firstIcons` in `icons.go`).
 - *Gradients.* `gradientType` (`linear`, `radial`), a middle colour

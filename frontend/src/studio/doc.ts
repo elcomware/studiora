@@ -386,11 +386,14 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes, at] }) };
 }
 
+// A slideshow or a set of tabs keeps its last slide or tab.
+const keepsOne = (parent?: DNode) => (parent?.type === "slideshow" || parent?.type === "tabs") && parent.children?.length === 1;
+
 export function remove(doc: Doc, path: string): Doc {
   const p = parsePath(path);
   if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true" || getNode(doc, parentOf(path))?.type === "description-item") return doc;
   const parent = getNode(doc, parentOf(path));
-  if (parent?.type === "slideshow" && parent.children?.length === 1) return doc;
+  if (keepsOne(parent)) return doc;
   const next = clone(doc);
   const list = siblingsOf(next, p);
   const i = p.indexes[p.indexes.length - 1];
@@ -427,7 +430,7 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
   const sourceParent = getNode(doc, fromParent);
   if (sourceParent?.type === "description-item") return null;
-  if (into !== fromParent && sourceParent?.type === "slideshow" && sourceParent.children?.length === 1) return null;
+  if (into !== fromParent && keepsOne(sourceParent)) return null;
   // Keep a rectangular table intact. Moving rows preserves their cells;
   // individual cells can be reordered within their own row.
   if (into !== fromParent && node.type === "table-cell") return null;
@@ -2126,6 +2129,31 @@ export const specs: Spec[] = [
     parent: "slideshow",
     fields: [],
     make: () => ({ type: "slide", props: { minHeight: "50vh" }, children: [{ type: "heading", props: { text: "New slide" } }] }),
+  },
+  {
+    type: "tabs",
+    label: "Tabs",
+    container: true,
+    fields: [
+      { key: "tabsStyle", label: "Tab style", kind: "select", options: [
+        { value: "", label: "Underlined" }, { value: "pill", label: "Rounded buttons" }, { value: "box", label: "Folder tabs" },
+      ] },
+      { key: "tabsPlacement", label: "Tab placement", kind: "select", options: [
+        { value: "", label: "At the start" }, { value: "center", label: "Centered" }, { value: "end", label: "At the end" },
+        { value: "stretch", label: "Across the full width" }, { value: "side", label: "Beside the content" },
+      ] },
+      { key: "tabsColor", label: "Open tab colour", kind: "color" },
+    ],
+    make: () => ({ type: "tabs", children: ["First tab", "Second tab", "Third tab"].map((text) => ({
+      type: "tab", props: { text }, children: [{ type: "paragraph", props: { text: "Add what this tab shows here." } }] })) }),
+  },
+  {
+    type: "tab",
+    label: "Tab",
+    container: true,
+    parent: "tabs",
+    fields: [{ key: "text", label: "Tab name", kind: "text", required: true }],
+    make: () => ({ type: "tab", props: { text: "New tab" }, children: [{ type: "paragraph", props: { text: "Add what this tab shows here." } }] }),
   },
   {
     type: "area",

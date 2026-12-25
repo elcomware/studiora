@@ -13,7 +13,7 @@ import type { RowSide } from "./adjacentRows";
 import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput, toolPlace } from "./canvasCoordinates";
 import { watchGridGapGuides, type GridGapAxis } from "./gridGapGuides";
-import { settleDisclosures, updateCanvas, type CanvasMarkup } from "./canvasDom";
+import { settleDisclosures, settleTabs, updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { canvasPayload, type CanvasDraft } from "./canvasDraft";
 import { measureElement, type RenderedElement } from "./measurements";
@@ -174,7 +174,9 @@ export function Canvas(props: {
     const shown = appliedView.current;
     if (live.previewOnly || !live.onCommitText || !shown || shown.pageId !== live.pageId || shown.view !== live.view) return;
     const host = document?.querySelector<HTMLElement>(`[data-studiora="${CSS.escape(path)}"]`);
-    const found = host && copyElement(host, hit);
+    // A tab's name is drawn in the row of tabs, apart from what it shows.
+    const label = document?.querySelector(`[data-studiora-tab][data-studiora="${CSS.escape(path)}"]`);
+    const found = host && copyElement(host, hit) || label && copyElement(label, hit);
     const copy = found && readCopy(live.design, live.pageId, path, found.field);
     const rendered = found && readCopy(shown.design, shown.pageId, path, found.field);
     if (!found || !copy || copy.text !== rendered?.text || copy.rich !== rendered.rich) return;
@@ -236,6 +238,7 @@ export function Canvas(props: {
     });
     const { issuePaths, selected } = current.current;
     settleDisclosures(doc, selected);
+    settleTabs(doc, selected);
     doc.querySelectorAll("[data-studiora-selected],[data-studiora-issue]").forEach((el) => {
       el.removeAttribute("data-studiora-selected");
       el.removeAttribute("data-studiora-issue");
@@ -333,7 +336,11 @@ export function Canvas(props: {
       event.stopPropagation();
       const wasWriting = !!active;
       if (!writingRef.current.finish()) return;
-      if (current.current.previewOnly) return;
+      if (current.current.previewOnly) {
+        const tab = (event.target as Element | null)?.closest?.("[data-studiora-tab]");
+        if (tab) settleTabs(doc, tab.getAttribute("data-studiora") ?? "");
+        return;
+      }
       const hit = pointed(event);
       clicked(hit?.closest?.("[data-studiora]")?.getAttribute("data-studiora") ?? "", { x: event.clientX, y: event.clientY }, hit, wasWriting);
     };
