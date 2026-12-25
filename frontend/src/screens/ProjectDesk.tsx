@@ -87,13 +87,12 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
             recent={recent}
             onStart={(starter) => setView({ kind: "new", starter })}
             onStarters={() => setView({ kind: "starters" })}
-            onProject={(dir) => { setFilter(""); selectProject(dir); }}
-            onBrowse={() => { setFilter(""); setView({ kind: "projects" }); }}
             onResume={onResume}
           />}
           {view.kind === "starters" && <Starters onStart={(starter) => setView({ kind: "new", starter })} />}
           {view.kind === "new" && <NewProject
             startingStarter={view.starter}
+            recent={recent}
             onCancel={() => setView({ kind: "home" })}
             onCreated={onCreated}
           />}

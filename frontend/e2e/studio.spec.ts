@@ -26,20 +26,19 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // New project is one decision screen; changing starters shows one real preview.
   await page.getByRole("button", { name: "New project" }).first().click();
   await expect(page.getByRole("radio", { name: "Website", exact: true })).toBeChecked();
-  await page.getByLabel("Project name", { exact: true }).fill("E2E Bakery");
-  await page.getByText("Platform and starter", { exact: true }).click();
   const platform = page.getByLabel("Preview and default export", { exact: true });
   await expect(platform).toHaveValue("wordpress");
   await expect(platform.getByRole("option", { name: /Coming in M9/ })).toBeDisabled();
-  const starter = page.getByLabel("Starting point", { exact: true });
+  const starter = page.getByRole("radiogroup", { name: "Starting point", exact: true });
   for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
-    await expect(starter.getByRole("option", { name })).toHaveCount(1);
-  await starter.selectOption("restaurant");
-  const starterCover = page.locator(".setup-thumbnail img");
-  await expect.poll(() => starterCover.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([640]);
-  await starter.selectOption("simple");
+    await expect(starter.getByRole("radio", { name, exact: true })).toHaveCount(1);
+  await starter.getByRole("radio", { name: "Restaurant", exact: true }).check();
+  const starterCover = page.locator(".setup-window img");
+  await expect.poll(() => starterCover.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([1280]);
+  await starter.getByRole("radio", { name: "Simple business", exact: true }).check();
   const create = page.getByRole("button", { name: "Create and open editor", exact: true });
   await expect(create).toBeDisabled();
+  await page.getByLabel("Project name", { exact: true }).fill("E2E Bakery");
   await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
   await expect(page.locator(".setup-destination code", { hasText: "e2e-bakery" })).toBeVisible();
   await create.click();
