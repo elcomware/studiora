@@ -28,14 +28,14 @@ export function LayoutGuideDialog({ margins, onClose, onApply }: {
         if (valid) onApply(Object.fromEntries(layoutGuideDevices.map(device => [device, Number(draft[device])])) as LayoutGuideMargins);
       }}>{caption("Apply")}</button>
     </>}>
-    {layoutGuideDevices.map(device => <label className="field compact" key={device} htmlFor={`${id}-${device}`}>
-      {caption(fields[device])}
+    <div className="settings-form">{layoutGuideDevices.map(device => <div className="field compact" key={device}>
+      <label htmlFor={`${id}-${device}`}>{caption(fields[device])}</label>
       <input id={`${id}-${device}`} type="number" inputMode="numeric" min={0}
         max={Math.floor(guideLayouts[device].width / 4)} step={1} value={draft[device]}
         aria-invalid={!validField(device)} aria-describedby={`${id}-${device}-range`}
         onChange={e => setDraft(values => ({ ...values, [device]: e.target.value }))} />
       <small className="muted" id={`${id}-${device}-range`}>0–{number.format(Math.floor(guideLayouts[device].width / 4))} px</small>
-    </label>)}
+    </div>)}</div>
   </ToolDialog>;
 }
 

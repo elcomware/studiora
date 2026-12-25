@@ -83,21 +83,21 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
   }
 
   return (
-    <ToolDialog title={text("export.title")} icon="export" onClose={props.onClose} actions={
+    <ToolDialog title={text("export.title")} icon="export" onClose={props.onClose} actions={<>
+      <button type="button" onClick={props.onClose}>{text(result ? "common.done" : "common.cancel")}</button>
       <button className="primary" disabled={!target || busy || issues === null || blocked} onClick={run}>
       {text(busy ? "export.working" : "export.go")}
     </button>
-  }>
+  </>}>
       {props.dirty && <p className="banner warn small">{text("export.waitSave")}</p>}
-      <fieldset className="choices">
+      <fieldset className="choices export-targets" aria-label={text("export.title")}>
         {props.targets.map((t) => (
           <label key={t.id} className={t.usable ? "choice" : "choice disabled"}>
             <input type="radio" name="target" checked={target === t.id} disabled={!t.usable} onChange={() => setTarget(t.id)} />
             <span className="grow">
               <strong>{t.name}</strong>
               {t.home && <small className="badge">{text("export.home")}</small>}
-              <br />
-              <small className="muted">{t.usable ? t.description : t.reason}</small>
+              <small className="muted export-target-about">{t.usable ? t.description : t.reason}</small>
             </span>
           </label>
         ))}

@@ -851,6 +851,7 @@ export const english = {
   "inspector.pageTop": "Top of the page",
   "inspector.length": "e.g. 2rem, 24px, 50%",
   "tool.pageSettings": "Page settings",
+  "tool.pickToAdd": "Choose one to add it. You can change everything afterwards.",
   "tool.autosave": "Changes apply to the canvas and save automatically.",
   "inspector.contentTab": "Content",
   "templateGallery.landingName": "Landing canvas",

@@ -41,13 +41,11 @@
   block-size: min(620px, calc(100dvh - 28px));
 }
 .modal.studio-tool-gallery.studio-tool-stable {
-  block-size: min(700px, calc(100vh - 28px));
-  block-size: min(700px, calc(100dvh - 28px));
+  block-size: min(740px, calc(100vh - 28px));
+  block-size: min(740px, calc(100dvh - 28px));
 }
 .studio-tool-body > button + .structure-tool { margin-block-start: 12px; }
 .tool-fields > p { margin: 0; }
-.assets-panel > p { margin-block: 0 10px; }
-.assets-panel > button + p { margin-block: 10px 0; }
 
 .studio-tool-header {
   display: flex; align-items: center; gap: 12px; flex: none; min-inline-size: 0;
@@ -320,10 +318,10 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .token-list input.short { font-variant-numeric: tabular-nums; }
 .token-list .token-row code { overflow: hidden; background: none; padding: 0; text-overflow: ellipsis; white-space: nowrap; }
 .token-uses { color: var(--muted); text-align: end; white-space: nowrap; }
-.managed-dialog .token-row .token-remove { display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-color: transparent; background: none; color: var(--muted); }
+.managed-dialog .token-remove { display: grid; place-items: center; inline-size: 32px; block-size: 32px; border-color: transparent; background: none; color: var(--muted); }
 .token-remove .icon { color: currentColor; }
 .token-remove .icon-fill { display: none; }
-.managed-dialog .token-row .token-remove:hover:enabled { background: #fdecea; color: #b42318; }
+.managed-dialog .token-remove:hover:enabled { background: #fdecea; color: #b42318; }
 .token-remove:disabled { opacity: .35; }
 .token-specimen { display: grid; align-items: center; overflow: hidden; block-size: 36px; color: var(--text); line-height: 1; white-space: nowrap; }
 .token-gap { display: block; min-inline-size: 1px; block-size: 14px; border: solid var(--accent); border-width: 0 1px; background: var(--tool-soft); }
@@ -376,3 +374,74 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
   .token-block.token-font > * { grid-column: 1; }
   .token-block.token-font > .token-specimen { grid-area: auto; block-size: 56px; }
 }
+
+/* Things to pick: containers, shapes, heroes and dividers share one tile */
+.studio-tool-body :is(.container-picker-layouts, .shape-picker, .divider-gallery-cards) > button, .studio-tool-body .hero-pattern-choice {
+  border-radius: 10px; background: var(--surface); font-size: 12.5px;
+}
+.studio-tool-body :is(.container-picker-layouts, .shape-picker, .divider-gallery-cards, li) > :is(button:hover:enabled:not([aria-pressed="true"]), .hero-pattern-choice:hover:enabled) { border-color: var(--field-edge); background: #f8f9fb; }
+.studio-tool-body .divider-gallery-cards > button[aria-pressed="true"] { border-color: var(--accent); background: var(--tool-soft); box-shadow: 0 0 0 1px var(--accent); }
+
+/* Fields and lists beside a preview */
+.managed-dialog :is(.section-library-category, .hero-extras-fields label, .template-kit-select) { gap: 6px; font-size: 12.5px; font-weight: 400; }
+.managed-dialog :is(.section-library-category, .hero-extras-fields label, .template-kit-select, .section-pricing-group label) > :is(select, input:not([type="checkbox"], [type="radio"])) {
+  min-block-size: 34px; padding: 6px 10px; border: 1px solid transparent; border-radius: var(--radius); background-color: var(--field); font-size: 13px;
+}
+
+.managed-dialog .structure-tool input[type="search"] { min-block-size: 34px; padding: 6px 10px; border: 1px solid transparent; border-radius: var(--radius); background-color: var(--field); font-size: 13px; }
+/* One of a few views */
+.studio-tool-body :is(.section-library-preview-controls, .template-gallery-devices) { justify-self: start; inline-size: fit-content; gap: 2px; padding: 3px; border-radius: 8px; background: var(--field); }
+.studio-tool-body :is(.section-library-preview-controls, .template-gallery-devices) > button { min-block-size: 28px; padding: 3px 12px; border-color: transparent; background: none; font-size: 12.5px; }
+.studio-tool-body :is(.section-library-preview-controls, .template-gallery-devices) > button:hover:enabled { background: var(--hover); }
+.studio-tool-body :is(.section-library-preview-controls, .template-gallery-devices) > button[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgb(18 24 31 / 18%); }
+
+/* Parts that open in place */
+.studio-tool-body :is(.custom-columns, .hero-extras, .export-capabilities, .export-report-works, .menu-artwork, .section-pricing-edit, .banner > details) > summary {
+  display: flex; align-items: center; gap: 8px; list-style: none; font-weight: 500; cursor: pointer;
+}
+.studio-tool-body :is(.custom-columns, .hero-extras, .export-capabilities, .export-report-works, .menu-artwork, .section-pricing-edit, .banner > details) > summary::before {
+  content: ""; flex: none; inline-size: 6px; block-size: 6px; margin: 0 3px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
+}
+.studio-tool-body :is(.custom-columns, .hero-extras, .export-capabilities, .export-report-works, .menu-artwork, .section-pricing-edit, .banner > details)[open] > summary::before { transform: rotate(45deg); }
+
+/* Project files */
+.assets-top { display: flex; align-items: center; gap: 24px; margin-block-end: 18px; }
+.assets-top > p { flex: 1; margin: 0; line-height: 1.5; }
+.assets-top > button { flex: none; min-block-size: 34px; padding: 6px 14px; border-color: var(--field-edge); font-weight: 500; }
+.studio-tool-body .asset-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+.studio-tool-body .asset-grid > li { gap: 2px; padding: 6px 6px 8px; border-radius: 10px; }
+.studio-tool-body .asset-grid > li > :is(img, .asset-placeholder) { margin-block-end: 6px; border-radius: 6px; }
+.studio-tool-body .asset-grid .asset-placeholder { display: grid; place-content: center; justify-items: center; gap: 6px; font-size: 12px; }
+.studio-tool-body .asset-grid .asset-placeholder .icon { color: var(--muted); }
+.studio-tool-body .asset-grid .asset-placeholder .icon-fill { display: none; }
+.studio-tool-body .asset-grid > li > :is(.asset-name, small) { padding-inline: 4px; }
+.studio-tool-body .asset-grid .asset-name { font-weight: 500; }
+.studio-tool-body .asset-grid .tool-row { display: flex; align-items: center; justify-content: space-between; margin: auto 0 0; padding: 6px 2px 0 4px; }
+.studio-tool-body .asset-grid .tool-row > button:not(.token-remove) { min-block-size: 30px; padding: 4px 12px; font-size: 12.5px; }
+.studio-tool-body .asset-grid .tool-row > .token-remove { margin-inline-start: auto; padding: 0; }
+@media (max-width: 559px) {
+  .assets-top { display: grid; gap: 12px; }
+  .studio-tool-body .asset-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+}
+
+/* Export: where it goes, how it is saved, what to know */
+.export-targets .choice { align-items: start; gap: 12px; padding: 12px 14px; border-radius: 10px; cursor: pointer; }
+.export-targets .choice.disabled { cursor: default; }
+.export-targets .choice > input { margin: 3px 0 0; accent-color: var(--accent); }
+.export-targets .choice strong { font-weight: 600; }
+.export-targets .choice:has(input:checked) { background: var(--tool-soft); }
+.export-target-about { display: block; margin-block-start: 2px; }
+.export-targets .badge { margin-inline-start: 6px; padding: 1px 7px; border-radius: 9px; background: var(--tool-soft); color: var(--accent); font-size: 11px; font-weight: 500; }
+.export-targets .choice:has(input:checked) .badge { background: var(--surface); }
+.studio-tool-body .export-capabilities { margin: 14px 0 0; padding: 0; border: 0; }
+.studio-tool-body .export-how { margin: 22px 0 0; padding: 0; border: 0; gap: 10px 20px; }
+.studio-tool-body .export-how legend { padding: 0; margin-block-end: 8px; color: var(--text); font-size: 13.5px; font-weight: 600; }
+.studio-tool-body .export-how > label > input { accent-color: var(--accent); }
+.studio-tool-body .export-where { padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--field); font-size: 12.5px; }
+.studio-tool-body .export-where > button { min-block-size: 32px; padding: 4px 12px; }
+.studio-tool-body .export-report { display: grid; gap: 16px; margin-block-start: 22px; }
+.studio-tool-body .export-report > * { margin: 0; }
+.studio-tool-body .export-report-section { padding: 14px 16px; border-radius: 10px; }
+.studio-tool-body .export-report-section h3 { margin-block-end: 8px; font-size: 13.5px; }
+.studio-tool-body .export-report-section ul { margin: 0; font-size: 12.5px; line-height: 1.5; }
+.studio-tool-body .banner { border-radius: 8px; }

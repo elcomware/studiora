@@ -5,7 +5,7 @@
 }
 .structure-tool h3 {
   margin: 0 0 6px;
-  font-size: 12px;
+  font-size: 13.5px;
   font-weight: 600;
 }
 .structure-tool-intro,
@@ -24,7 +24,8 @@
 .structure-tool-scope {
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: 2px;
+  border-radius: 10px;
+  overflow: hidden;
   background: var(--surface);
 }
 .structure-tool .structure-tool-scope-toggle {
@@ -33,7 +34,8 @@
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 7px 9px;
+  min-block-size: 42px;
+  padding: 7px 14px;
   border: 0;
   border-radius: 2px;
   background: transparent;
