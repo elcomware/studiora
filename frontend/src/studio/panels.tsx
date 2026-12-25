@@ -34,7 +34,7 @@ import { setStyleToken, tokenSlug } from "./tokenTools";
 import { tokenUses } from "./tokenUses";
 import { StyleFields } from "./StyleEditor";
 import { PrecisionColour } from "./PrecisionColour";
-import { colourToken } from "./customColour";
+import { colourToken, opacityOf, opaquePart, withOpacity } from "./customColour";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ready } from "./ready";
 import { panelTitles, type Panel } from "./panelCatalog";
@@ -141,15 +141,16 @@ function Colours({ doc, onChange }: PanelProps) {
           <input
             type="color"
             aria-label={text("panel.fieldColour", { name: c.name })}
-            value={c.value}
-            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = e.target.value)))}
+            value={opaquePart(c.value)}
+            onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].value = withOpacity(e.target.value, opacityOf(c.value)))))}
           />
           <input
             aria-label={text("panel.fieldName", { name: c.name })}
             value={c.name}
             onChange={(e) => onChange(updateTokens(doc, (t) => void (t.colors![i].name = e.target.value)))}
           />
-          <PrecisionColour label={c.name} value={c.value} onApply={hex => {
+          <PrecisionColour label={c.name} value={c.value}
+            withAlpha={c.slug !== doc.tokens.base.background && c.slug !== doc.tokens.base.text} onApply={hex => {
             if (hex !== c.value) onChange(updateTokens(doc, t => { t.colors![i].value = hex; }));
           }} />
           <RemoveButton doc={doc} onChange={onChange} list="colors" slug={c.slug} name={c.name} last={colors.length === 1} />
@@ -385,7 +386,7 @@ function PageColours({ doc, onChange }: PanelProps) {
           value={doc.tokens.base[key]}
           onChange={(e) => onChange(updateTokens(doc, (t) => void (t.base[key] = e.target.value)))}
         >
-          {colors.map((c) => (
+          {colors.filter(c => opacityOf(c.value) === 100).map((c) => (
             <option key={c.slug} value={c.slug}>
               {c.name}
             </option>

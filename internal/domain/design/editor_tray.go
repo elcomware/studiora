@@ -89,7 +89,10 @@ const ScrollToTopStyleSchemaVersion = 26
 // LabelIconSchemaVersion protects decorative icons attached to authored text.
 const LabelIconSchemaVersion = 27
 
-const MaxReadableSchemaVersion = LabelIconSchemaVersion
+// AuthoringControlsSchemaVersion protects the controls in authoring_controls.go.
+const AuthoringControlsSchemaVersion = 28
+
+const MaxReadableSchemaVersion = AuthoringControlsSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -128,7 +131,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion || d.Schema == AuthoringControlsSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -152,6 +155,9 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	}
 	if d.Site != nil && d.Site.Scrollbar != nil {
 		found = max(found, SiteScrollbarSchemaVersion)
+	}
+	if d.Tokens.usesAuthoringControls() {
+		found = max(found, AuthoringControlsSchemaVersion)
 	}
 	if found >= MaxReadableSchemaVersion {
 		return found
@@ -177,9 +183,13 @@ func (d Document) protectedSchema(floor int, private bool) int {
 		}
 	}
 	d.anyDesignNode(func(n Node) bool {
+		if n.usesAuthoringControls() {
+			found = AuthoringControlsSchemaVersion
+			return true
+		}
 		if n.HasLabelIcon() {
 			found = max(found, LabelIconSchemaVersion)
-			return true
+			return false
 		}
 		if n.HasSlideshowNavigation() {
 			found = max(found, SlideshowNavigationSchemaVersion)

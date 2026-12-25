@@ -85,7 +85,7 @@ func TestS5Refusals(t *testing.T) {
 		}, `height must be "content" or "full"`},
 		{"texture name", func(d *Document) { header(d).Nodes[0].Props["texture"] = "plaid" }, `"plaid" is not a valid texture`},
 		{"gradient colour", func(d *Document) { header(d).Nodes[0].Props["gradientTo"] = "nope" }, `unknown colour "nope"`},
-		{"angle", func(d *Document) { header(d).Nodes[0].Props["gradientAngle"] = "30" }, `"30" is not a valid gradientAngle`},
+		{"angle", func(d *Document) { header(d).Nodes[0].Props["gradientAngle"] = "400" }, `gradientAngle must be whole degrees from 0 to 359`},
 		{"attachment", func(d *Document) { d.Tokens.Body["backgroundAttachment"] = "local" }, `"local" is not a valid backgroundAttachment`},
 		{"video type", func(d *Document) { header(d).Nodes[0].Props["backgroundVideo"] = "assets/clip.gif" }, "must be an .mp4, .webm or .ogv"},
 		{"video quote", func(d *Document) { header(d).Nodes[0].Props["backgroundVideo"] = `assets/a".mp4` }, "must be an .mp4, .webm or .ogv"},

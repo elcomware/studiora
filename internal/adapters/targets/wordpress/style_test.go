@@ -41,7 +41,7 @@ func TestStylesCompileToThemeCSS(t *testing.T) {
 		":root ." + hc + " { background-color: var(--wp--preset--color--" + c + "); padding: var(--wp--preset--spacing--md); }",
 		"@media (width < 600px) {\n  :root ." + hc + " { padding: 0.75rem; }\n}",
 		"@media (min-width: 600px) and (max-width: 1023.98px) {\n  :root ." + hc + " { display: none !important; }",
-		":root ." + bc + " .wp-block-button__link { border-radius: 0; }",
+		":root ." + bc + ".wp-block-button .wp-block-button__link { border-radius: 0; }",
 		"@media (min-width: 1024px) {\n  :root h2 { font-size: 3rem; }\n}",
 	} {
 		if !strings.Contains(tj.Styles.CSS, want) {
@@ -172,7 +172,7 @@ func TestDirectionalButtonSpacingUsesTheOuterBlockForMargins(t *testing.T) {
 	css := customCSS(d)
 	class := stylecss.Class(button)
 	wrapper := ":root .wp-block-buttons:has(> ." + class + ")"
-	link := ":root ." + class + " .wp-block-button__link"
+	link := ":root ." + class + ".wp-block-button .wp-block-button__link"
 	for _, want := range []string{
 		link + " { padding-left: 12px; padding-right: 12px; padding-right: 10px; }",
 		wrapper + " { margin: 0 auto; }",

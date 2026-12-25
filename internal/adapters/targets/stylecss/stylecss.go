@@ -36,6 +36,13 @@ type Options struct {
 	Preview bool
 	// Native Columns can impose an important default; explicit row alignment must outrank it.
 	ColumnAlignmentImportant bool
+	// ImageFigure means every image sits in a figure, captioned or not, so an
+	// uncaptioned photo's own look belongs on the picture inside it.
+	ImageFigure bool
+	// CentredFlow is the selector of a parent that centres its children. An
+	// uncaptioned photo there keeps a full-width figure and starts where the
+	// text does, ContentWidth being the width of that text column.
+	CentredFlow, ContentWidth string
 }
 
 // Styled reports whether a node prop takes part in the node's style class.
@@ -47,12 +54,22 @@ func Styled(key string) bool {
 	return base == "dividerFixedColor" && dev == "" || base == "alignItems" || base == "alignSelf" || dev != "" && slices.Contains(design.ResponsiveContentProps, base)
 }
 
+// styled is Styled for one node. A Columns gap and an image width are written
+// on the element itself, where a device rule could not override them; once
+// they differ per device, the base value joins the class as well.
+func styled(n design.Node, key string) bool {
+	if Styled(key) {
+		return true
+	}
+	return key == "arrowColor" && n.Type == design.NodeSlideshow || key == "activeColor" && n.Type == design.NodeMenu || (key == "gap" && n.Type == design.NodeColumns || key == "width" && n.Type == design.NodeImage) && n.VariesPerDevice(key)
+}
+
 // Class is the class carrying n's style, or "" when it has none.
 func Class(n design.Node) string {
 	h := fnv.New32a()
 	has := false
 	for _, k := range design.SortedKeys(n.Props) {
-		if n.Props[k] == "" || !Styled(k) {
+		if n.Props[k] == "" || !styled(n, k) {
 			continue
 		}
 		has = true
@@ -61,6 +78,13 @@ func Class(n design.Node) string {
 	if !has {
 		return ""
 	}
+	if n.Type == design.NodeImage && captioned(n) {
+		// The same settings land on different elements with a caption.
+		h.Write([]byte("caption\n"))
+		if PhotoLabelClass(n) != "" {
+			h.Write([]byte("label\n"))
+		}
+	}
 	return fmt.Sprintf("st-%08x", h.Sum32())
 }
 
@@ -68,7 +92,7 @@ func Class(n design.Node) string {
 func Props(n design.Node) map[string]string {
 	out := map[string]string{}
 	for k, v := range n.Props {
-		if v != "" && Styled(k) {
+		if v != "" && styled(n, k) {
 			out[k] = v
 		}
 	}
@@ -158,6 +182,18 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			// Cross alignment is applied after any layout defaults below.
 		case "alignSelf":
 			out = append(out, "align-self: "+justifyValue(v))
+		case "activeColor":
+			out = append(out, "--menu-active: "+o.Vars.Color(v))
+		case "arrowColor":
+			out = append(out, "--arrow-color: "+o.Vars.Color(v))
+		case "imageFit":
+			out = append(out, "object-fit: "+v)
+		case "imagePosition":
+			out = append(out, "object-position: "+v, "--studiora-photo-position: "+v)
+		case "imageFill":
+			out = append(out, imageFill)
+		case "imageRatio":
+			out = append(out, "aspect-ratio: "+AspectRatio(v))
 		case "backgroundImage":
 			out = append(out, "background-image: "+o.imageURL(v))
 		case "shadow":
@@ -172,7 +208,12 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			axes = append(axes, "column-gap: "+v)
 		case "width":
 			if nt == design.NodeColumn {
-				out = append(out, "--basis: "+v, "flex: 0 1 "+v)
+				flex := "flex: 0 1 " + v
+				if o.ColumnAlignmentImportant {
+					// The native block writes its base width inline.
+					flex += " !important"
+				}
+				out = append(out, "--basis: "+v, flex)
 			} else {
 				out = append(out, "width: "+v)
 			}
@@ -241,24 +282,8 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 func (o Options) NodeRules(b *strings.Builder, t design.Tokens, n design.Node, sel, item string) {
 	p := Props(n)
 	if n.Type == design.NodeImage {
-		// A caption (and native WordPress markup) wraps the image in a
-		// figure. Size the media, not the wrapper, so the caption is
-		// still in the natural flow below it. Keep the other box styles
-		// and alignment on the node; do not crop or stretch the source.
-		heights := make(map[string]string)
-		for key, value := range p {
-			base, _ := design.SplitProp(key)
-			switch base {
-			case "boxHeight", "minHeight", "maxHeight":
-				heights[key] = value
-				delete(p, key)
-			}
-		}
-		if len(heights) != 0 {
-			media := sel + ":where(img), " + sel + ":where(figure) > :where(img), " + sel + ":where(figure) > :where(a) > :where(img)"
-			fmt.Fprintf(b, "%s { object-fit: contain; }\n", media)
-			o.Rules(b, t, n.Type, media, heights)
-		}
+		o.imageRules(b, t, n, sel, p)
+		return
 	}
 	if item != sel {
 		directionalMargin := func(key string) bool {

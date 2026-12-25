@@ -39,6 +39,38 @@ and Static HTML use a semantic figure, and installed WordPress uses the
 native Image block and the exported theme's label styles. Keep an untouched
 project copy before enabling this option on projects shared with older builds.
 
+**Authoring controls (protected schema 28).** One version covers the controls
+added together; a project moves to it only when it uses one of them, and
+older builds then reject the project rather than drop the setting.
+
+- *Photo framing.* `imageRatio` (`natural`, `1:1`, `4:3`, `3:2`, `16:9`,
+  `21:9`, `3:4`, `2:3`, `9:16`), `imageFit` (`cover`, `contain`, `fill`) and
+  `imagePosition` (`center`, an edge, or a corner such as `top left`) are style
+  props of an `image` node only, per device like any other. A shape without a
+  fit crops. The stored file is never changed. Dragging a photo on the canvas
+  writes `boxWidth` and `boxHeight` for the screen size being edited; a photo's
+  older `width` becomes its `boxWidth` in the same edit.
+- *Gradients.* `gradientType` (`linear`, `radial`), a middle colour
+  `gradientVia`, positions `gradientFromStop`, `gradientViaStop` and
+  `gradientToStop` (whole percentages), and any `gradientAngle` from 0 to 359.
+- *Colours with opacity.* A palette colour may be `#rrggbbaa`. The page
+  background and text colours stay opaque. Shared divider styles and photo
+  labels use the opaque part.
+- *Slideshow.* `indicatorStyle: "fraction"` ("1 / 4"), `indicatorPlacement`
+  (`bottom-start`, `bottom-end`, `top-start`, `top-center`, `top-end`, `below`;
+  empty is bottom centre), `navigationTone: "light"`,
+  `arrowBackground: "none"` (the arrow alone), `arrowColor` (a palette token) and `loop: "false"`, which
+  stops at the first and last slide.
+- *Galleries.* `galleryColumns` (`2` to `6`) on a configured gallery is the most
+  photos a row shows; narrow screens show fewer.
+- *Menus.* `activeStyle` (`line` or `bold`) and `activeColor` (a palette token)
+  mark the current page's item, the item whose submenu holds that page, and an
+  open submenu with its arrow. The colour applies to the line when there is one,
+  otherwise to the words. Resource links have no active item. The WordPress
+  theme adds `aria-current` itself, since core needs a post ID for it.
+- *Buttons.* `pageAnchor` opens the button's `page` at a named section. It
+  needs a page, and links nowhere while that page is a draft.
+
 **Text label icons (protected schema 27).** Button, Heading and Paragraph
 nodes may carry `labelIcon` (a built-in glyph or validated project SVG)
 and optional `labelIconPosition: "end"` (otherwise before text). The icon
@@ -98,8 +130,9 @@ shows the layout without scripts or writes from preview. Static HTML
 keeps linked source media without JavaScript and progressively adds a
 full-screen viewer in published output. The scoped `section.gallery`
 destination capability reports WordPress/Woo editable ordered Image
-blocks without the Studio layouts, crops or viewer; the Drupal theme-only
-destination omits this content and names the omission.
+blocks: crops and columns carry over, and a published photo-only gallery is a
+native Gallery with its own viewer, but the Studio layouts are not kept; the
+Drupal theme-only destination omits this content and names the omission.
 
 **Visitor list tools (protected schema 12, DEV-LST-18 partial).** A
 native List with its own existing `anchor` can opt in with
@@ -344,7 +377,7 @@ Defined in `design.go`, `style.go` and `validate.go`; tests in
 | Property | Value |
 |---|---|
 | `gradientFrom`, `gradientTo` | colour token slugs; a gradient needs both |
-| `gradientAngle` | `0` `45` … `315` (degrees, default `180`: top to bottom) |
+| `gradientAngle` | whole degrees `0` to `359` (default `180`: top to bottom); angles other than steps of 45 need schema 28 |
 | `texture` | `dots` `grid` `lines` `diagonal` `cross` |
 | `textureTone` | `dark` (default) or `light` |
 | `textureOpacity` | whole percentage `0`–`100` for the texture marks only; absent retains 12% (dark) or 18% (light). Authoring requires schema 23. |

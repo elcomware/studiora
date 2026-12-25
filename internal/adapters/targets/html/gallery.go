@@ -10,14 +10,18 @@ import (
 
 const galleryScript = "studiora-gallery.js"
 
-func (r *renderer) galleryBody(np string, body design.Node, layout string) {
+func (r *renderer) galleryBody(np string, body design.Node, layout, columns string) {
 	french := strings.HasPrefix(strings.ToLower(r.doc.PageLanguage(r.pageCur)), "fr")
 	viewer, previous, next, closeLabel := "Photo viewer", "Previous photo", "Next photo", "Close viewer"
 	if french {
 		viewer, previous, next, closeLabel = "Visionneuse de photos", "Photo précédente", "Photo suivante", "Fermer la visionneuse"
 	}
 	r.w(`<div%s%s data-gallery-layout="%s" data-viewer-label="%s" data-previous-label="%s" data-next-label="%s" data-close-label="%s">`, classAttr("studiora-gallery", "section-slot-body", styleClass(body)), r.nodeAttrs(np, body), esc(layout), esc(viewer), esc(previous), esc(next), esc(closeLabel))
-	r.w(`<div class="gallery-track">`)
+	track := ""
+	if columns != "" {
+		track = styleAttr([]string{"--gallery-columns:" + columns})
+	}
+	r.w(`<div class="gallery-track"%s>`, track)
 	for i, photo := range body.Children {
 		child := fmt.Sprintf("%s/%d", np, i)
 		ref := photo.Prop("src")
@@ -66,8 +70,12 @@ const galleryCSS = `
 .studiora-gallery .gallery-track > :not(.gallery-photo) { grid-column: 1 / -1; }
 .studiora-gallery[data-gallery-layout="masonry"] .gallery-track { display: block; columns: 13rem; }
 .studiora-gallery[data-gallery-layout="masonry"] .gallery-photo { break-inside: avoid; margin-block-end: var(--gap,1rem); }
+/* A chosen number of columns is the most a wide screen shows; narrower ones
+   drop columns rather than squeeze the photos. */
+.studiora-gallery .gallery-track[style*="--gallery-columns"] { grid-template-columns: repeat(auto-fit, minmax(max(min(100%, 9rem), (100% - (var(--gallery-columns) - 1) * var(--gap,1rem)) / var(--gallery-columns)), 1fr)); }
+.studiora-gallery[data-gallery-layout="masonry"] .gallery-track[style*="--gallery-columns"] { columns: var(--gallery-columns) 9rem; }
 @media (min-width:48rem) {
-  .studiora-gallery[data-gallery-layout="mosaic"] .gallery-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .studiora-gallery[data-gallery-layout="mosaic"] .gallery-track { grid-template-columns: repeat(var(--gallery-columns, 3), minmax(0, 1fr)); }
   .studiora-gallery[data-gallery-layout="mosaic"] .gallery-photo:nth-child(5n+1) { grid-column: span 2; }
 }
 .studiora-gallery:is([data-gallery-layout="slider"],[data-gallery-layout="filmstrip"]) .gallery-track { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: .25rem; }

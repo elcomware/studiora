@@ -1,0 +1,99 @@
+package design
+
+import "strings"
+
+// Schema 28 groups the authoring controls that shipped together: image
+// framing, richer gradients, colours with opacity, slideshow counters and
+// placement, gallery columns, and buttons that open a page at a section.
+
+// needsAuthoringControls reports a style value only schema 28 understands.
+func needsAuthoringControls(base, value string) bool {
+	return value != "" && (ImageFrameProp(base) || needsGradientControls(base, value))
+}
+
+func propsNeedAuthoringControls(props map[string]string) bool {
+	for key, value := range props {
+		if base, _ := SplitProp(key); needsAuthoringControls(base, value) {
+			return true
+		}
+	}
+	return false
+}
+
+func (n Node) usesAuthoringControls() bool {
+	if propsNeedAuthoringControls(n.Props) {
+		return true
+	}
+	switch n.Type {
+	case NodeButton:
+		return n.Prop("pageAnchor") != ""
+	case NodeGroup:
+		return n.Prop("galleryColumns") != ""
+	case NodeMenu:
+		return n.MarksActiveItem()
+	case NodeSlideshow:
+		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
+			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""
+	}
+	return false
+}
+
+func (t Tokens) usesAuthoringControls() bool {
+	for _, color := range t.Colors {
+		if translucentHex.MatchString(color.Value) {
+			return true
+		}
+	}
+	if propsNeedAuthoringControls(t.Body) {
+		return true
+	}
+	for _, props := range t.Elements {
+		if propsNeedAuthoringControls(props) {
+			return true
+		}
+	}
+	return false
+}
+
+// MarksActiveItem reports a menu that marks the current page and open submenus.
+func (n Node) MarksActiveItem() bool {
+	return n.Type == NodeMenu && !n.ResourceMenu() && (n.Prop("activeStyle") != "" || n.Prop("activeColor") != "")
+}
+
+// MarksActiveMenuItems reports whether any menu in the design does.
+func (d Document) MarksActiveMenuItems() bool {
+	return d.anyDesignNode(Node.MarksActiveItem, false)
+}
+
+// checkAuthoringControls validates the content props of schema 28.
+func (v *validator) checkAuthoringControls(path string, n Node) {
+	if anchor := n.Prop("pageAnchor"); n.Type == NodeButton && anchor != "" {
+		if !slugRe.MatchString(anchor) {
+			v.add(path, "a button's section must be an anchor like our-team, got %q", anchor)
+		}
+		if n.Prop("page") == "" {
+			v.add(path, "a button's section needs a page")
+		}
+	}
+	if n.Type == NodeGroup && n.Prop("galleryColumns") != "" && n.GalleryLayout() == "" {
+		v.add(path, "galleryColumns belongs only to a configured gallery section")
+	}
+	for key, owner := range map[string]NodeType{"arrowColor": NodeSlideshow, "activeColor": NodeMenu} {
+		if color := n.Prop(key); n.Type == owner && color != "" {
+			if _, ok := v.doc.Tokens.Color(color); !ok {
+				v.add(path, "%s must be a site palette token", key)
+			}
+		}
+	}
+	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
+		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)
+	}
+}
+
+// OpaqueHex is a colour's #rrggbb part, without any opacity.
+func OpaqueHex(value string) string {
+	if translucentHex.MatchString(value) {
+		return value[:7]
+	}
+	return strings.ToLower(value)
+}

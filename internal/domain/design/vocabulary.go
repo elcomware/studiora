@@ -13,7 +13,7 @@ const (
 	// Content
 	NodeHeading   NodeType = "heading"   // props: text, level (1-6), align
 	NodeParagraph NodeType = "paragraph" // props: text, align
-	NodeButton    NodeType = "button"    // props: text, page | url, style (fill|outline)
+	NodeButton    NodeType = "button"    // props: text, page (+ pageAnchor) | url, style (fill|outline)
 	NodeImage     NodeType = "image"     // props: src, alt, width, caption
 	// Site
 	NodeSiteTitle        NodeType = "site-title"        // the site's name, linked home; props: level
@@ -113,7 +113,7 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "galleryColumns", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
 		"imageTextLayout":         imageTextLayouts,
 		"imageTextTreatment":      imageTextBehindOptions["imageTextTreatment"],
 		"imageTextOpacity":        imageTextBehindOptions["imageTextOpacity"],
@@ -124,6 +124,7 @@ var Vocabulary = map[NodeType]Spec{
 		"sectionSlot":             sectionSlots,
 		"faqMode":                 {"", "single", "multiple"},
 		"galleryLayout":           galleryLayouts,
+		"galleryColumns":          {"", "2", "3", "4", "5", "6"},
 		"imageTextBleed":          {"", "true"},
 		"imageTextRole":           {"", "media", "copy"},
 		"tag":                     {"", "div", "header", "footer", "main", "section", "aside", "nav"},
@@ -139,11 +140,11 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"labelIcon", "labelIconPosition", "sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
-	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "text", "page", "url", "style"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "style": {"", "fill", "outline"}}},
+	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "text", "page", "pageAnchor", "url", "style"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "style": {"", "fill", "outline"}}},
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
-	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay"}, Allowed: map[string][]string{
+	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor"}, Allowed: map[string][]string{
 		"menuDisplay": {"", "resources"},
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
@@ -151,6 +152,8 @@ var Vocabulary = map[NodeType]Spec{
 		// submenu: how nested links open; mega (S7) opens a top-level
 		// item's submenu as a wide panel of columns.
 		"submenu": {"", "hover", "click", "mega"},
+		// activeStyle marks the current page's item and an open submenu.
+		"activeStyle": {"", "line", "bold"},
 	}},
 	NodeSiteLogo:    {Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
@@ -185,7 +188,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders"}, Allowed: map[string][]string{"header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
-	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots", "arrowPlacement", "arrowAppearance", "indicatorStyle"},
+	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots", "arrowPlacement", "arrowAppearance", "indicatorStyle", "indicatorPlacement", "navigationTone", "loop", "arrowBackground", "arrowColor"},
 		Allowed: map[string][]string{
 			"transition":      {"", "slide", "fade"},
 			"autoplay":        {"", "true"},
@@ -193,7 +196,14 @@ var Vocabulary = map[NodeType]Spec{
 			"dots":            {"", "hide"},
 			"arrowPlacement":  {"", "edge-top", "edge-bottom", "top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end"},
 			"arrowAppearance": {"", "arrow", "plain", "none"},
-			"indicatorStyle":  {"", "dashes", "lines", "numbers", "none"},
+			"indicatorStyle":  {"", "dashes", "lines", "numbers", "fraction", "none"},
+			// indicatorPlacement: "" is centred at the bottom of the slide.
+			"indicatorPlacement": {"", "bottom-start", "bottom-end", "top-start", "top-center", "top-end", "below"},
+			"navigationTone":     {"", "light"},
+			// arrowBackground: "none" shows the arrow alone, over the slide.
+			"arrowBackground": {"", "none"},
+			// loop: "false" stops at the first and last slide.
+			"loop": {"", "false"},
 		}},
 	NodeSlide: {Container: true, Parent: NodeSlideshow},
 	// An area's children are its default content, shown until the CMS fills it.

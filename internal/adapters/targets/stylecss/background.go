@@ -14,7 +14,7 @@ func BackgroundLayerProp(key string) bool {
 	base, _ := design.SplitProp(key)
 	switch base {
 	case "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundAttachment", "backgroundVideo",
-		"gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
+		"gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 		return true
 	}
 	return false
@@ -25,7 +25,7 @@ func UsesBackgroundDepth(props map[string]string) bool {
 	for key, value := range props {
 		base, _ := design.SplitProp(key)
 		switch base {
-		case "backgroundAttachment", "backgroundVideo", "gradientFrom", "gradientTo", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
+		case "backgroundAttachment", "backgroundVideo", "gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 			if value != "" {
 				return true
 			}
@@ -51,8 +51,16 @@ func (o Options) backgroundDeclarations(props map[string]string) []string {
 	from, to := props["gradientFrom"], props["gradientTo"]
 	opacity := props["backgroundOverlayOpacity"]
 	if from != "" && to != "" {
-		images = append(images, design.GradientImage(tint(o.Vars.Color(from), opacity, 100),
-			tint(o.Vars.Color(to), opacity, 100), props["gradientAngle"]))
+		via := props["gradientVia"]
+		if via != "" {
+			via = tint(o.Vars.Color(via), opacity, 100)
+		}
+		images = append(images, design.Gradient{
+			Type: props["gradientType"], Angle: props["gradientAngle"],
+			From: tint(o.Vars.Color(from), opacity, 100), FromStop: props["gradientFromStop"],
+			Via: via, ViaStop: props["gradientViaStop"],
+			To: tint(o.Vars.Color(to), opacity, 100), ToStop: props["gradientToStop"],
+		}.Image())
 	} else if color := props["backgroundOverlay"]; color != "" {
 		shade := tint(o.Vars.Color(color), opacity, 45)
 		images = append(images, design.GradientImage(shade, shade, "180"))
