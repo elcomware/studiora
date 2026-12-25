@@ -1,10 +1,10 @@
 .container-picker { container-type: inline-size; display: grid; gap: 12px; }
-.container-picker h3 { margin: 0 0 6px; font-size: 13px; }
+.container-picker h3 { margin: 0 0 5px; font-size: 13.5px; }
 .container-picker-target { margin: 0; color: var(--muted); font-size: 12px; }
 .container-picker-layouts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  gap: 8px;
 }
 @container (min-width: 580px) {
   .container-picker-layouts { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -14,10 +14,10 @@
 }
 .container-picker-layouts button {
   display: grid;
-  gap: 5px;
-  min-block-size: 46px;
+  gap: 6px;
+  min-block-size: 44px;
   min-inline-size: 0;
-  padding: 7px 8px;
+  padding: 6px 12px;
   text-align: start;
   align-content: center;
   overflow-wrap: anywhere;
@@ -28,9 +28,9 @@
 }
 .container-picker-picture { fill: var(--accent); opacity: .85; }
 .container-picker-page { fill: var(--bg); stroke: var(--line); }
-.container-picker-diagram { display: flex; gap: 3px; block-size: 12px; }
-.container-picker-diagram span { flex-basis: 0; border: 1px solid var(--muted); background: var(--bg); }
-.container-picker .custom-columns { margin-block: 8px 0; padding-block-start: 5px; border-block-start: 1px solid var(--line); }
+.container-picker-diagram { display: flex; gap: 4px; block-size: 15px; }
+.container-picker-diagram span { flex-basis: 0; border-radius: 3px; background: var(--accent); opacity: .78; }
+.container-picker .custom-columns { margin-block: 8px 0; }
 
 .grid-size-picker { display: grid; justify-items: start; gap: .65rem; }
 .grid-size-picker h3, .grid-size-picker p { margin: 0; }

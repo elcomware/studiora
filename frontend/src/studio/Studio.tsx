@@ -72,6 +72,9 @@ import { containerPlacement } from "./containerPlacement";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
+// These change the page only once something is chosen, so they end with Cancel.
+const pickers: readonly string[] = ["containers", "shapes", "hero-patterns", "section-library", "divider-gallery"];
+
 const AddPageDialog = lazy(() => import("./AddPageDialog"));
 const NodeOutline = lazy(() => import("./NodeOutline"));
 const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
@@ -2018,10 +2021,10 @@ export function Studio(props: StudioProps) {
             // Preserve the native modal and its original opener through the library handoff.
             key={tool.sectionFlow ? "section-library" : tool.panel}
             refocusClose={tool.sectionFlow}
-            stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
+            stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel.startsWith("el-") || tool.panel === "menu"}
             size={["containers", "hero-patterns", "template-gallery", "section-library", "divider-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
-              tool.panel === "page-settings" || tool.panel === "site" ? "settings" :
-              ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
+              tool.panel === "page-settings" || tool.panel === "site" || tool.panel.startsWith("el-") ? "settings" :
+              ["widths", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
             icon={panelIcons[tool.panel]}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :
@@ -2033,12 +2036,13 @@ export function Studio(props: StudioProps) {
             hint={tool.panel === "template-gallery" ? text("templateGallery.noChanges") :
               tool.panel === "section-library" ? text(tool.section ? "sections.noChangesUntilApply" : "sections.noChangesUntilInsert") :
               tool.panel === "divider-gallery" ? text("dividers.previewOnly") :
-              tool.panel === "shapes" ? text("shapes.hint") : undefined}
-            draftActions={tool.panel === "section-library" || tool.panel === "divider-gallery"}
+              tool.panel === "shapes" ? text("shapes.hint") :
+              tool.panel === "containers" || tool.panel === "hero-patterns" ? text("tool.pickToAdd") : undefined}
+            draftActions={pickers.includes(tool.panel)}
             focusId={tool.focusId}
             onClose={dismissTool}
             closeDisabled={trayBusy}
-            status={tool.panel === "section-library" || tool.panel === "divider-gallery" ? undefined : (
+            status={pickers.includes(tool.panel) ? undefined : (
               <>
                 <SaveBadge status={status} onReview={openConflict} />
                 {status === "invalid" && issues.length > 0 && (

@@ -325,3 +325,34 @@ test("a question reads as a question, what follows from it and two answers", asy
   await expect(ask).toBeHidden();
   await expect(page.getByRole("complementary", { name: "Outline", exact: true }).getByRole("button", { name: "Visit", exact: true })).toBeVisible();
 });
+
+test("a picker that changes nothing until something is chosen ends with Cancel", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Honest pickers");
+  await page.locator("#tab-container").click();
+  await page.locator('[data-command="container-add"]').click();
+  const picker = page.getByRole("dialog", { name: "Add container", exact: true });
+  await expect(picker.getByText("Choose one to add it.", { exact: false })).toBeVisible();
+  await expect(picker.getByText("All changes saved")).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: "Done", exact: true })).toHaveCount(0);
+  await picker.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(picker).toBeHidden();
+  await expect(page.getByRole("button", { name: /^Undo/ }).first()).toBeDisabled();
+});
+
+test("the colour list shows a sample, a name, a value and its uses in one row", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Clear palette");
+  await page.locator('[data-command="site-colors"]').click();
+  const dialog = page.getByRole("dialog", { name: "Site colours", exact: true });
+  const row = dialog.locator(".token-list > .token-colour").first();
+  await expect(row).toBeVisible();
+  const boxes = await row.locator('input[type="color"], input:not([type="color"]), .precision-colour-open, .token-uses, .token-remove')
+    .evaluateAll(parts => parts.map(part => { const { left, right, top, height } = part.getBoundingClientRect(); return { left, right, middle: top + height / 2 }; }));
+  expect(boxes).toHaveLength(5);
+  const inOrder = [...boxes].sort((a, b) => a.left - b.left);
+  for (const [at, box] of inOrder.entries()) {
+    expect(Math.abs(box.middle - inOrder[0].middle)).toBeLessThan(3);
+    if (at) expect(box.left).toBeGreaterThanOrEqual(inOrder[at - 1].right);
+  }
+});

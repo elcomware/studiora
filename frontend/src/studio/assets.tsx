@@ -198,8 +198,10 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
   if (!assets) return null;
   return (
     <div className="assets-panel">
-      <p className="muted small">{text("asset.blurb", { path: "design/assets" })}</p>
-      <UploadButton kind="any" />
+      <div className="assets-top">
+        <p className="muted small">{text("asset.blurb", { path: "design/assets" })}</p>
+        <UploadButton kind="any" />
+      </div>
       {assets.error && (
         <p className="banner error small" role="alert">
           {assets.error}
@@ -212,7 +214,7 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
           {assets.list.map((a) => (
             <li key={a.name}>
               {a.kind === "font" ? (
-                <span className="muted">{text("asset.woff2")}</span>
+                <span className="asset-placeholder"><Icon name="font" size={22} /><span className="muted">{text("asset.woff2")}</span></span>
               ) : <TileThumbnail key={a.thumbnailKey} url={assets.thumbnail(a)} video={isVideo(a)} />}
               <span className="asset-name" title={a.name}>
                 {a.name}
@@ -230,7 +232,7 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
                   </button>
                 )}
                 <button
-                  className="danger"
+                  className="token-remove"
                   aria-label={text("asset.deleteNamed", { name: a.name })}
                   disabled={a.uses > 0}
                   title={a.uses ? text("asset.inUse") : text("asset.deleteNamed", { name: a.name })}
@@ -241,7 +243,7 @@ export function AssetsPanel(props: { onInsert: (ref: string, alt: string, kind: 
                     })) && assets.remove(a.name)
                   }
                 >
-                  {text("asset.delete")}
+                  <Icon name="trash" size={16} />
                 </button>
               </div>
             </li>

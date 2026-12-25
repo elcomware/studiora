@@ -40,7 +40,8 @@ export function ToolDialog(props: {
   const { text } = useText();
   const hint = props.hint ?? (props.status ? text("tool.autosave") : undefined);
   const label = text("common.close");
-  const actions = props.actions ?? (props.done || (props.status && !props.draftActions)
+  const actions = props.actions ?? (props.draftActions
+    ? <button type="button" disabled={props.closeDisabled} onClick={props.onClose}>{text("common.cancel")}</button> : props.done || props.status
     ? <button type="button" disabled={props.closeDisabled} onClick={props.onClose}>{text("common.done")}</button> : undefined);
   useLayoutEffect(() => {
     if (props.refocusClose) document.getElementById(`${id}-close`)?.focus({ preventScroll: true });

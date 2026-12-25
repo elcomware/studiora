@@ -1,8 +1,8 @@
 import { MeasurementInput } from "./MeasurementInput";
-import { AssetsPanel, FontFileField, ImageField, ShareImageField } from "./assets";
+import { AssetsPanel, FontFileField, ImageField, ShareImageField, useAssetsContext } from "./assets";
 import { MenuEditor } from "./MenuEditor";
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import type { IconName } from "./icons";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./icons";
 import { SettingHelp } from "./SettingHelp";
 import { SettingsTabs } from "./SettingsTabs";
 import { SiteScrollbarSettings } from "./SiteScrollbarSettings";
@@ -100,18 +100,15 @@ function RemoveButton(
     last?: boolean;
   },
 ) {
-  const { text } = useText();
+  const { text, number } = useText();
   const uses = tokenUses(props.doc, props.list, props.slug);
-  const why = props.last
-    ? text("panel.removeLast")
-    : uses
-      ? text(uses === 1 ? "panel.removeUsedOne" : "panel.removeUsedMore", {
-          count: uses,
-        })
-      : "";
-  return (
+  const used = uses ? text(uses === 1 ? "panel.removeUsedOne" : "panel.removeUsedMore", { count: number.format(uses) }) : "";
+  const why = props.last ? text("panel.removeLast") : used;
+  return <>
+    <small className="token-uses">{used}</small>
     <button
-      className="icon-button danger"
+      type="button"
+      className="icon-button token-remove"
       aria-label={text("panel.removeNamed", { name: props.name })}
       title={
         why ? text("panel.removeReason", { reason: why.toLocaleLowerCase() }) : text("panel.removeNamed", { name: props.name })
@@ -126,9 +123,9 @@ function RemoveButton(
         )
       }
     >
-      ×
+      <Icon name="trash" size={16} />
     </button>
-  );
+  </>;
 }
 
 function Colours({ doc, onChange }: PanelProps) {
@@ -139,6 +136,7 @@ function Colours({ doc, onChange }: PanelProps) {
       <SettingHelp label={text("panel.settingHelp")} help={text("panel.colourAdvice")}>
         <strong>{text("panel.paletteLabel")}</strong>
       </SettingHelp>
+      <div className="token-list">
       {colors.map((c, i) => (
         <div key={c.slug} className="token-row token-colour">
           <input
@@ -159,7 +157,10 @@ function Colours({ doc, onChange }: PanelProps) {
           <RemoveButton doc={doc} onChange={onChange} list="colors" slug={c.slug} name={c.name} last={colors.length === 1} />
         </div>
       ))}
+      </div>
       <button
+        type="button"
+        className="token-add"
         onClick={() =>
           onChange(
             updateTokens(doc, (t) => {
@@ -191,6 +192,7 @@ function Fonts({ doc, onChange }: PanelProps) {
   const base = doc.tokens.base;
   return (
     <>
+      <div className="settings-form">
       <div className="field compact">
         <label htmlFor="tk-font">{text("panel.fontBody")}</label>
         <select
@@ -237,10 +239,12 @@ function Fonts({ doc, onChange }: PanelProps) {
           onChange={(e) => onChange(updateTokens(doc, (t) => void (t.base.lineHeight = e.target.value)))}
         />
       </div>
-      <h4 className="section-label">{text("panel.fontFamilies")}</h4>
+      </div>
+      <h3 className="settings-heading">{text("panel.fontFamilies")}</h3>
       <p className="muted small">{text("panel.fontAdvice")}</p>
       {fonts.map((f, i) => (
-        <div key={f.slug} className="token-block">
+        <div key={f.slug} className="token-block token-font">
+          <FontSpecimen font={f} />
           <div className="token-row">
             <input
               aria-label={text("panel.fieldName", { name: f.name })}
@@ -271,6 +275,8 @@ function Fonts({ doc, onChange }: PanelProps) {
         </div>
       ))}
       <button
+        type="button"
+        className="token-add"
         onClick={() =>
           onChange(
             updateTokens(doc, (t) => {
@@ -296,14 +302,37 @@ function Fonts({ doc, onChange }: PanelProps) {
   );
 }
 
+// The dialog shows a font as the site does, from the project's own file.
+function useSpecimen(font?: { slug: string; stack: string; source?: string }) {
+  const assets = useAssetsContext();
+  const file = font?.source && assets ? assets.url(font.source.replace(/^assets\//, "")) : "";
+  const family = `studiora-specimen-${useId().replace(/\W/g, "")}`;
+  useEffect(() => {
+    if (!file) return;
+    const face = new FontFace(family, `url(${JSON.stringify(file)})`);
+    document.fonts.add(face);
+    // A file that cannot be read leaves the fonts behind it, as on the site.
+    face.load().catch(() => {});
+    return () => { document.fonts.delete(face); };
+  }, [family, file]);
+  return file ? `${family}, ${font!.stack}` : font?.stack;
+}
+
+function FontSpecimen({ font }: { font: { slug: string; stack: string; source?: string } }) {
+  return <span className="token-specimen" aria-hidden="true"><span style={{ fontFamily: useSpecimen(font) }}>Ag</span></span>;
+}
+
 function Sizes({ doc, onChange }: PanelProps) {
   const { text } = useText();
   const sizes = doc.tokens.fontSizes ?? [];
+  const stack = useSpecimen(doc.tokens.fonts?.find((font) => font.slug === doc.tokens.base.font));
   return (
     <>
       <p className="muted small">{text("panel.sizeAdvice")}</p>
+      <div className="token-list">
       {sizes.map((s, i) => (
-        <div key={s.slug} className="token-row">
+        <div key={s.slug} className="token-row token-size">
+          <span className="token-specimen" aria-hidden="true"><span style={{ fontFamily: stack, fontSize: `min(${s.value}, 34px)` }}>Aa</span></span>
           <input
             aria-label={text("panel.fieldName", { name: s.name })}
             value={s.name}
@@ -318,7 +347,10 @@ function Sizes({ doc, onChange }: PanelProps) {
           <RemoveButton doc={doc} onChange={onChange} list="fontSizes" slug={s.slug} name={s.name} />
         </div>
       ))}
+      </div>
       <button
+        type="button"
+        className="token-add"
         onClick={() =>
           onChange(
             updateTokens(doc, (t) => {
@@ -350,6 +382,7 @@ function Widths({ doc, onChange }: PanelProps) {
   const help = useId();
   return (
     <>
+      <div className="settings-form">
       <div className="field compact">
         <SettingHelp label={text("panel.settingHelp")} id={help} help={text("panel.widthAdvice")}>
           <label htmlFor="tk-content-width">{text("panel.widthContent")}</label>
@@ -373,6 +406,7 @@ function Widths({ doc, onChange }: PanelProps) {
         <MeasurementInput id="tk-region-gap" label={regionGap} kind="length" value={doc.tokens.regionGap ?? ""} place="1.5rem"
           onChange={(value) => onChange(updateTokens(doc, (t) => { if (value) t.regionGap = value; else delete t.regionGap; }))} />
         <small className="muted">{locale === "fr" ? "0 colle les sections en couleur à l’en-tête et au pied de page." : "0 lets coloured sections touch the header and footer."}</small>
+      </div>
       </div>
     </>
   );
@@ -428,8 +462,10 @@ function Spacing({ doc, onChange }: PanelProps) {
       <SettingHelp label={text("panel.settingHelp")} help={text("panel.spacingAdvice")}>
         <strong>{text("panel.reusableSpaces")}</strong>
       </SettingHelp>
+      <div className="token-list">
       {spacing.map((s, i) => (
-        <div key={s.slug} className="token-row">
+        <div key={s.slug} className="token-row token-space">
+          <span className="token-specimen" aria-hidden="true"><span className="token-gap" style={{ inlineSize: `min(${s.value}, 100%)` }} /></span>
           <input
             aria-label={text("panel.fieldName", { name: s.name })}
             value={s.name}
@@ -445,7 +481,10 @@ function Spacing({ doc, onChange }: PanelProps) {
           <RemoveButton doc={doc} onChange={onChange} list="spacing" slug={s.slug} name={s.name} />
         </div>
       ))}
+      </div>
       <button
+        type="button"
+        className="token-add"
         onClick={() =>
           onChange(
             updateTokens(doc, (t) => {
@@ -470,7 +509,7 @@ function PageBackground({ doc, onChange }: PanelProps) {
   return (
     <>
       <p className="muted small">{text("panel.backgroundAdvice")}</p>
-      <StyleFields
+      <div className="look-sheet"><StyleFields
         doc={doc}
         values={doc.tokens.body ?? {}}
         label="Page"
@@ -479,7 +518,7 @@ function PageBackground({ doc, onChange }: PanelProps) {
         sections={["Background", "Gradient and texture"]}
         write={(next, k, v) => setStyleToken(next, "body", k, v)}
         onChange={onChange}
-      />
+      /></div>
     </>
   );
 }
@@ -538,36 +577,30 @@ function ElementDefaults({
   const { text, caption } = useText();
   const choices = elementChoices[group];
   const [el, setEl] = useState(initial ?? choices[0].key);
+  const id = useId();
   return (
-    <>
-      <p className="muted small">{text("panel.elementAdvice")}</p>
-      <div className="field compact">
-        <label htmlFor="el-which">{text("panel.element")}</label>
-        <select id="el-which" value={el} onChange={(e) => setEl(e.target.value)}>
-          {choices.map((c) => (
-            <option key={c.key} value={c.key}>
-              {caption(c.label)}
-              {Object.keys(doc.tokens.elements?.[c.key] ?? {}).length ? " •" : ""}
-            </option>
-          ))}
-        </select>
-      </div>
-      {(el === "button-outline" || el === "button-text") && <button type="button" onClick={() => {
-        let next = doc;
-        for (const [key, value] of Object.entries(doc.tokens.elements?.button ?? {}))
-          if (value && buttonText.has(key.split("@")[0])) next = setStyleToken(next, `element:${el}`, key, value);
-        if (next !== doc) onChange(next);
-      }}>{caption("Copy the text settings of filled buttons")}</button>}
-      <StyleFields
-        key={el}
-        doc={doc}
-        values={doc.tokens.elements?.[el] ?? {}}
-        label={choices.find((c) => c.key === el)!.label}
-        idPrefix="el"
-        write={(next, k, v) => setStyleToken(next, `element:${el}`, k, v)}
-        onChange={onChange}
-      />
-    </>
+    <div className="element-defaults">
+      <SettingsTabs id={id} label={text("panel.element")} active={el} onChoose={setEl}
+        tabs={choices.map(({ key, label }) => ({ id: key, label: caption(label), changed: Object.keys(doc.tokens.elements?.[key] ?? {}).length > 0 }))} />
+      <section className="settings-pane look-sheet" role="tabpanel" id={`${id}-${el}-panel`} aria-labelledby={`${id}-${el}`}>
+        <p className="muted small">{text("panel.elementAdvice")}</p>
+        {(el === "button-outline" || el === "button-text") && <button type="button" onClick={() => {
+          let next = doc;
+          for (const [key, value] of Object.entries(doc.tokens.elements?.button ?? {}))
+            if (value && buttonText.has(key.split("@")[0])) next = setStyleToken(next, `element:${el}`, key, value);
+          if (next !== doc) onChange(next);
+        }}>{caption("Copy the text settings of filled buttons")}</button>}
+        <StyleFields
+          key={el}
+          doc={doc}
+          values={doc.tokens.elements?.[el] ?? {}}
+          label={choices.find((c) => c.key === el)!.label}
+          idPrefix="el"
+          write={(next, k, v) => setStyleToken(next, `element:${el}`, k, v)}
+          onChange={onChange}
+        />
+      </section>
+    </div>
   );
 }
 

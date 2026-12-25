@@ -1,6 +1,6 @@
 /* The property panel: a label beside its control, short settings in pairs, and
    sections parted by a hairline. Tool dialogs keep their roomier fields. */
-.inspector {
+:is(.inspector, .look-sheet) {
   --field: #f3f5f8;
   --field-edge: #c9cfd8;
   --soft: #e8ebf7;
@@ -15,70 +15,70 @@
 .inspector-head-action:hover:enabled { background: var(--hover); color: var(--text); }
 .inspector-head-action.danger:hover:enabled { color: #b42318; }
 
-.inspector .inspector-style-editor .inspector-pane:not([hidden]) { gap: 0; }
-.inspector .property-section { position: relative; border-width: 0 0 1px; border-radius: 0; }
-.inspector .property-section > summary { min-block-size: 36px; padding: 4px 4px; user-select: none; -webkit-user-select: none; }
-.inspector .property-section > summary:hover { background: var(--hover); }
-.inspector .property-section[open] > summary { background: none; }
-.inspector .property-section > summary > small {
+:is(.inspector, .look-sheet) .inspector-style-editor .inspector-pane:not([hidden]) { gap: 0; }
+:is(.inspector, .look-sheet) .property-section { position: relative; border-width: 0 0 1px; border-radius: 0; }
+:is(.inspector, .look-sheet) .property-section > summary { min-block-size: 36px; padding: 4px 4px; user-select: none; -webkit-user-select: none; }
+:is(.inspector, .look-sheet) .property-section > summary:hover { background: var(--hover); }
+:is(.inspector, .look-sheet) .property-section[open] > summary { background: none; }
+:is(.inspector, .look-sheet) .property-section > summary > small {
   display: grid; place-items: center; min-block-size: 16px; padding-inline: 6px;
   border-radius: 8px; background: var(--soft); color: var(--accent); font-weight: 600;
 }
-.inspector .property-section-fields {
+:is(.inspector, .look-sheet) .property-section-fields {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px 10px; padding: 1px 4px 13px 12px; border: 0;
 }
-[dir="rtl"] .inspector .property-section-fields { padding-inline: 12px 4px; }
-.inspector .property-section-fields > * { grid-column: 1 / -1; min-inline-size: 0; }
+[dir="rtl"] :is(.inspector, .look-sheet) .property-section-fields { padding-inline: 12px 4px; }
+:is(.inspector, .look-sheet) .property-section-fields > * { grid-column: 1 / -1; min-inline-size: 0; }
 .property-section-reset { display: none; }
-.inspector .property-section[open] > summary > small { margin-inline-end: 24px; }
-.inspector .property-section .property-section-reset {
+:is(.inspector, .look-sheet) .property-section[open] > summary > small { margin-inline-end: 24px; }
+:is(.inspector, .look-sheet) .property-section .property-section-reset {
   position: absolute; inset-block-start: 6px; inset-inline-end: 21px; display: grid; place-items: center;
   inline-size: 24px; block-size: 24px; min-block-size: 0; padding: 0;
   border: 0; border-radius: 4px; background: none; color: var(--muted);
 }
 .property-section-reset:hover, .value-origin-row button:hover { background: var(--hover); color: var(--accent); }
 
-.inspector .field.property-row {
+:is(.inspector, .look-sheet) .field.property-row {
   position: relative; display: grid; grid-template-columns: 84px minmax(0, 1fr);
   align-items: center; align-content: start; gap: 3px 6px; min-block-size: 28px;
 }
-.inspector .property-row > * { grid-column: 2; min-inline-size: 0; }
-.inspector .property-row > :is(label, .property-label) {
+:is(.inspector, .look-sheet) .property-row > * { grid-column: 2; min-inline-size: 0; }
+:is(.inspector, .look-sheet) .property-row > :is(label, .property-label) {
   grid-column: 1; align-self: start; display: flex; align-items: center; min-block-size: 28px;
   margin: 0; color: var(--muted); font-size: 12px; line-height: 1.2; overflow-wrap: anywhere;
 }
-.inspector .property-row > .precision-colour { display: contents; }
-.inspector .property-row .colour-field { grid-column: 2; }
-.inspector .property-row .precision-colour-panel { grid-column: 1 / -1; }
-.inspector .precision-colour-open { justify-self: start; }
-.inspector .property-row > p { grid-column: 1 / -1; margin: 0; }
-.inspector .grid-structure-fields > label:has(> select) {
+:is(.inspector, .look-sheet) .property-row > .precision-colour { display: contents; }
+:is(.inspector, .look-sheet) .property-row .colour-field { grid-column: 2; }
+:is(.inspector, .look-sheet) .property-row .precision-colour-panel { grid-column: 1 / -1; }
+:is(.inspector, .look-sheet) .precision-colour-open { justify-self: start; }
+:is(.inspector, .look-sheet) .property-row > p { grid-column: 1 / -1; margin: 0; }
+:is(.inspector, .look-sheet) .grid-structure-fields > label:has(> select) {
   display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 12px;
 }
-.inspector .property-section-fields > .property-row[data-half] {
+:is(.inspector, .look-sheet) .property-section-fields > .property-row[data-half] {
   grid-column: auto; grid-template-columns: minmax(0, 1fr); align-content: start;
 }
-.inspector .property-row:is([data-half], [data-wide]) > * { grid-column: 1; }
-.inspector .property-row[data-wide] { grid-template-columns: minmax(0, 1fr); }
-.inspector .property-row:is([data-half], [data-wide]) > label { min-block-size: 15px; }
+:is(.inspector, .look-sheet) .property-row:is([data-half], [data-wide]) > * { grid-column: 1; }
+:is(.inspector, .look-sheet) .property-row[data-wide] { grid-template-columns: minmax(0, 1fr); }
+:is(.inspector, .look-sheet) .property-row:is([data-half], [data-wide]) > label { min-block-size: 15px; }
 .property-row label[data-drag] { cursor: ew-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .property-row label[data-drag]:hover { color: var(--accent); }
 
-.inspector :is(.field, .grid-structure-fields) :is(select:not(.measurement-unit), input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) {
+:is(.inspector, .look-sheet) :is(.field, .grid-structure-fields) :is(select:not(.measurement-unit), input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"])) {
   inline-size: 100%; min-block-size: 28px; padding: 0 8px;
   border: 1px solid transparent; border-radius: 4px; background-color: var(--field); font-size: 12px;
 }
-.inspector .field select:not(.measurement-unit) { text-overflow: ellipsis; }
-.inspector :is(.field, .grid-structure-fields) :is(select:not(.measurement-unit), input):hover { border-color: var(--field-edge); }
-.inspector :is(.field, .grid-structure-fields) :is(select:not(.measurement-unit), input):focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.inspector .field input::placeholder, .spacing-edge::placeholder { color: #5f6877; opacity: 1; }
+:is(.inspector, .look-sheet) .field select:not(.measurement-unit) { text-overflow: ellipsis; }
+:is(.inspector, .look-sheet) :is(.field, .grid-structure-fields) :is(select:not(.measurement-unit), input):hover { border-color: var(--field-edge); }
+:is(.inspector, .look-sheet) :is(.field, .grid-structure-fields) :is(select:not(.measurement-unit), input):focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+:is(.inspector, .look-sheet) .field input::placeholder, .spacing-edge::placeholder { color: #5f6877; opacity: 1; }
 
 .measurement-input { position: relative; min-inline-size: 0; }
 .measurement-input > input { inline-size: 100%; min-inline-size: 0; font-variant-numeric: tabular-nums; }
 .measurement-input > input[data-unit] { padding-inline-end: 22px; }
 .measurement-input > input[data-named] { color: var(--accent); font-weight: 500; }
-.measurement-input > input[aria-invalid], .inspector .measurement-input > input[aria-invalid], .spacing-edge[aria-invalid] { border-color: #b42318; }
+.measurement-input > input[aria-invalid], :is(.inspector, .look-sheet) .measurement-input > input[aria-invalid], .spacing-edge[aria-invalid] { border-color: #b42318; }
 /* The field already shows the unit, so its list is only an arrow. */
 .measurement-input > select.measurement-unit {
   position: absolute; inset-block: 2px; inset-inline-end: 2px; inline-size: 18px; min-inline-size: 0; block-size: auto; min-block-size: 0; padding: 0;
@@ -91,12 +91,12 @@
 .measurement-refused { display: block; margin-block-start: 3px; color: #b42318; }
 
 /* Changed here: a filled mark. From another screen size: an outlined one. */
-.inspector .property-row > .value-origin { position: absolute; grid-area: auto; inset-block: 0; inset-inline-start: -13px; inline-size: 13px; }
+:is(.inspector, .look-sheet) .property-row > .value-origin { position: absolute; grid-area: auto; inset-block: 0; inset-inline-start: -13px; inline-size: 13px; }
 .value-origin-mark {
   display: grid; place-items: center; inline-size: 13px; block-size: 28px; min-block-size: 0; padding: 0;
   border: 0; border-radius: 3px; background: none;
 }
-.inspector .property-row:is([data-half], [data-wide]) .value-origin-mark { block-size: 15px; }
+:is(.inspector, .look-sheet) .property-row:is([data-half], [data-wide]) .value-origin-mark { block-size: 15px; }
 .value-origin-mark::after { content: ""; inline-size: 6px; block-size: 6px; border-radius: 2px; box-shadow: inset 0 0 0 1.5px var(--accent); }
 .value-origin-mark[data-here]::after { background: var(--accent); }
 .value-origin-mark:hover { background: var(--soft); }
@@ -113,32 +113,32 @@
 
 /* A panel dragged wider puts its settings side by side. */
 @container (min-width: 350px) {
-  .inspector .field.property-row:not([data-half], [data-wide]) { grid-template-columns: 112px minmax(0, 1fr); }
+  :is(.inspector, .look-sheet) .field.property-row:not([data-half], [data-wide]) { grid-template-columns: 112px minmax(0, 1fr); }
 }
 @container (min-width: 460px) {
-  .inspector .property-section-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 18px; }
-  .inspector .property-section-fields > .property-row:not([data-half]) { grid-column: span 2; }
-  .inspector .property-section-fields > .property-row:not([data-half], [data-wide]) { grid-template-columns: 84px minmax(0, 1fr); }
-  .inspector .spacing-editor { max-inline-size: 380px; }
+  :is(.inspector, .look-sheet) .property-section-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 18px; }
+  :is(.inspector, .look-sheet) .property-section-fields > .property-row:not([data-half]) { grid-column: span 2; }
+  :is(.inspector, .look-sheet) .property-section-fields > .property-row:not([data-half], [data-wide]) { grid-template-columns: 84px minmax(0, 1fr); }
+  :is(.inspector, .look-sheet) .spacing-editor { max-inline-size: 380px; }
 }
 
 /* A picture sits small beside its name and the button that replaces it. */
-.inspector .image-field:has(> .image-thumb) { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-content: start; gap: 5px 8px; }
-.inspector .image-field > .image-thumb {
+:is(.inspector, .look-sheet) .image-field:has(> .image-thumb) { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-content: start; gap: 5px 8px; }
+:is(.inspector, .look-sheet) .image-field > .image-thumb {
   grid-area: 1 / 1 / span 2 / auto; inline-size: 72px; block-size: 61px; max-block-size: none; border: 0; border-radius: 4px; background: var(--field);
 }
-.inspector .image-field:has(> .image-thumb) > :not(.image-thumb) { grid-column: 2; min-inline-size: 0; }
+:is(.inspector, .look-sheet) .image-field:has(> .image-thumb) > :not(.image-thumb) { grid-column: 2; min-inline-size: 0; }
 
 /* A setting left alone reads quieter than one that was chosen. */
-.inspector :is(.field, .grid-structure-fields) select:not(.measurement-unit):has(> option[value=""]:checked) { color: var(--muted); }
+:is(.inspector, .look-sheet) :is(.field, .grid-structure-fields) select:not(.measurement-unit):has(> option[value=""]:checked) { color: var(--muted); }
 /* Words keep a white sheet, so their own colours read true. */
-.inspector .rich-text { border-color: var(--field-edge); border-radius: 4px; }
+:is(.inspector, .look-sheet) .rich-text { border-color: var(--field-edge); border-radius: 4px; }
 /* The other folds open the way the sections do. */
-.inspector :is(.inspector-rendered, .inspector-icons) > summary { display: flex; align-items: center; min-block-size: 30px; padding-inline: 4px 8px; list-style: none; font-size: 12px; font-weight: 600; cursor: pointer; }
-.inspector :is(.inspector-rendered, .inspector-icons) > summary::-webkit-details-marker { display: none; }
-.inspector :is(.inspector-rendered, .inspector-icons) > summary::after {
+:is(.inspector, .look-sheet) :is(.inspector-rendered, .inspector-icons) > summary { display: flex; align-items: center; min-block-size: 30px; padding-inline: 4px 8px; list-style: none; font-size: 12px; font-weight: 600; cursor: pointer; }
+:is(.inspector, .look-sheet) :is(.inspector-rendered, .inspector-icons) > summary::-webkit-details-marker { display: none; }
+:is(.inspector, .look-sheet) :is(.inspector-rendered, .inspector-icons) > summary::after {
   content: ""; margin-inline-start: auto; inline-size: 5px; block-size: 5px; border: solid var(--muted); border-width: 1px 1px 0 0; transform: rotate(45deg);
 }
-[dir="rtl"] .inspector :is(.inspector-rendered, .inspector-icons):not([open]) > summary::after { transform: rotate(-45deg); }
-.inspector :is(.inspector-rendered, .inspector-icons)[open] > summary::after { transform: rotate(135deg); }
-.inspector :is(.inspector-rendered, .inspector-icons) > summary:hover { background: var(--hover); }
+[dir="rtl"] :is(.inspector, .look-sheet) :is(.inspector-rendered, .inspector-icons):not([open]) > summary::after { transform: rotate(-45deg); }
+:is(.inspector, .look-sheet) :is(.inspector-rendered, .inspector-icons)[open] > summary::after { transform: rotate(135deg); }
+:is(.inspector, .look-sheet) :is(.inspector-rendered, .inspector-icons) > summary:hover { background: var(--hover); }

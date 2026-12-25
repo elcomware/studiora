@@ -479,7 +479,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // General › Headings: an element default reaches every heading; a
   // heading's own style still wins.
   await page.locator('[data-command="el-headings"]').click();
-  await expect(tool.getByLabel("Element", { exact: true })).toHaveValue("heading");
+  await expect(tool.getByRole("tablist", { name: "Element" }).getByRole("tab", { name: "All headings" })).toHaveAttribute("aria-selected", "true");
   await tool.locator("summary", { hasText: /^Text$/ }).click();
   await page.locator('.studio-tool-dialog').getByRole("group", { name: "Case", exact: true }).getByRole("button", { name: "Uppercase", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
@@ -1220,7 +1220,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // S6b (R18, atlas screen 13): default looks for quotes, lines, lists and tables.
   await ribbon.getByRole("tab", { name: "General", exact: true }).click();
   await page.locator('[data-command="content-defaults"]').click();
-  await expect(page.locator("#el-which option")).toHaveText([
+  await expect(tool.getByRole("tablist", { name: "Element" }).getByRole("tab")).toHaveText([
     "Paragraphs",
     "Quotes",
     "Lines",
@@ -1254,7 +1254,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
 
   await ribbon.getByRole("tab", { name: "Posts", exact: true }).click();
   await page.locator('[data-command="post-defaults"]').click();
-  await expect(tool.locator("#el-which option")).toHaveText([
+  await expect(tool.getByRole("tablist", { name: "Element" }).getByRole("tab")).toHaveText([
     "Post titles",
     "Post titles, on hover",
     "Post date, author and categories",

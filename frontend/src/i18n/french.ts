@@ -859,6 +859,7 @@ export const french: Record<Message, string> = {
   "inspector.pageTop": "Haut de la page",
   "inspector.length": "p. ex. 2rem, 24px, 50%",
   "tool.pageSettings": "Réglages de la page",
+  "tool.pickToAdd": "Choisissez un élément à ajouter. Tout reste modifiable ensuite.",
   "tool.autosave": "Les modifications s’appliquent à la zone de travail et s’enregistrent automatiquement.",
   "inspector.contentTab": "Contenu",
   "templateGallery.landingName": "Page de présentation",

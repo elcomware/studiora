@@ -1,4 +1,7 @@
-.library-browse { display: grid; gap: .375rem; }
+.library-browse { display: grid; gap: 12px; }
 .library-browse .field { margin: 0; }
 .library-filters { display: flex; flex-wrap: wrap; gap: .375rem; }
+.studio-tool-dialog .library-list { margin: 14px 0; border: 1px solid var(--line); border-radius: 10px; }
+.studio-tool-dialog .library-list li { gap: 10px; min-block-size: 46px; padding: 6px 10px 6px 14px; font-size: 13px; }
+.studio-tool-dialog .library-list li:last-child { border: 0; }
 .library-filters [aria-pressed="true"], .library-favourite[aria-pressed="true"] { color: var(--accent); background: var(--hover); }

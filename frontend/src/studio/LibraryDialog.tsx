@@ -94,7 +94,7 @@ export function LibraryDialog(props: {
     });
 
   return (
-    <ToolDialog title={text("library.title")} hint={text("library.intro")} icon="library" onClose={props.onClose}>
+    <ToolDialog title={text("library.title")} hint={text("library.intro")} icon="library" onClose={props.onClose} done>
       {error && (
         <p className="banner error small" role="alert">
           {error}

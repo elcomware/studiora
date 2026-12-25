@@ -1,4 +1,5 @@
 import { useSyncExternalStore, type Ref } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
 import { Icon, type IconName } from "./icons";
 
 const beside = typeof matchMedia === "undefined" ? undefined : matchMedia("(min-width: 700px)");
@@ -9,9 +10,10 @@ const watch = (changed: () => void) => {
 
 /** The parts of a settings dialog: a list beside them, or tabs above them in a narrow window. */
 export function SettingsTabs<Id extends string>({ id: base, label, tabs, active, onChoose, listRef }: {
-  id: string; label: string; tabs: { id: Id; label: string; icon: IconName }[]; active: Id; onChoose: (id: Id) => void;
+  id: string; label: string; tabs: { id: Id; label: string; icon?: IconName; /** It has settings of its own. */ changed?: boolean }[]; active: Id; onChoose: (id: Id) => void;
   listRef?: Ref<HTMLDivElement>;
 }) {
+  const { text } = useText();
   const vertical = useSyncExternalStore(watch, () => !!beside?.matches);
   return <div className="settings-tabs" ref={listRef}>
     <div role="tablist" aria-label={label} aria-orientation={vertical ? "vertical" : "horizontal"}
@@ -28,9 +30,11 @@ export function SettingsTabs<Id extends string>({ id: base, label, tabs, active,
         onChoose(tabs[next].id);
         document.getElementById(`${base}-${tabs[next].id}`)?.focus();
       }}>
-      {tabs.map(({ id, label, icon }) => <button key={id} type="button" role="tab" id={`${base}-${id}`}
+      {tabs.map(({ id, label, icon, changed }) => <button key={id} type="button" role="tab" id={`${base}-${id}`}
         aria-controls={`${base}-${id}-panel`} aria-selected={active === id}
-        tabIndex={active === id ? 0 : -1} onClick={() => onChoose(id)}><Icon name={icon} size={16} /><span>{label}</span></button>)}
+        tabIndex={active === id ? 0 : -1} aria-description={changed ? text("history.changed") : undefined}
+        onClick={() => onChoose(id)}>{icon && <Icon name={icon} size={16} />}<span>{label}</span>
+        {changed && <i className="settings-tab-changed" aria-hidden="true" />}</button>)}
     </div>
   </div>;
 }
