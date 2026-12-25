@@ -49,6 +49,13 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   WordPress no longer thickens the line under a table header, and draws its
   caption as static HTML does; a caption can sit above, left or right. Files
   that share a name but not a type, a film and its poster, both import.
+- **A section's background** is a choice: colour only, a picture, a slideshow,
+  moving colours or a video (Inspector, Appearance). What moves starts by
+  itself without sound, in the section and never in a pop-up, with a play and
+  pause button on its bottom edge. Visitors who prefer less motion see a still
+  until they press play. In a fresh WordPress the block's Background panel
+  changed the choice, a picture and the slides, and the page showed them; the
+  editor shows the still, not the motion.
 - **Tabs** (Components) hold any content per tab: underlined, rounded or folder
   style, five placements and a colour for the open one. Tabs are named, ordered
   and removed in the inspector, and named on the page. Visitors use them with a

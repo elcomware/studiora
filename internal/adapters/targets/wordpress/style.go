@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
@@ -166,6 +167,9 @@ func customCSS(d *design.Document) string {
 	}
 	if usesNode(d, func(n design.Node) bool { return stylecss.TableLinesClass(n) != "" }) {
 		b.WriteString(stylecss.TableLinesCSS)
+	}
+	if d.ChoosesBackground() {
+		b.WriteString(backdrop.CSS)
 	}
 	if usesNode(d, tabs.Uses) {
 		b.WriteString(tabs.CSS("var(--wp--style--block-gap)", styleOpts.Vars.Color(t.Base.Text), styleOpts.Vars.Color(t.Base.Background)))

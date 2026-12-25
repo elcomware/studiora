@@ -869,12 +869,14 @@ function focusStyle(prop: string) {
   const selector = `[id="st-${prop}"], [id^="st-${prop}@"]`;
   const editor = () => document.querySelector<HTMLElement>(".inspector .style-editor");
   const focus = () => {
-    const field = editor()?.querySelector<HTMLElement>(selector);
+    // A group's video field appears once Video is chosen behind its content.
+    const find = () => editor()?.querySelector<HTMLElement>(selector) ?? editor()?.querySelector<HTMLElement>(`[data-style-prop="${prop}"]`);
+    const field = find();
     const details = field?.closest("details");
     if (details && !details.open) details.open = true;
     // Opening fires toggle, which re-renders; focus once that settles.
     requestAnimationFrame(() => {
-      const again = editor()?.querySelector<HTMLElement>(selector);
+      const again = find();
       again?.focus();
       again?.scrollIntoView({ block: "nearest" });
     });

@@ -1,0 +1,36 @@
+:root .studiora-background-media { position: absolute !important; inset: 0 !important; z-index: -2; overflow: hidden; width: auto !important; max-width: none !important; height: auto; margin: 0 !important; padding: 0; border-radius: inherit; pointer-events: none; }
+.studiora-background-media > * { position: absolute; inset: 0; display: block; width: 100%; height: 100%; max-width: none; margin: 0; }
+.studiora-background-media > .studiora-background-picture { background-position: center; background-size: cover; background-repeat: no-repeat; }
+.studiora-background-media > .studiora-background-picture:first-child { background-image: var(--studiora-background-still, none); }
+.studiora-background-media > video { object-fit: cover; }
+.studiora-background-media.is-slideshow > .studiora-background-picture { opacity: 0; transition: opacity 1.2s ease; }
+.studiora-background-media.is-slideshow > .is-leaving { opacity: 1; }
+.studiora-background-media.is-slideshow > .is-current { opacity: 1; z-index: 1; }
+.studiora-background-media > .studiora-background-flow { inset: -30%; width: auto; height: auto; background:
+  radial-gradient(circle at 25% 30%, var(--studiora-flow-2, transparent), transparent 45%),
+  radial-gradient(circle at 75% 35%, var(--studiora-flow-3, transparent), transparent 48%),
+  radial-gradient(circle at 55% 80%, var(--studiora-flow-2, transparent), transparent 42%),
+  var(--studiora-flow-1, transparent); animation: studiora-background-flow 26s ease-in-out infinite alternate; }
+.studiora-background-media.is-paused > .studiora-background-flow { animation-play-state: paused; }
+@keyframes studiora-background-flow {
+  0% { transform: translate(-9%, -6%) rotate(0deg) scale(1); }
+  50% { transform: translate(8%, 5%) rotate(14deg) scale(1.14); }
+  100% { transform: translate(-4%, 9%) rotate(-10deg) scale(1.05); }
+}
+:root .studiora-background-button { position: absolute !important; z-index: 3; inset-block: auto clamp(.75rem, 2vw, 1.5rem); inset-inline: auto clamp(.75rem, 2vw, 1.5rem); display: inline-flex; align-items: center; justify-content: center; gap: .6rem; box-sizing: border-box; width: auto; max-width: none; min-height: 2.75rem; margin: 0 !important; padding: 0 1.1rem 0 .95rem; border: 1px solid rgba(255,255,255,.6); border-radius: 999px; background: rgba(14,18,23,.76); color: #fff; font: inherit; font-size: .875rem; font-weight: 600; line-height: 1; letter-spacing: 0; text-transform: none; cursor: pointer; }
+:root .studiora-background-button.is-start { inset-inline: clamp(.75rem, 2vw, 1.5rem) auto; }
+:root .studiora-background-button.is-center { inset-inline: 0; width: fit-content; margin-inline: auto !important; }
+:root .studiora-background-button:hover { background: rgba(14,18,23,.92); }
+:root .studiora-background-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px rgba(0,0,0,.7); }
+.studiora-background-button::before { content: ""; box-sizing: border-box; width: .7rem; height: .8rem; border: solid currentColor; border-width: 0 .22rem; }
+.studiora-background-button.is-paused::before { width: 0; height: 0; border-style: solid; border-width: .42rem 0 .42rem .7rem; border-color: transparent transparent transparent currentColor; }
+@media (width < 600px) {
+  :root .studiora-background-button { width: 2.75rem; padding: 0; }
+  .studiora-background-button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studiora-background-media:not(.is-playing) > video { display: none; }
+  .studiora-background-media:not(.is-playing) > .studiora-background-flow { animation: none; }
+  .studiora-background-media.is-slideshow > .studiora-background-picture { transition: none; }
+}
+@media print { .studiora-background-button { display: none; } }

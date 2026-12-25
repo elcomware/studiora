@@ -79,15 +79,15 @@ content. Its width follows the page's available content area.
 Cinematic and split patterns copy small local sample media into the
 project. Replace the sample text and artwork in the ordinary Inspector.
 Cinematic uses a still image when reduced motion is requested or the
-background video cannot load. The existing decorative-video renderer has
-no visitor-facing pause switch; use a still or a regular video with player
-controls where visitors must be able to pause motion. If no other
+background video cannot load, and gives visitors a play and pause button.
+To put a slideshow, moving colours or a picture there instead, select the
+section and use **Appearance → Picture, slideshow or video**. If no other
 published page exists in the same language, wire the sample button before
 publishing.
 
 Pattern insertion is a single undo step. The result is ordinary Studiora
 design nodes backed by the existing HTML and WordPress exporters. It
-does not add a schema version, a separate renderer or a media service.
+does not add a separate renderer or a media service.
 
 ## Preview a page layout without changing the site
 

@@ -67,6 +67,8 @@ import {
 
 import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
+import { backgroundMode } from "./backgroundChoice";
+import { BackgroundChoiceFields } from "./BackgroundChoiceFields";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
@@ -616,7 +618,13 @@ export default function NodeInspector(props: {
                     onSet={value => props.onChange(setProp(doc, path, styleKey("alignSelf", props.view.device), value))} />
                 </PropertySection>}
               </>,
-              appearance: (appearanceFields.length > 0 || node.type === "slideshow") && (
+              appearance: node.type === "group" ? (
+                <PropertySection title={locale === "fr" ? "Image, diaporama ou vidéo" : "Picture, slideshow or video"} icon="image" summary={text("style.allDevices")}
+                  open={props.view.folds.backgroundChoice ?? (p.indexes.length === 1 || node.props?.tag === "section" || backgroundMode(node) !== "")}
+                  onOpen={(open) => props.onView({ folds: { backgroundChoice: open } })}>
+                  <BackgroundChoiceFields key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
+                </PropertySection>
+              ) : (appearanceFields.length > 0 || node.type === "slideshow") && (
                 <PropertySection title={text("inspector.elementAppearance")} icon="background" summary={text("style.allDevices")}
                   open={props.view.folds.elementAppearance ?? true}
                   onOpen={(open) => props.onView({ folds: { elementAppearance: open } })}>

@@ -54,7 +54,8 @@ func (Target) Info() ports.TargetInfo {
 
 // fileProps are the node props whose value is a file: an assets/ value there
 // must be a name the theme can ship.
-var fileProps = map[string]bool{"src": true, "poster": true, "dividerImage": true}
+var fileProps = map[string]bool{"src": true, "poster": true, "dividerImage": true,
+	"backgroundImage2": true, "backgroundImage3": true, "backgroundImage4": true, "backgroundImage5": true, "backgroundImage6": true}
 
 // Compatibility reports design features WordPress output cannot carry yet.
 func (Target) Compatibility(src ports.Source) []design.Issue {
@@ -131,6 +132,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				}
 				if tabs.Uses(n) {
 					out = append(out, design.Issue{Path: np, Code: "tabs-theme-runtime", Message: tabsEditingNote})
+				}
+				if choosesBackground(n) {
+					out = append(out, design.Issue{Path: np, Code: "background-choice-theme-runtime", Message: backgroundEditingNote})
 				}
 				if n.FiltersCards() {
 					out = append(out, design.Issue{Path: np, Code: "card-filter-theme-runtime", Message: cardFilterEditingNote})
@@ -279,7 +283,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 
 	put("style.css", []byte(styleCSS(src)))
 	videos := collectThemeVideos(src)
-	tj, err := themeJSON(d, src.AssetSize, videos.any())
+	tj, err := themeJSON(d, src.AssetSize, videos.any() || d.ChoosesBackground())
 	if err != nil {
 		return export.Bundle{}, err
 	}
@@ -362,6 +366,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 			return active && nativePricingBillingClass(p) != ""
 		}),
 	}
+	f.Backgrounds = shipBackgrounds(put, src)
 	if f.PricingBilling {
 		put(pricingBillingScript, pricingBillingJS)
 		put(pricingBillingStyle, pricingBillingCSS)

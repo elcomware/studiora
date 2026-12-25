@@ -70,7 +70,7 @@ const editorDefaultsCSS = `
 @layer studiora-editor-defaults {
   [data-studiora] { --studiora-editor-empty-min-block: 34px; }
   p[data-studiora]:empty { min-block-size: 1lh; }
-  :where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video))) {
+  :where(.group, .column)[data-studiora]:not(:has(> :not(.studiora-background-video, .studiora-background-media, .studiora-background-button))) {
     min-block-size: var(--studiora-editor-empty-min-block);
     min-inline-size: min(100%, 28px);
     outline: 1px dashed rgb(95 112 139 / 52%); outline-offset: -1px;
@@ -80,6 +80,10 @@ const editorDefaultsCSS = `
   }
 }
 `;
+
+// WebKit neither plays a video in this frame, which runs no scripts, nor hides
+// its own player bar there, so the picture behind the video stands in for it.
+const stillVideoCSS = ".studiora-background-video { display: none !important; }";
 
 export function Canvas(props: {
   projectID: string;
@@ -141,7 +145,8 @@ export function Canvas(props: {
   const endedWriting = useRef(false);
   const hostHover = useRef<Element>();
   const touch = useRef<{ id: number; startY: number; lastY: number; moved: boolean }>();
-  const hostInput = !props.previewOnly && needsHostCanvasInput(navigator.userAgent);
+  const nativeWebKit = needsHostCanvasInput(navigator.userAgent);
+  const hostInput = !props.previewOnly && nativeWebKit;
 
   const endpoint = `/preview/${encodeURIComponent(props.projectID)}/.studiora-canvas.html`;
   const onSelect = useRef(props.onSelect);
@@ -312,6 +317,9 @@ export function Canvas(props: {
     overlay.textContent = overlayCSS;
     const defaults = doc.createElement("style");
     defaults.textContent = editorDefaultsCSS;
+    const still = doc.createElement("style");
+    still.textContent = stillVideoCSS;
+    if (nativeWebKit) doc.head.appendChild(still);
     if (!props.previewOnly) {
       doc.head.prepend(defaults);
       doc.head.appendChild(overlay);
@@ -485,6 +493,7 @@ export function Canvas(props: {
       worker.current = undefined;
       observer.disconnect();
       defaults.remove();
+      still.remove();
       overlay.remove();
       doc.removeEventListener("dragstart", blockNativeDrag, true);
       doc.removeEventListener("dragover", dragOver, true);

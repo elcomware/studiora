@@ -61,6 +61,9 @@ func styled(n design.Node, key string) bool {
 	if Styled(key) {
 		return true
 	}
+	if n.Type == design.NodeGroup && design.BackgroundChoiceProp(key) {
+		return true
+	}
 	return key == "arrowColor" && n.Type == design.NodeSlideshow || key == "activeColor" && n.Type == design.NodeMenu || key == "lineColor" && n.Type == design.NodeTable || key == "toggleColor" && n.Type == design.NodeDetails || key == "tabsColor" && n.Type == design.NodeTabs || (key == "gap" && n.Type == design.NodeColumns || key == "width" && n.Type == design.NodeImage) && n.VariesPerDevice(key)
 }
 
@@ -387,7 +390,8 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 	}
 	depth := UsesBackgroundDepth(props)
 	imageSelector := sel
-	if props["backgroundVideo"] != "" {
+	chosen := props["backgroundMode"] != ""
+	if !chosen && props["backgroundVideo"] != "" {
 		imageSelector = sel + ":not(." + BackgroundVideoHost + "), " + sel + "." + BackgroundVideoHost + "::before"
 	}
 	background := map[string]string{}
@@ -407,7 +411,7 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 				plain[k] = v
 			}
 		}
-		if changed {
+		if changed && !chosen {
 			images = o.backgroundDeclarations(background)
 		}
 		return o.Declarations(t, nt, plain), images
@@ -420,17 +424,24 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 	ordinary, images := tier(byDev[""], background)
 	write("", sel, ordinary)
 	write("", imageSelector, images)
+	if chosen {
+		o.chosenBackground(sel, background, func(selector string, declarations []string) { write("", selector, declarations) })
+	}
 	writeEntranceRules(b, sel, "", byDev[""])
 	writeOverride := func(query string, over, backdrop map[string]string) {
 		writeEntranceRules(b, sel, query, over)
 		ordinary, images := tier(over, backdrop)
 		constrained := over["layout"] == "constrained"
-		if len(ordinary) == 0 && len(images) == 0 && !constrained {
+		layered := chosen && changesBackground(over)
+		if len(ordinary) == 0 && len(images) == 0 && !constrained && !layered {
 			return
 		}
 		fmt.Fprintf(b, "@media %s {\n", query)
 		write("  ", sel, ordinary)
 		write("  ", imageSelector, images)
+		if layered {
+			o.chosenBackground(sel, backdrop, func(selector string, declarations []string) { write("  ", selector, declarations) })
+		}
 		if constrained {
 			constrain("  ")
 		}

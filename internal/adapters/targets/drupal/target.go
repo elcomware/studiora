@@ -76,6 +76,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-button-theme-only",
 					Message: "Drupal theme export does not install this authored button or its file."})
 			}
+			if _, chosen := node.BackgroundChoice(); chosen {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "background-choice-theme-only", Message: backgroundOmissionNote})
+			}
 			if node.FiltersCards() {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "card-filter-theme-only", Message: cardFilterOmissionNote})
 			}

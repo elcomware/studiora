@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
@@ -269,6 +270,9 @@ body > :not(.skip-link) + *,
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
 	if d.Any(func(n design.Node) bool { return stylecss.TableLinesClass(n) != "" }) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.TableLinesCSS)
+	}
+	if d.ChoosesBackground() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, backdrop.CSS)
 	}
 	if d.Any(tabs.Uses) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, tabs.CSS("var(--block-gap)", "var(--color-"+t.Base.Text+")", "var(--color-"+t.Base.Background+")"))

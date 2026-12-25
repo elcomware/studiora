@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
@@ -118,6 +119,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasTabs {
 			files[path.Join(root, tabs.Script)] = []byte(tabs.JS)
 		}
+		if r.hasBackdrop {
+			files[path.Join(root, backdrop.Script)] = []byte(backdrop.JS)
+		}
 		if r.hasVisitorList {
 			files[path.Join(root, visitorlist.Script)] = []byte(visitorlist.JS)
 			files[path.Join(root, visitorlist.Style)] = []byte(visitorlist.CSS)
@@ -176,6 +180,7 @@ type renderer struct {
 	hasVisitorList    bool
 	hasCardFilter     bool
 	hasTabs           bool
+	hasBackdrop       bool
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
 	menuSection       int            // the top-level menu item being written
@@ -228,6 +233,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasVisitorList = false
 	r.hasCardFilter = false
 	r.hasTabs = false
+	r.hasBackdrop = false
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
@@ -298,6 +304,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasTabs {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), tabs.Script)
+	}
+	if r.hasBackdrop {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), backdrop.Script)
 	}
 	if r.hasVisitorList {
 		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorlist.Style)
@@ -488,6 +497,10 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 	if stylecss.SupportsBackgroundVideo(n.Type) {
 		video = r.backgroundVideoSource(n.Prop("backgroundVideo"))
 	}
+	choice, chosen := r.backgroundChoice(n)
+	if chosen {
+		video = ""
+	}
 	switch n.Type {
 	case design.NodeGroup:
 		r.faq.register(np, n)
@@ -496,6 +509,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			tag = "div"
 		}
 		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video), stylecss.ImageTextClasses(n), stylecss.SectionClasses(n)}
+		if chosen {
+			classes = append(classes, backdrop.HostClasses(choice.Mode))
+		}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
 		}
@@ -576,6 +592,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			r.nodes(np, n.Children)
 		}
 		r.writeBackgroundVideo(video)
+		if chosen {
+			r.writeBackgroundChoice(choice)
+		}
 		r.w("</%s>", tag)
 	case design.NodeColumns:
 		mobileClass := ""
