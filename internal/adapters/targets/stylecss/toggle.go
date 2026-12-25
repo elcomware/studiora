@@ -18,6 +18,9 @@ func ToggleClass(n design.Node) string {
 	if mark := n.Prop("toggleMark"); mark != "" {
 		classes = append(classes, "is-mark-"+mark)
 	}
+	if n.Prop("toggleColor") != "" {
+		classes = append(classes, "has-toggle-color")
+	}
 	return strings.Join(classes, " ")
 }
 
@@ -51,4 +54,13 @@ func (o Options) ToggleDefaults(b *strings.Builder, t design.Tokens) {
 			}
 		}
 	}
+	// A colour of the toggle's own outranks those defaults, and brings back the
+	// box where the site's outlined buttons are plain links.
+	b.WriteString(":root .has-toggle-color.is-toggle-fill > summary { background: var(--toggle-color); border-color: var(--toggle-color); }\n")
+	b.WriteString(":root .has-toggle-color:not(.is-toggle-fill) > summary { color: var(--toggle-color); }\n")
+	box := "border: 2px solid var(--toggle-color);"
+	if outline := t.Elements["button-outline"]; strings.HasPrefix(outline["borderWidth"], "0") || outline["borderStyle"] == "none" {
+		box += " padding: .6em 1.2em;"
+	}
+	b.WriteString(":root .has-toggle-color.is-toggle-outline > summary { " + box + " }\n")
 }

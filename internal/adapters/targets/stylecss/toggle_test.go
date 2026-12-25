@@ -26,7 +26,7 @@ func TestToggleTakesTheSiteButtonsLook(t *testing.T) {
 			t.Errorf("%q lacks %q", b.String(), want)
 		}
 	}
-	if strings.Count(b.String(), "summary") != 2 {
+	if strings.Count(b.String(), "summary") != 5 {
 		t.Errorf("unexpected rules: %s", b.String())
 	}
 }

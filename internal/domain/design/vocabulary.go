@@ -36,7 +36,7 @@ const (
 	NodeSeparator       NodeType = "separator"  // a horizontal rule; props: style
 	NodeVideo           NodeType = "video"      // a video file; props: src, poster, loop, autoplay
 	NodeIcon            NodeType = "icon"       // one of Icons; props: name, size, label
-	NodeTable           NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders, lines, lineColor
+	NodeTable           NodeType = "table"      // children must be table-row nodes; props: caption, header, rowHeaders, lines, lineColor, captionPlacement, captionAlign
 	NodeTableRow        NodeType = "table-row"  // children must be table-cell nodes
 	NodeTableCell       NodeType = "table-cell" // props: text, rich, align
 
@@ -179,7 +179,7 @@ var Vocabulary = map[NodeType]Spec{
 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
 	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,
 		Required: []string{"text"}, Props: []string{"text"}},
-	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open", "toggleStyle", "toggleMark"},
+	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open", "toggleStyle", "toggleMark", "toggleColor"},
 		Allowed: map[string][]string{"toggleStyle": {"", "fill", "outline"}, "toggleMark": {"", "none", "arrow", "plus", "play"}, "sectionSample": {"", "true"}, "open": {"", "true"}}},
 
 	NodePublishedPageList: {Props: []string{"pageListLimit", "pageListOrder", "pageListHome", "pageListBadge", "pageListBadgePosition", "pageListEmpty"}},
@@ -192,7 +192,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeVideo: {Props: []string{"src", "poster", "loop", "autoplay", "ratio"},
 		Allowed: map[string][]string{"loop": {"", "true"}, "autoplay": {"", "true"}, "ratio": Ratios}},
 	NodeIcon:      {Required: []string{"name"}, Props: []string{"name", "size", "label"}},
-	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders", "lines", "lineColor"}, Allowed: map[string][]string{"lines": {"", "rows", "none"}, "header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
+	NodeTable:     {Container: true, Props: []string{"caption", "header", "rowHeaders", "lines", "lineColor", "captionPlacement", "captionAlign"}, Allowed: map[string][]string{"captionPlacement": {"", "above"}, "captionAlign": {"", "left", "right"}, "lines": {"", "rows", "none"}, "header": {"", "true"}, "rowHeaders": {"", "true"}}, Children: NodeTableRow},
 	NodeTableRow:  {Container: true, Parent: NodeTable, Children: NodeTableCell},
 	NodeTableCell: {Props: []string{"text", "rich", "align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}, Parent: NodeTableRow},
 	NodeSlideshow: {Container: true, Children: NodeSlide, Props: []string{"transition", "interval", "autoplay", "arrows", "dots", "arrowPlacement", "arrowAppearance", "indicatorStyle", "indicatorPlacement", "navigationTone", "loop", "arrowBackground", "arrowColor"},

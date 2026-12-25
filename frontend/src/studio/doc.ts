@@ -1903,6 +1903,7 @@ export const specs: Spec[] = [
         { value: "", label: "Solid triangle" }, { value: "arrow", label: "Thin arrow" }, { value: "plus", label: "Plus and minus" },
         { value: "play", label: "Play sign" }, { value: "none", label: "None" },
       ] },
+      { key: "toggleColor", label: "Toggle colour", kind: "color" },
     ],
     make: () => ({ type: "details", props: { summary: "More information" },
       children: [{ type: "paragraph", props: { text: "Add your expanded content here." } }] }),
@@ -2024,6 +2025,12 @@ export const specs: Spec[] = [
         { value: "", label: "Around every cell" }, { value: "rows", label: "Between rows only" }, { value: "none", label: "None" },
       ] },
       { key: "lineColor", label: "Line colour", kind: "color" },
+      { key: "captionPlacement", label: "Caption placement", kind: "select", options: [
+        { value: "", label: "Below the table" }, { value: "above", label: "Above the table" },
+      ] },
+      { key: "captionAlign", label: "Caption alignment", kind: "select", options: [
+        { value: "", label: "Centre" }, { value: "left", label: "Left" }, { value: "right", label: "Right" },
+      ] },
     ],
     make: () => ({
       type: "table",

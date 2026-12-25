@@ -70,10 +70,11 @@ older builds then reject the project rather than drop the setting.
   words of its link (up to 200 characters); `downloadSize: "hide"` and
   `downloadDate: "hide"` drop those details.
 - *Table lines.* `lines` (`rows`, `none`; empty is around every cell) and
-  `lineColor`, a palette token.
+  `lineColor`, a palette token. `captionPlacement: "above"` and `captionAlign`
+  (`left`, `right`; empty is centred) place its caption.
 - *Expandable section toggle.* `toggleStyle` (`fill`, `outline`) draws it as a
   button with the site-wide button defaults; `toggleMark` (`arrow`, `plus`,
-  `play`, `none`) replaces the triangle.
+  `play`, `none`) replaces the triangle; `toggleColor` is a palette token.
 - *Line lengths.* `textWrap` (`wrap`, `balance`) evens out the lines of a text.
 - *Mega panel placement.* `panelPlacement: "header"` opens a menu's Mega
   panels under the header around it instead of under the menu words;

@@ -12,6 +12,7 @@ func TestTableLinesClass(t *testing.T) {
 		"studiora-table-lines":               {"lineColor": "accent"},
 		"studiora-table-lines is-lines-rows": {"lines": "rows"},
 		"studiora-table-lines is-lines-none": {"lines": "none"},
+		"is-caption-above is-caption-left":   {"captionPlacement": "above", "captionAlign": "left"},
 	} {
 		if got := TableLinesClass(design.Node{Type: design.NodeTable, Props: props}); got != want {
 			t.Errorf("%v: %q, want %q", props, got, want)

@@ -144,6 +144,11 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeTable) {
 		// Core draws a 3px line under the header row.
 		b.WriteString(":root .wp-block-table thead { border-block-end-width: 1px; }\n")
+		small := ".875rem"
+		if _, ok := t.Size("small"); ok {
+			small = presetVar("font-size", "small")
+		}
+		b.WriteString(":root .wp-block-table > figcaption { margin-block: 0; padding-block-start: .5rem; font-size: " + small + "; text-align: center; }\n")
 	}
 	if usesType(d, design.NodeDetails) {
 		b.WriteString(":root .wp-block-details > summary + * { margin-block-start: .75rem; }\n")

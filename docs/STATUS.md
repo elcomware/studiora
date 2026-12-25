@@ -46,7 +46,9 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   keeps drawing. Words in a header or footer keep the Editor tab.
 - **Tables** take a line colour, and lines between rows only. An **expandable
   section** can open from a button, with a thin arrow, plus or play sign.
-  WordPress no longer thickens the line under a table header.
+  WordPress no longer thickens the line under a table header, and draws its
+  caption as static HTML does; a caption can sit above, left or right. Files
+  that share a name but not a type, a film and its poster, both import.
 - **Borders** can sit on chosen edges only.
 - **Words** inside a text can take another font, size or weight. The Editor tab
   now acts on the words selected on the page, and writing on the page keeps the
