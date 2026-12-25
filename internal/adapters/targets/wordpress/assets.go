@@ -188,6 +188,7 @@ type themeFeatures struct {
 	Anchors        bool // fallback anchors for dynamic blocks
 	Breadcrumbs    bool
 	Locales        bool // optional Polylang language switcher
+	PageLanguages  bool // the language and direction of each page
 	SEO            bool // native page metadata and sitemap integration
 	FAQ            bool // native Details mode and public structured data
 	VisitorList    bool
@@ -206,7 +207,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.PageLanguages || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -265,6 +266,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	}
 	if f.VisitorList {
 		b.WriteString("require get_theme_file_path( 'studiora-visitor-list.php' );\n")
+	}
+	if f.PageLanguages {
+		b.WriteString("require get_theme_file_path( 'studiora-page-language.php' );\n")
 	}
 	if f.Locales {
 		b.WriteString("require get_theme_file_path( 'studiora-locales.php' );\n")

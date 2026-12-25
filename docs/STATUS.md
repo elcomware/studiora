@@ -68,6 +68,9 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   mouse, the keyboard or a link to something inside. Without JavaScript they
   are expandable sections. Every style matched within a pixel in static HTML
   and a fresh WordPress at 1300 and 390 px, left to right and right to left.
+- **WordPress page languages:** an imported page shows its own language, reading
+  direction and, when it translates the home page, the home layout, without a
+  translation plugin. Before, Arabic pages followed the site's language.
 - On right-to-left pages, icons that point left or right turn round, slideshow
   chevrons point outwards and slideshow words read normally. A page version
   that reads the other way starts with its left and right settings mirrored.

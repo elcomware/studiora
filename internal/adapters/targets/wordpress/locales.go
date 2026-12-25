@@ -13,7 +13,12 @@ import (
 	"studiora/internal/ports"
 )
 
-const localeMeta = "_studiora_locale_identity"
+const (
+	localeMeta        = "_studiora_locale_identity"
+	pageLanguageMeta  = "_studiora_page_language"
+	pageDirectionMeta = "_studiora_page_direction"
+	pageHomeMeta      = "_studiora_page_home"
+)
 
 type portableLocalePage struct {
 	Identity string `json:"identity"`
@@ -34,8 +39,16 @@ var localeImporter []byte
 //go:embed locales-view.php
 var localeView []byte
 
+// The theme shows each imported page in its own language and reading direction,
+// which WordPress would otherwise take from the site's language.
+//
+//go:embed locales-page.php
+var localePage []byte
+
+func hasLocales(d *design.Document) bool { return d.Site != nil && len(d.Site.Locales) > 0 }
+
 func newLocalePlan(src ports.Source) *portableLocalePlan {
-	if src.Design.Site == nil || len(src.Design.Site.Locales) == 0 {
+	if !hasLocales(src.Design) {
 		return nil
 	}
 	p := &portableLocalePlan{
@@ -68,7 +81,17 @@ func (p *portableLocalePlan) add(src ports.Source, item *wxrItem, page design.Pa
 	// link URLs. If the importer reused a page by title+date alone, its GUID
 	// will be different and the handoff will not edit it.
 	item.GUID = portableOrigin + "/records/localized-page/" + identity
-	item.Meta = append(item.Meta, wxrMeta{Key: localeMeta, Value: wxrText{identity}})
+	direction := src.Design.PageDirection(page)
+	if direction == "" {
+		direction = "ltr"
+	}
+	item.Meta = append(item.Meta, wxrMeta{Key: localeMeta, Value: wxrText{identity}},
+		wxrMeta{Key: pageLanguageMeta, Value: wxrText{src.Design.PageLanguage(page)}},
+		wxrMeta{Key: pageDirectionMeta, Value: wxrText{direction}})
+	// A translated home page has the home page's layout, as in Static HTML.
+	if primary, ok := src.Design.Page(page.TranslationOf); ok && primary.Home && page.Template == "" {
+		item.Meta = append(item.Meta, wxrMeta{Key: pageHomeMeta, Value: wxrText{"1"}})
+	}
 	p.Pages = append(p.Pages, portableLocalePage{
 		Identity: identity, Language: strings.ToLower(src.Design.PageLanguage(page)),
 		Group: localeIdentity(src, root), Title: page.Title,
@@ -99,7 +122,9 @@ func (w *blockWriter) languageSwitcher(n design.Node) {
 const portableLocaleInstructions = `
 ## Optional: publish the authored languages with Polylang
 
-The content import above creates ordinary editable WordPress pages. Use
+The content import above creates ordinary editable WordPress pages, and the
+exported theme shows each in its own language and reading direction, and a
+translated home page in the layout of the home page. Use
 the language handoff below if you want native multilingual URLs and the
 theme language switcher. Back up an existing site and try this on staging.
 
