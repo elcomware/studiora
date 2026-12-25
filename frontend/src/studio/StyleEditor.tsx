@@ -338,7 +338,7 @@ function StyleControl(props: {
     case "percent":
       control = <input id={id} type="number" min="0" max="100" step="1" value={value}
         placeholder={props.inherited || stopPlaces[p.key] || (props.gradient ? "100" : "45")}
-        onChange={(e) => props.onChange(e.target.value)} />;
+        onChange={(e) => props.onChange(e.target.value && String(Math.min(100, Math.max(0, Math.round(Number(e.target.value))))))} />;
       break;
     case "declarations":
       return null; // Scoped CSS is authored in its own dialog, not as a text field.

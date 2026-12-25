@@ -12,12 +12,30 @@ const plain = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 export function normalizeMeasurement(value: string, kind: MeasurementKind): string {
   const trimmed = value.trim();
-  if (kind === "number" || kind === "angle" || kind === "turn" || kind === "integer" || !trimmed) return trimmed;
-  return trimmed.split(/\s+/).map((part) => {
+  // Degrees and whole numbers carry no unit in a design; a typed one is harmless.
+  if (kind === "angle" || kind === "turn") return trimmed.replace(/\s*(?:deg|°)$/i, "");
+  if (kind === "number" || kind === "integer" || !trimmed) return trimmed;
+  return trimmed.split(/\s+/).map((typed) => {
+    const part = typed.replace(/^(-?)\./, "$10.");
     if (!plain.test(part)) return part;
     const n = Number(part);
     return !Number.isFinite(n) ? part : n === 0 ? "0" : `${n}px`;
   }).join(" ");
+}
+
+const ranges = { angle: [-180, 180], turn: [0, 359], integer: [-9999, 9999] } as const;
+
+/** Whether a normalized value can be stored. A design with one bad value cannot
+ * be saved at all, so a field keeps an unfinished or mistyped one to itself.
+ * Names pass: they can be a token of the site or a word like auto. */
+export function acceptsMeasurement(value: string, kind: MeasurementKind): boolean {
+  if (!value) return true;
+  if (kind === "number") return /^\d(?:\.\d+)?$/.test(value);
+  if (kind === "angle" || kind === "turn" || kind === "integer") {
+    const [lower, upper] = ranges[kind];
+    return /^-?\d+$/.test(value) && Number(value) >= lower && Number(value) <= upper;
+  }
+  return value.split(/\s+/).every((part) => scalar.test(part) || /^[a-z]/i.test(part));
 }
 
 // Nudge numeric values in their current units. A step on a design token is
