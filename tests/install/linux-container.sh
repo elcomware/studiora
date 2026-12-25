@@ -3,7 +3,7 @@
 # distribution's own package manager, then edits, closes and reopens a project
 # in the native window.
 #
-#   linux-container.sh <image> <package file>
+#   [BUILD_TAGS=production,gtk3] linux-container.sh <image> <package file>
 #
 # A container shares the host's kernel and has no desktop session of its own,
 # so this proves dependencies, start-up and saving, not menus or graphics.
@@ -15,7 +15,7 @@ if [ "${1-}" != --inside ]; then
   root=$(mktemp -d)
   export XDG_CONFIG_HOME="$root/config" XDG_CACHE_HOME="$root/cache" STUDIORA_NATIVE_PROJECT_PARENT="$root/projects"
   mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
-  (cd "$repo" && GOCACHE=$(go env GOCACHE) go test -tags native_smoke -count=1 ./tests/native)
+  (cd "$repo" && GOCACHE=$(go env GOCACHE) go test -tags "native_smoke,${BUILD_TAGS:-production}" -count=1 ./tests/native)
   # WebKit makes its own sandbox, which a container's default profile forbids.
   exec docker run --rm --privileged --shm-size=1g \
     -v "$repo/tests:/tests:ro" -v "$package:/package/$(basename "$package"):ro" -v "$root:$root" \
