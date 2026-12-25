@@ -16,8 +16,8 @@
   --tool-gutter: clamp(14px, 2.5vw, 24px);
   inline-size: min(var(--tool-width), calc(100vw - 24px));
   max-inline-size: none;
-  max-block-size: min(820px, calc(100vh - 28px));
-  max-block-size: min(820px, calc(100dvh - 28px));
+  max-block-size: min(820px, calc(100vh - 28px - var(--window-bar, 0px)));
+  max-block-size: min(820px, calc(100dvh - 28px - var(--window-bar, 0px)));
   padding: 0;
   overflow: hidden;
   margin: auto;
@@ -31,18 +31,18 @@
 .modal.studio-tool-dialog[open] { display: flex; flex-direction: column; }
 /* A tabbed form is one workspace; the chosen pane must not resize it. */
 .modal.studio-tool-stable {
-  block-size: min(560px, calc(100vh - 28px));
-  block-size: min(560px, calc(100dvh - 28px));
+  block-size: min(560px, calc(100vh - 28px - var(--window-bar, 0px)));
+  block-size: min(560px, calc(100dvh - 28px - var(--window-bar, 0px)));
 }
 .studio-tool-stable .studio-tool-body { flex: 1 1 auto; scrollbar-gutter: stable; }
 
 .modal.studio-tool-settings.studio-tool-stable {
-  block-size: min(620px, calc(100vh - 28px));
-  block-size: min(620px, calc(100dvh - 28px));
+  block-size: min(620px, calc(100vh - 28px - var(--window-bar, 0px)));
+  block-size: min(620px, calc(100dvh - 28px - var(--window-bar, 0px)));
 }
 .modal.studio-tool-gallery.studio-tool-stable {
-  block-size: min(740px, calc(100vh - 28px));
-  block-size: min(740px, calc(100dvh - 28px));
+  block-size: min(740px, calc(100vh - 28px - var(--window-bar, 0px)));
+  block-size: min(740px, calc(100dvh - 28px - var(--window-bar, 0px)));
 }
 .studio-tool-body > button + .structure-tool { margin-block-start: 12px; }
 .tool-fields > p { margin: 0; }
@@ -209,7 +209,7 @@
 
 /* A short question (dialogs.tsx) */
 .modal.app-dialog:not(.studio-tool-dialog) { inline-size: min(440px, calc(100vw - 24px)); padding: 0; overflow: hidden; }
-.app-dialog-body { display: flex; gap: 14px; padding: 22px 24px 20px; max-block-size: calc(100vh - 110px); overflow: auto; }
+.app-dialog-body { display: flex; gap: 14px; padding: 22px 24px 20px; max-block-size: calc(100vh - 110px - var(--window-bar, 0px)); overflow: auto; }
 .app-dialog-words { flex: 1; display: grid; align-content: center; gap: 12px; min-inline-size: 0; }
 .app-dialog-words > p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
 .app-dialog-words strong { display: block; font-size: 15px; font-weight: 600; line-height: 1.4; letter-spacing: -.005em; }

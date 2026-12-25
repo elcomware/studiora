@@ -153,6 +153,49 @@ function Open-Studiora($App) {
   return $root
 }
 
+function Wait-WindowState($Root, [string] $State) {
+  $null = Wait-Until "a window that is $State" {
+    $Root.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState -eq $State
+  } 10
+}
+
+function Mouse-Button([int] $Flag) {
+  [Studiora.Keys]::mouse_event($Flag, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 60
+}
+
+# Studiora draws the window bar itself: its buttons, a double-click and a drag
+# must do what the Windows title bar did.
+function Test-WindowBar($App, $Root) {
+  $null = $keyboard.AppActivate($App.Id)
+  Invoke-Control (Find-Control $Root 'Maximise window' 'Button')
+  Wait-WindowState $Root 'Maximized'
+  Save-Screen 'windows-maximised'
+  Invoke-Control (Find-Control $Root 'Restore window' 'Button')
+  Wait-WindowState $Root 'Normal'
+  Start-Sleep -Milliseconds 800
+
+  $before = $Root.Current.BoundingRectangle
+  $x = [int]($before.X + $before.Width / 2); $y = [int]($before.Y + 18)
+  $null = [Studiora.Keys]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 200
+  Mouse-Button 2
+  foreach ($step in 1..8) { $null = [Studiora.Keys]::SetCursorPos($x + 5 * $step, $y + 3 * $step); Start-Sleep -Milliseconds 60 }
+  Mouse-Button 4
+  $null = Wait-Until 'a window that follows a drag of its bar' {
+    $now = $Root.Current.BoundingRectangle
+    ([Math]::Abs($now.X - $before.X - 40) -le 8) -and ([Math]::Abs($now.Y - $before.Y - 24) -le 8) -and ($now.Width -eq $before.Width)
+  } 10
+
+  foreach ($state in 'Maximized', 'Normal') {
+    Start-Sleep -Milliseconds 1200
+    $box = $Root.Current.BoundingRectangle
+    $null = [Studiora.Keys]::SetCursorPos([int]($box.X + $box.Width / 2), [int]($box.Y + 22)); Start-Sleep -Milliseconds 200
+    foreach ($flag in 2, 4, 2, 4) { Mouse-Button $flag }
+    Wait-WindowState $Root $state
+  }
+  Write-Output 'The window bar maximised, restored and moved the real window, by button, drag and double-click.'
+}
+
 function Close-Studiora($App) {
   if (!$App.CloseMainWindow() -or !$App.WaitForExit(25000)) {
     throw 'Normal installed Windows close did not finish'
@@ -166,6 +209,7 @@ $app = $null
 try {
   $app = Start-Process -FilePath $absolute -PassThru
   $root = Open-Studiora $app
+  Test-WindowBar $app $root
   Enter-Text $app (Find-Control $root 'Find an element' 'Edit') 'What we do'
   Invoke-Control (Find-Control $root 'Heading: What we do' 'Button')
   $editor = Find-Control $root 'Text' 'Edit'
@@ -195,7 +239,10 @@ try {
   $null = Wait-Until 'the exact saved edit reopened in the installed WebView2 Inspector' {
     (Read-Text $editor) -eq $proof
   }
-  Close-Studiora $app
+  # The second time, close with Studiora's own button.
+  Invoke-Control (Find-Control $root 'Close window' 'Button')
+  if (!$app.WaitForExit(25000)) { throw 'The window bar did not close the window' }
+  if ($app.ExitCode -ne 0) { throw "Window bar close exit code: $($app.ExitCode)" }
   Write-Output 'Installed Windows Studiora saved the complete real WebView2 keyboard edit, closed normally, and reopened the same heading.'
 } catch {
   Save-Screen 'windows-failure'

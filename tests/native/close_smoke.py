@@ -863,6 +863,10 @@ def main():
                     raise AssertionError(f"Native close lost queued keyboard text: {list(fixture_headings(final))!r}")
                 print("Native close accepted queued keyboard text after dispatch and saved the complete heading.", flush=True)
                 return
+            # Studiora draws its own close button. Find it first: reading the
+            # tree takes longer than the autosave that this check must beat.
+            button = wait(lambda n: n.name == "Close window" and n.getRoleName() in BUTTONS and visible(n),
+                          "Studiora's own close button") if "--window-button" in sys.argv[3:] else None
             d, window, event = close_target(app.pid)
             try:
                 focus_editor(editor, "Inspector heading editor")
@@ -895,8 +899,11 @@ def main():
                     before_close = json.loads(project.read_text())
                     if before_close["revision"] != baseline["revision"] or monotonic() - started >= 0.55:
                         raise AssertionError("The close fixture did not send its request before the normal autosave")
-                window.send_event(event, event_mask=0, propagate=False)
-                d.sync()
+                if button:
+                    click_control_at_visible_bounds(app.pid, button, "Close window")
+                else:
+                    window.send_event(event, event_mask=0, propagate=False)
+                    d.sync()
                 if fast:
                     print(f"Fast close sent with full text pending, disk revision {before_close['revision']}, "
                           f"{1000 * (monotonic() - started):.1f} ms after key burst.", flush=True)
@@ -915,7 +922,7 @@ def main():
                                      f"headings before close={list(fixture_headings(before_close))[:8]!r}; "
                                      f"headings after exit={list(fixture_headings(final))[:8]!r})")
             print(("Fast real keyboard input and " if fast else "") +
-                  "normal native WM_DELETE_WINDOW saved the entire pending heading before exit "
+                  f"{'the window bar close button' if button else 'normal native WM_DELETE_WINDOW'} saved the entire pending heading before exit "
                   f"(revision {before_close['revision']} → {final['revision']}).", flush=True)
         finally:
             if app.poll() is None:

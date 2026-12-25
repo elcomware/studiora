@@ -12,6 +12,7 @@ export default function DesktopProjectHeader(props: {
   const { text } = useText();
   return <header className="quickbar studio-project-bar">
     <div className="project-shortcuts">
+      <img className="window-mark" src={brandMark} alt="" height={16} />
       <button className="back" onClick={props.onBack} title={text("studio.backTip")}>{text("studio.back")}</button>
       <div className="project-editing-actions">{props.shortcuts}</div>
     </div>

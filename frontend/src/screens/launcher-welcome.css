@@ -161,7 +161,7 @@
   .launcher-hero-copy { gap: 6px; padding-block: 14px; }
   .launcher-hero .desk-kicker { display: none; }
   .launcher-starter strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .launcher-starter .starter-picture { inline-size: 100%; aspect-ratio: auto; block-size: clamp(48px, (100dvh - 420px) / 2, 11vw); }
-  .launcher-starter-grid[data-many] .starter-picture { block-size: clamp(48px, (100dvh - 452px) / 3, 7vw); }
-  .launcher-preview .starter-picture { aspect-ratio: auto; block-size: clamp(150px, 100dvh - 400px, 22.5vw); }
+  .launcher-starter .starter-picture { inline-size: 100%; aspect-ratio: auto; block-size: clamp(48px, (100dvh - var(--window-bar, 0px) - 420px) / 2, 11vw); }
+  .launcher-starter-grid[data-many] .starter-picture { block-size: clamp(48px, (100dvh - var(--window-bar, 0px) - 452px) / 3, 7vw); }
+  .launcher-preview .starter-picture { aspect-ratio: auto; block-size: clamp(150px, 100dvh - var(--window-bar, 0px) - 400px, 22.5vw); }
 }

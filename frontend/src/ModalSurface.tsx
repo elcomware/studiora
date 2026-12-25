@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { ModalWindowBar } from "./WindowBar";
 
 // The browser's modal stack makes the workspace inert and also lets a
 // confirmation sit on top of a tool dialog. No overlay-specific key trap.
@@ -56,6 +57,7 @@ export function ModalSurface(props: {
       }}
     >
       {props.children}
+      <ModalWindowBar />
     </dialog>
   );
 }

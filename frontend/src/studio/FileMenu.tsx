@@ -1,3 +1,4 @@
+import { ModalWindowBar } from "../WindowBar";
 import { useEffect, useRef, useState } from "react";
 import brandLogo from "../assets/studiora-logo.png";
 import { useText } from "../i18n/InterfaceLanguage";
@@ -109,6 +110,7 @@ export function FileMenu(props: {
         close.current();
       }}
     >
+      <ModalWindowBar />
       <div className="file-menu-body">
         <div className="file-backstage-sidebar">
           <div className="file-backstage-top">
