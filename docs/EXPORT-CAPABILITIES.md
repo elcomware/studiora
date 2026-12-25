@@ -6,6 +6,7 @@ Generated from the application registry. This describes the destination export, 
 
 | Feature | WordPress | Static HTML | WooCommerce | Drupal |
 | --- | --- | --- | --- | --- |
+| `container.filter` | emulated | native | emulated | none |
 | `container.grid` | emulated | native | emulated | none |
 | `element.dividerGallery` | emulated | native | emulated | none |
 | `element.inlineList` | emulated | native | emulated | none |
@@ -19,6 +20,7 @@ Generated from the application registry. This describes the destination export, 
 | `node.column` | native | native | native | none |
 | `node.columns` | native | native | native | none |
 | `node.common.anchor` | emulated | native | emulated | none |
+| `node.common.filterLabels` | emulated | native | emulated | none |
 | `node.contact-form` | companion (Studiora Contact) [≥6.6] | none | companion (Studiora Contact) [≥6.6] | none |
 | `node.content` | emulated | native | emulated | none |
 | `node.copyright` | emulated | native | emulated | none |
@@ -80,11 +82,14 @@ Generated from the application registry. This describes the destination export, 
 | `style.background` | emulated | native | emulated | none |
 | `style.backgroundAttachment` | emulated | native | emulated | none |
 | `style.backgroundImage` | emulated | native | emulated | none |
+| `style.backgroundInset` | emulated | native | emulated | none |
 | `style.backgroundOverlay` | emulated | native | emulated | none |
 | `style.backgroundOverlayOpacity` | emulated | native | emulated | none |
 | `style.backgroundPosition` | emulated | native | emulated | none |
+| `style.backgroundRepeat` | emulated | native | emulated | none |
 | `style.backgroundSize` | emulated | native | emulated | none |
 | `style.backgroundVideo` | emulated | native | emulated | none |
+| `style.backgroundWidth` | emulated | native | emulated | none |
 | `style.borderColor` | emulated | native | emulated | none |
 | `style.borderRadius` | emulated | native | emulated | none |
 | `style.borderSides` | emulated | native | emulated | none |
@@ -137,9 +142,12 @@ Generated from the application registry. This describes the destination export, 
 | `style.rotate` | emulated | native | emulated | none |
 | `style.rowGap` | emulated | native | emulated | none |
 | `style.shadow` | emulated | native | emulated | none |
+| `style.slideGap` | emulated | native | emulated | none |
+| `style.slidesShown` | emulated | native | emulated | none |
 | `style.textAlign` | emulated | native | emulated | none |
 | `style.textDecoration` | emulated | native | emulated | none |
 | `style.textTransform` | emulated | native | emulated | none |
+| `style.textWrap` | emulated | native | emulated | none |
 | `style.texture` | emulated | native | emulated | none |
 | `style.textureOpacity` | emulated | native | emulated | none |
 | `style.textureTone` | emulated | native | emulated | none |

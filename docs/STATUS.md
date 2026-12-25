@@ -26,7 +26,21 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Mega panels** can hold a heading, an introduction and an overview link, named
   groups, a line under each link and a captioned picture that opens a page, and
   can dim the page behind them. A click elsewhere closes the panel, so two never
-  overlap. A page outside the menu can name the page it belongs to.
+  overlap. A page outside the menu can name the page it belongs to. Panels can
+  open under the whole header, or span it.
+- **Columns** can make their cards one height, and each **border** edge takes its
+  own width. The same file uploaded twice is stored once.
+- **Slideshows** can show up to six slides at once, per screen size, with the
+  arrows above them and as words. **Background pictures** take a width of their
+  own, once or repeated, and a distance from an edge. **Tables** can head rows.
+- **Cards** in a group can carry labels, and visitors filter them with one button
+  per label. Without JavaScript every card stays visible.
+- **Buttons** can download a project file, or open it in a new tab. A **download
+  list** takes words of its own per file, hides size or date, and has no
+  bullets. Both matched in static HTML and a fresh WordPress, where the file is
+  imported to the Media Library.
+- **Lines** of a heading can be balanced. Menu items share one middle line, and
+  see-through "Previous" and "Next" keep their text size.
 - **Borders** can sit on chosen edges only.
 - **Words** inside a text can take another font, size or weight. The Editor tab
   now acts on the words selected on the page, and writing on the page keeps the
@@ -53,6 +67,7 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   (`frontend/e2e/outline-types.spec.ts`, Chromium).
 - **Number fields** keep a value a design cannot store, say what to type instead
   and take typed degree signs, so one slip no longer stops saving.
+- **Page addresses** keep accented letters as plain ones ("Écume" is `ecume`).
 - **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
   bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 )
@@ -25,7 +26,9 @@ func styleOptions(preview bool) stylecss.Options {
 	}}
 }
 
-func styleClass(n design.Node) string { return stylecss.Class(n) }
+func styleClass(n design.Node) string {
+	return strings.TrimSpace(stylecss.Class(n) + " " + cardfilter.Class(n))
+}
 
 // nodeRules writes the rule of every styled node in the document once.
 func nodeRules(b *strings.Builder, d *design.Document, preview bool) {

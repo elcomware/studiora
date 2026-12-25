@@ -80,3 +80,43 @@ func TestDownloadNodeRequiresSchemaTenAndCannotSmuggleOtherInputs(t *testing.T) 
 		t.Fatalf("download node removal downgraded schema: %#v", next)
 	}
 }
+
+func TestDownloadButtonHasOneDestinationAndAManagedFile(t *testing.T) {
+	button := func(props map[string]string) error {
+		d := load(t, "simple")
+		props["text"] = "Get it"
+		d.Pages[0].Nodes = append(d.Pages[0].Nodes, Node{Type: NodeButton, Props: props})
+		doc := d.ForWrite()
+		if !doc.UsesDownloadLists() || doc.Schema != AuthoringControlsSchemaVersion {
+			t.Errorf("%v: schema %d does not protect the file", props, doc.Schema)
+		}
+		return doc.Validate()
+	}
+	if err := button(map[string]string{"download": "guide.pdf", "downloadOpen": "true"}); err != nil {
+		t.Error(err)
+	}
+	for _, bad := range []map[string]string{
+		{"download": "../guide.pdf"}, {"download": "guide.exe"}, {"download": "guide.pdf", "url": "https://example.com"},
+		{"download": "guide.pdf", "downloadOpen": "yes"},
+	} {
+		if button(bad) == nil {
+			t.Errorf("accepted %v", bad)
+		}
+	}
+}
+
+func TestDownloadLabelsStandInForFileNames(t *testing.T) {
+	list := func(labels string) Node {
+		return Node{Type: NodeDownloadList, Props: map[string]string{"downloadLabels": labels}}
+	}
+	n := list(`{"guide.pdf":"Season guide"}`)
+	if n.DownloadLabel("guide.pdf") != "Season guide" || n.DownloadLabel("map.png") != "map.png" {
+		t.Error("a file shows the wrong words")
+	}
+	for _, bad := range []string{`[]`, `{"guide.pdf":""}`, `{"../x.pdf":"No"}`, `{"guide.pdf":3}`, `{"guide.pdf":"a\nb"}`,
+		`{"guide.pdf":"` + strings.Repeat("a", 201) + `"}`} {
+		if _, err := list(bad).DownloadLabels(); !errors.Is(err, ErrDownloadLabels) {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+}

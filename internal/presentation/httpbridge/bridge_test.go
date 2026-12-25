@@ -72,3 +72,13 @@ func TestCalls(t *testing.T) {
 		t.Fatalf("get: %d", rec.Code)
 	}
 }
+
+func TestLargeCallsPassUpToTheVideoLimit(t *testing.T) {
+	b := New(&Svc{})
+	if rec := call(t, b, "Echo", `[{"a":"`+strings.Repeat("x", 9<<20)+`","b":1},2]`); rec.Code != http.StatusOK {
+		t.Errorf("a 9 MB call = %d", rec.Code)
+	}
+	if rec := call(t, b, "Plain", strings.Repeat(" ", maxCall+1)); rec.Code != http.StatusRequestEntityTooLarge || !strings.Contains(rec.Body.String(), "too large") {
+		t.Errorf("an oversized call = %d %s", rec.Code, rec.Body)
+	}
+}

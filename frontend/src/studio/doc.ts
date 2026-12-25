@@ -312,12 +312,14 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
     else {
       props[key] = value;
       // The button always links to one destination.
-      if (node.type === "button" && key === "page") delete props.url;
-      if (node.type === "button" && key === "url") delete props.page;
+      if (node.type === "button") for (const other of buttonLinks) if (other !== key && buttonLinks.includes(key)) delete props[other];
     }
+    if (node.type === "button" && !props.download) delete props.downloadOpen;
     return { ...node, props };
   });
 }
+
+const buttonLinks = ["page", "url", "download"];
 
 export const MAX_LIST_LEVELS = 6;
 
@@ -581,7 +583,9 @@ export function insertNear(doc: Doc, selected: string, fallback: string, node: D
 export function slugify(s: string): string {
   return s
     .toLowerCase()
+    .replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss")
     .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
@@ -1659,6 +1663,7 @@ export const specs: Spec[] = [
       { key: "text", label: "Label", kind: "text", required: true },
       { key: "page", label: "Links to page", kind: "page" },
       { key: "url", label: "…or URL", kind: "url" },
+      { key: "download", label: "…or download", kind: "text" },
       { key: "style", label: "Style", kind: "select", options: opts("", "fill:Filled", "outline:Outline", "text:Text link") },
     ],
     make: () => ({ type: "button", props: { text: "Learn more", url: "#" } }),
@@ -1734,6 +1739,9 @@ export const specs: Spec[] = [
         { value: "", label: "Colour only" }, { value: "line", label: "Line underneath" }, { value: "bold", label: "Bold" },
       ] },
       { key: "activeColor", label: "Active item colour", kind: "color" },
+      { key: "panelPlacement", label: "Mega panels open", kind: "select", options: [
+        { value: "", label: "Under the menu words" }, { value: "header", label: "Under the header" }, { value: "window", label: "Under the header, full width" },
+      ] },
       { key: "panelBackdrop", label: "Behind a Mega panel", kind: "select", options: [
         { value: "", label: "Unchanged" }, { value: "dim", label: "Dim the page" },
       ] },
@@ -1965,6 +1973,15 @@ export const specs: Spec[] = [
       {
         key: "header",
         label: "First row is a header",
+        kind: "select",
+        options: [
+          { value: "", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
+      {
+        key: "rowHeaders",
+        label: "First column is a header",
         kind: "select",
         options: [
           { value: "", label: "No" },

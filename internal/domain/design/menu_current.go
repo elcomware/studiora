@@ -27,5 +27,17 @@ func (d Document) MenuCurrentSections(items []MenuItem) map[string]int {
 			return false
 		})
 	}
+	for _, page := range d.Pages {
+		if _, listed := sections[page.ID]; !listed || page.BelongsTo == "" {
+			continue
+		}
+		// The section it belongs to need not list the page.
+		for i, top := range items {
+			if top.Page == page.BelongsTo && top.Anchor == "" {
+				sections[page.ID] = i
+				break
+			}
+		}
+	}
 	return sections
 }

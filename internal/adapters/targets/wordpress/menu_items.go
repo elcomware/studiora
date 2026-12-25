@@ -68,6 +68,11 @@ func (w *blockWriter) menuBranch(items []design.MenuItem, top, mega bool) {
 // megaSections writes an introduction and each link group as a nested submenu,
 // so visitors, the block editor and other themes still get plain core links.
 func (w *blockWriter) megaSections(it design.MenuItem) {
+	// The item itself marks the current page, not the panel's own copies of it.
+	copied := ""
+	if w.menuCurrent != nil {
+		copied = menuElsewhereClass
+	}
 	panel := it.Panel
 	if panel == nil {
 		panel = &design.MenuPanel{}
@@ -77,11 +82,11 @@ func (w *blockWriter) megaSections(it design.MenuItem) {
 		if title == "" {
 			title = it.Label
 		}
-		attrs := menuAttrs(title, w.menuURL(it), panel.Intro, stylecss.MegaIntro)
+		attrs := menuAttrs(title, w.menuURL(it), panel.Intro, stylecss.MegaIntro, copied)
 		if panel.Link == "" {
 			w.void("navigation-link", attrs)
 		} else {
-			w.submenu(attrs, func() { w.void("navigation-link", menuAttrs(panel.Link, w.menuURL(it), "")) })
+			w.submenu(attrs, func() { w.void("navigation-link", menuAttrs(panel.Link, w.menuURL(it), "", copied)) })
 		}
 	}
 	for _, group := range it.PanelGroups() {
@@ -92,7 +97,7 @@ func (w *blockWriter) megaSections(it design.MenuItem) {
 		w.submenu(menuAttrs(title, "", "", stylecss.MegaGroup, untitled), func() { w.menuBranch(group.Items, false, false) })
 	}
 	if art := panelArtworkClass(it); art != "" && panel.Caption != "" {
-		w.void("navigation-link", menuAttrs(panel.Caption, w.menuURL(it.CaptionTarget()), "", stylecss.MegaFeature, art))
+		w.void("navigation-link", menuAttrs(panel.Caption, w.menuURL(it.CaptionTarget()), "", stylecss.MegaFeature, art, copied))
 	}
 }
 
@@ -117,6 +122,9 @@ func menuPanelCSS(d *design.Document) string {
 			stylecss.MegaSectionsCSS(megaSelectors) +
 			megaSelectors.Panel + "::after { grid-column: auto !important; aspect-ratio: 4 / 3 !important; }\n" +
 			"@media (min-width: 600px) {\n  :root " + megaBarList + " > .has-child." + stylecss.MegaSections + " > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container { inset-inline: max(1rem, calc((100% - var(--wp--style--global--wide-size, 1200px)) / 2)); padding: 1.5rem; }\n}\n"
+	}
+	if d.PlacesPanelsUnderHeader() {
+		css += "@media (min-width: 600px) {\n" + stylecss.MegaPlaceCSS(megaBarList+" > .has-child", " > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container", "var(--wp--style--global--wide-size, 1200px)") + "}\n"
 	}
 	if d.DimsBehindPanels() {
 		css += "@media (min-width: 600px) {\n" + stylecss.MegaDimCSS(megaSelectors) + "}\n"

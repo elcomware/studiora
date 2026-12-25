@@ -28,7 +28,7 @@ const (
 	// Content, batch S3
 	NodeList            NodeType = "list"          // children must be list-item nodes; props: ordered, start, marker
 	NodeListItem        NodeType = "list-item"     // props: text, rich
-	NodeDownloadList    NodeType = "download-list" // props: downloadSelection
+	NodeDownloadList    NodeType = "download-list" // props: downloadSelection, downloadLabels, downloadSize, downloadDate
 	NodeDescriptionList NodeType = "description-list"
 	NodeDescriptionItem NodeType = "description-item"
 	NodeDetails         NodeType = "details"    // native disclosure; props: summary, open; children: content
@@ -113,7 +113,8 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "galleryColumns", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "galleryColumns", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns", "filterCards", "filterAll"}, Allowed: map[string][]string{
+		"filterCards":             {"", "true"},
 		"imageTextLayout":         imageTextLayouts,
 		"imageTextTreatment":      imageTextBehindOptions["imageTextTreatment"],
 		"imageTextOpacity":        imageTextBehindOptions["imageTextOpacity"],
@@ -135,16 +136,16 @@ var Vocabulary = map[NodeType]Spec{
 		"alignItems":              alignItemsValues,
 		"containerWidth":          containerWidthValues,
 	}},
-	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns", "tabletColumns"}, Allowed: map[string][]string{"alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs", "scroll"}, "tabletColumns": {"", "stack"}}},
+	NodeColumns:          {Container: true, Children: NodeColumn, Props: []string{"gap", "alignItems", "containerWidth", "columnSeparators", "mobileColumns", "tabletColumns", "cardHeights"}, Allowed: map[string][]string{"cardHeights": {"", "equal"}, "alignItems": alignItemsValues, "containerWidth": containerWidthValues, "columnSeparators": {"", "true"}, "mobileColumns": {"", "keep", "pairs", "scroll"}, "tabletColumns": {"", "stack"}}},
 	NodeColumn:           {Container: true, Parent: NodeColumns, Props: []string{"width"}},
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
-	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "text", "page", "pageAnchor", "url", "style"}, Allowed: map[string][]string{"labelIconPosition": {"", "end", "edge"}, "style": {"", "fill", "outline", "text"}}},
+	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "text", "page", "pageAnchor", "url", "download", "downloadOpen", "style"}, Allowed: map[string][]string{"downloadOpen": {"", "true"}, "labelIconPosition": {"", "end", "edge"}, "style": {"", "fill", "outline", "text"}}},
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
-	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor", "panelBackdrop", "itemGap"}, Allowed: map[string][]string{
+	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor", "panelBackdrop", "panelPlacement", "itemGap"}, Allowed: map[string][]string{
 		"menuDisplay": {"", "resources"},
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
@@ -157,6 +158,9 @@ var Vocabulary = map[NodeType]Spec{
 		"activeStyle": {"", "line", "bold"},
 		// panelBackdrop dims the page behind an open Mega panel.
 		"panelBackdrop": {"", "dim"},
+		// panelPlacement hangs Mega panels from the header around the menu
+		// instead of the menu words; "window" also makes them as wide.
+		"panelPlacement": {"", "header", "window"},
 	}},
 	NodeSiteLogo:    {Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},
@@ -170,7 +174,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps", "stepLayout", "visitorSearch", "visitorCategories", "visitorInitials", "visitorBatch"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}, "stepLayout": {"", "horizontal"}, "visitorSearch": {"", "true"}, "visitorCategories": {"", "true"}, "visitorInitials": {"", "true"}},
 		Children: NodeListItem},
 	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState", "richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL", "visitorCategoryKey", "visitorCategoryLabel"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
-	NodeDownloadList: {Props: []string{"downloadSelection"}},
+	NodeDownloadList: {Props: []string{"downloadSelection", "downloadLabels", "downloadSize", "downloadDate"}, Allowed: map[string][]string{"downloadSize": {"", "hide"}, "downloadDate": {"", "hide"}}},
 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
 	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,
@@ -197,8 +201,8 @@ var Vocabulary = map[NodeType]Spec{
 			"autoplay":        {"", "true"},
 			"arrows":          {"", "hide"},
 			"dots":            {"", "hide"},
-			"arrowPlacement":  {"", "edge-top", "edge-bottom", "top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end"},
-			"arrowAppearance": {"", "arrow", "plain", "none"},
+			"arrowPlacement":  {"", "edge-top", "edge-bottom", "top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end", "above-start", "above-center", "above-end"},
+			"arrowAppearance": {"", "arrow", "plain", "words", "none"},
 			"indicatorStyle":  {"", "dashes", "lines", "numbers", "fraction", "none"},
 			// indicatorPlacement: "" is centred at the bottom of the slide.
 			"indicatorPlacement": {"", "bottom-start", "bottom-end", "top-start", "top-center", "top-end", "below"},
@@ -245,7 +249,7 @@ var PostTemplates = []string{"single", "archive"}
 
 // CommonProps are content properties every node accepts (S6b): anchor
 // gives the element an id that links ("#anchor", a menu item) jump to.
-var CommonProps = []string{"anchor"}
+var CommonProps = []string{"anchor", "filterLabels"}
 
 // SocialServices are the profiles a social-link may point to. "link" is
 // any other site; "mail" takes a mailto: address.

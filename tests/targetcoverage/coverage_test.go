@@ -60,6 +60,11 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"backgroundImage":          {"https://example.com/wall.png", `background-image: url("https://example.com/wall.png")`},
 		"backgroundSize":           {"contain", "background-size: contain"},
 		"backgroundPosition":       {"bottom", "background-position: bottom"},
+		"backgroundWidth":          {"430px", "background-size: 430px auto"},
+		"backgroundRepeat":         {"no-repeat", "background-repeat: no-repeat"},
+		"backgroundInset":          {"24px", "background-position: right 24px center"},
+		"slidesShown":              {"3", "--slides: 3"},
+		"slideGap":                 {"24px", "--slide-gap: 24px"},
 		"padding":                  {"7px 11px", "padding: 7px 11px"},
 		"margin":                   {"13px 17px", "margin: 13px 17px"},
 		"paddingTop":               {"2px", "padding-top: 2px"},
@@ -94,6 +99,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"letterSpacing":            {"2px", "letter-spacing: 2px"},
 		"borderSides":              {"bottom", "border-width: 0 0 1px 0"},
 		"textDecoration":           {"underline", "text-decoration: underline"},
+		"textWrap":                 {"balance", "text-wrap: balance"},
 		"textTransform":            {"uppercase", "text-transform: uppercase"},
 		"textAlign":                {"right", "text-align: right"},
 		"position":                 {"relative", "position: relative"},
@@ -157,6 +163,8 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 						} else {
 							props[field] = s.value
 						}
+					case "backgroundWidth", "backgroundRepeat", "backgroundInset":
+						props["backgroundImage"], props["backgroundPosition"] = "https://example.com/wall.png", "right"
 					case "backgroundOverlay", "backgroundOverlayOpacity":
 						props = map[string]string{"backgroundOverlay": src.Design.Tokens.Base.Text, "backgroundOverlayOpacity": "45"}
 					case "textureOpacity":
@@ -169,10 +177,15 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 						node.Type = design.NodeImage
 						props["src"], props["alt"] = "https://example.com/kiln.png", "Kiln"
 					}
+					if design.SlideshowStyleProp(field) {
+						node.Type = design.NodeSlideshow
+						node.Children = []design.Node{{Type: design.NodeSlide}, {Type: design.NodeSlide}}
+					}
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
-					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
+					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || field == "textWrap" || design.SlideshowStyleProp(field) ||
+						field == "backgroundWidth" || field == "backgroundRepeat" || field == "backgroundInset" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
 						*src.Design = src.Design.ForWrite()
 					}
 					out := compile(t, target, src)

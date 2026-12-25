@@ -13,6 +13,8 @@ const dividerFallbackNote = "Dividers use native Separator or Spacer blocks. Cen
 
 const richListEditingNote = "Details become editable core blocks inside native list items. In WordPress, the normal inserter cannot add another detail Group to those items; add new rich items in Studiora."
 
+const cardFilterEditingNote = "The generated theme adds the filter buttons to the editable native group. Labels are class names on its blocks; change them in Studiora and export again."
+
 const visitorListEditingNote = "The generated theme adds the visitor controls to the editable native list. Manage the list’s control settings and category labels in Studiora."
 
 const publishedPageListOmission = "The published-page list is not included in WordPress or WooCommerce output. Use Static HTML for this collection."
@@ -26,6 +28,7 @@ func capabilities() []ports.Capability {
 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
 		{Feature: "element.listColumns", Support: ports.CapabilityEmulated, Note: "Native lists remain editable. The exported theme carries their responsive columns through CSS."},
 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
+		{Feature: "container.filter", Support: ports.CapabilityEmulated, Note: cardFilterEditingNote},
 		{Feature: "style.rowGap", Support: ports.CapabilityEmulated, Note: "The theme carries vertical grid spacing as CSS between stacked, editable Groups."},
 		{Feature: "style.columnGap", Support: ports.CapabilityEmulated, Note: "Grid cells export in one vertical stack, so their horizontal gap has no visible effect."},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityEmulated, Note: dividerFallbackNote},

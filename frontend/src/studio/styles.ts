@@ -76,12 +76,23 @@ export const styleSections: {
     ],
   },
   {
+    // Schema 28, slideshows only (design.SlideshowStyleProp).
+    label: "Slides in view", icon: "slides", tab: "layout",
+    props: [
+      { key: "slidesShown", label: "Slides at once", kind: "enum", values: ["1", "2", "3", "4", "5", "6"] },
+      { key: "slideGap", label: "Space between slides", kind: "length" },
+    ],
+  },
+  {
     label: "Background", icon: "background", tab: "appearance",
     props: [
       { key: "background", label: "Colour", kind: "color" },
       { key: "backgroundImage", label: "Image", kind: "image" },
       { key: "backgroundSize", label: "Image size", kind: "enum", values: ["cover", "contain", "auto"] },
-      { key: "backgroundPosition", label: "Image position", kind: "enum", values: ["center", "top", "bottom", "left", "right"] },
+      { key: "backgroundWidth", label: "Image width", kind: "length" },
+      { key: "backgroundRepeat", label: "Repeat the image", kind: "enum", values: ["no-repeat", "repeat", "repeat-x", "repeat-y"] },
+      { key: "backgroundPosition", label: "Image position", kind: "enum", values: imagePositions },
+      { key: "backgroundInset", label: "Distance from that edge", kind: "length" },
     ],
   },
   {
@@ -100,6 +111,7 @@ export const styleSections: {
       { key: "letterSpacing", label: "Letter spacing", kind: "length" },
       { key: "textTransform", label: "Case", kind: "enum", values: ["none", "uppercase", "lowercase", "capitalize"] },
       { key: "textDecoration", label: "Underline", kind: "enum", values: ["none", "underline"] },
+      { key: "textWrap", label: "Line lengths", kind: "enum", values: ["wrap", "balance"] },
       { key: "textAlign", label: "Alignment", kind: "enum", values: ["left", "center", "right"] },
     ],
   },
@@ -114,9 +126,9 @@ export const styleSections: {
   {
     label: "Border", icon: "border", tab: "appearance",
     props: [
-      { key: "borderWidth", label: "Width", kind: "length" },
+      { key: "borderWidth", label: "Width", kind: "box" },
       { key: "borderStyle", label: "Style", kind: "enum", values: ["none", "solid", "dashed", "dotted"] },
-      { key: "borderSides", label: "Edges", kind: "enum", values: ["top", "right", "bottom", "left", "top bottom"] },
+      { key: "borderSides", label: "Edges", kind: "enum", values: ["all", "top", "right", "bottom", "left", "top bottom"] },
       { key: "borderColor", label: "Colour", kind: "color" },
       { key: "borderRadius", label: "Corners", kind: "box" },
     ],

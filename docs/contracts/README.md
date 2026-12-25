@@ -60,6 +60,38 @@ older builds then reject the project rather than drop the setting.
 - *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
   between top-level items.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
+  `cardHeights: "equal"` makes the only element of each column as tall as the
+  row.
+- *Download button.* A button's `download` names one project file instead of
+  a `page` or `url`; `downloadOpen: "true"` opens it in a new tab. WordPress
+  carries it on published pages only; the exported theme adds the attribute
+  that saves the file.
+- *Download list.* `downloadLabels` is a JSON object from file name to the
+  words of its link (up to 200 characters); `downloadSize: "hide"` and
+  `downloadDate: "hide"` drop those details.
+- *Line lengths.* `textWrap` (`wrap`, `balance`) evens out the lines of a text.
+- *Mega panel placement.* `panelPlacement: "header"` opens a menu's Mega
+  panels under the header around it instead of under the menu words;
+  `"window"` also makes them as wide as that header, with their columns kept
+  to the wide width. A menu outside a header keeps the usual place.
+- *Slides in view.* `slidesShown` (`1` to `6`) and `slideGap` (a length) are
+  style props of a `slideshow` only, per device. Several slides never fade,
+  Next stops when the last slide enters, and the controls go when all fit.
+  `arrowPlacement` also takes `above-start`, `above-center` and `above-end`,
+  and `arrowAppearance: "words"` writes Previous and Next in the page language.
+- *Background picture.* `backgroundWidth` (a length, over `backgroundSize`),
+  `backgroundRepeat` (`no-repeat`, `repeat`, `repeat-x`, `repeat-y`), corners in
+  `backgroundPosition`, and `backgroundInset`, the distance from the edges it
+  names. They shape the picture, not a texture or gradient over it.
+- *Border edges.* `borderSides: "all"` brings back every edge, and
+  `borderWidth` takes one to four values, like padding.
+- *Filter by label.* A `group` with `filterCards: "true"` gives visitors one
+  button per label of its direct children, plus a first button (`filterAll`,
+  or the page language's word). Any node may carry `filterLabels`: up to 8
+  plain labels of 40 characters, separated by commas. Buttons need two
+  different labels. Labels travel as class names; the generated script draws
+  the buttons, so without it everything stays visible, and an element without
+  a label is never hidden.
 - *Regions.* `tokens.regionGap` is the space between header, page and footer.
 - *Icons.* Names added after the first 22 (`firstIcons` in `icons.go`).
 - *Gradients.* `gradientType` (`linear`, `radial`), a middle colour
@@ -226,6 +258,7 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `fontWeight` | `100` … `900` |
 | `lineHeight` | unitless number |
 | `textDecoration` | `none` `underline` (schema 28) |
+| `textWrap` | `wrap` `balance` (schema 28) |
 | `textTransform` | `none` `uppercase` `lowercase` `capitalize` |
 | `textAlign` | `left` `center` `right` |
 | `hidden` | `true` `false` (hide the node, usually per device) |

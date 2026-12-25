@@ -223,9 +223,18 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 	count := len(n.Children)
 	_, arrows, indicators := n.SlideshowNavigation()
 	previous, next := "‹", "›"
+	previousName, nextName := "Previous slide", "Next slide"
 	if arrows == "arrow" {
 		previous, next = "←", "→"
 	}
+	if arrows == "words" {
+		previous, next = slideshow.Words(r.doc.PageLanguage(r.pageCur))
+		previousName, nextName = previous, next
+	}
+	// Beside other slides, a slide's own arrows would repeat across the row;
+	// it scrolls without script, and the canvas shows the script's pair.
+	several := n.ShowsSeveralSlides()
+	hasArrows := count > 1 && n.Prop("arrows") != "hide" && arrows != "none"
 	ids := make([]string, count)
 	for i, slide := range n.Children {
 		ids[i] = r.nodeAnchor(slide)
@@ -241,22 +250,25 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 		r.w("<div%s id=\"%s\" role=\"group\" aria-roledescription=\"slide\" aria-label=\"%d of %d\"%s>\n",
 			classAttr("slide", styleClass(c), backgroundVideoClass(slideVideo)), esc(ids[i]), i+1, count, r.mark(fmt.Sprintf("%s/%d", np, i)))
 		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
-		if count > 1 && n.Prop("arrows") != "hide" && arrows != "none" {
+		if hasArrows && !several {
 			// Without script each slide links to its own neighbours, so
 			// Previous and Next are right on every slide. A slideshow that
 			// stops at its ends has no way past them.
 			loop := n.Prop("loop") != "false"
 			if loop || i > 0 {
-				r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"Previous slide\"><span aria-hidden=\"true\">%s</span></a>", esc(ids[(i+count-1)%count]), previous)
+				r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"%s\"><span aria-hidden=\"true\">%s</span></a>", esc(ids[(i+count-1)%count]), previousName, previous)
 			}
 			if loop || i < count-1 {
-				r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"Next slide\"><span aria-hidden=\"true\">%s</span></a>\n", esc(ids[(i+1)%count]), next)
+				r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"%s\"><span aria-hidden=\"true\">%s</span></a>\n", esc(ids[(i+1)%count]), nextName, next)
 			}
 		}
 		r.writeBackgroundVideo(slideVideo)
 		r.w("</div>\n")
 	}
 	r.w("</div>")
+	if hasArrows && several && r.src.Preview {
+		r.w("<span class=\"slideshow-arrow slideshow-prev\" aria-hidden=\"true\"><span>%s</span></span><span class=\"slideshow-arrow slideshow-next\" aria-hidden=\"true\"><span>%s</span></span>", previous, next)
+	}
 	if indicators == "fraction" {
 		// The counter needs the script to follow the slides; the canvas,
 		// which has none, shows how it will look.

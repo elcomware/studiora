@@ -133,7 +133,7 @@ var cssName = map[string]string{
 	"borderRadius": "border-radius", "boxWidth": "width", "boxHeight": "height",
 	"minHeight": "min-height", "maxHeight": "max-height", "minWidth": "min-width", "maxWidth": "max-width",
 	"fontSize": "font-size", "fontFamily": "font-family", "fontWeight": "font-weight",
-	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform", "textDecoration": "text-decoration",
+	"lineHeight": "line-height", "letterSpacing": "letter-spacing", "textTransform": "text-transform", "textDecoration": "text-decoration", "textWrap": "text-wrap",
 	"textAlign": "text-align",
 	"position":  "position", "offsetTop": "top", "offsetRight": "right",
 	"offsetBottom": "bottom", "offsetLeft": "left", "zIndex": "z-index",
@@ -186,6 +186,10 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			out = append(out, "--menu-active: "+o.Vars.Color(v))
 		case "arrowColor":
 			out = append(out, "--arrow-color: "+o.Vars.Color(v))
+		case "slidesShown":
+			out = append(out, "--slides: "+v)
+		case "slideGap":
+			out = append(out, "--slide-gap: "+v)
 		case "imageFit":
 			out = append(out, "object-fit: "+v)
 		case "imagePosition":

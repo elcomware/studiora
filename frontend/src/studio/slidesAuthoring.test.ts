@@ -25,6 +25,15 @@ it("offers authored text and image as slide names; content goes only into the ch
   expect(editSlide(added.doc, show, owner, 1, "up")).toBeNull();
 });
 
+it("starts a new slide with its neighbour's height, padding and alignment, not its background", () => {
+  const doc = fixture();
+  doc.pages![0].nodes![0].children![1].props = { minHeight: "20rem", "minHeight@mobile": "12rem", textAlign: "left", paddingX: "2rem", background: "accent" };
+  const added = editSlide(doc, show, getNode(doc, show)!, 1, "add")!;
+  expect(getNode(added.doc, added.path)?.props).toEqual({ minHeight: "20rem", "minHeight@mobile": "12rem", textAlign: "left", paddingX: "2rem" });
+  const plain = editSlide(doc, show, getNode(doc, show)!, 0, "add")!;
+  expect(getNode(plain.doc, plain.path)?.props).toEqual({ minHeight: "50vh" });
+});
+
 it("adds, duplicates, reorders and removes slides while keeping one slide and preserving authored media", () => {
   let doc = fixture();
   const edit = (index: number, action: Parameters<typeof editSlide>[4]) => {

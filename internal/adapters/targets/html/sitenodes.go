@@ -136,7 +136,7 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 		classes = append(classes, "submenu-click")
 	}
 	if mega {
-		classes = append(classes, "studiora-mega-menu")
+		classes = append(classes, "studiora-mega-menu", stylecss.MegaPlaceClass(n))
 		if n.Prop("panelBackdrop") == "dim" {
 			classes = append(classes, stylecss.MegaDim)
 		}

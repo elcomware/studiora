@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -188,17 +189,19 @@ type themeFeatures struct {
 	SEO            bool // native page metadata and sitemap integration
 	FAQ            bool // native Details mode and public structured data
 	VisitorList    bool
+	CardFilter     bool
 	PricingBilling bool
 	ToTop          bool // the back-to-top button (R2), printed in the footer
 	Site           siteThemeFiles
 	Videos         themeVideos
 	ImageHooks     string
 	PhoneScroll    bool
+	Downloads      bool
 	MenuActive     string // marks the current page in menus (menu_active.go)
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -210,7 +213,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling {
+	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
@@ -223,6 +226,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		}
 		if f.Consent {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-consent', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, consent.Script, version)
+		}
+		if f.CardFilter {
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-card-filter', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, cardfilter.Script, version)
 		}
 		if f.PricingBilling {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-pricing-billing', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, pricingBillingStyle, version)
@@ -254,6 +260,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	b.WriteString(f.ImageHooks)
 	if f.PhoneScroll {
 		b.WriteString(phoneColumnsPHP)
+	}
+	if f.Downloads {
+		b.WriteString(downloadButtonPHP)
 	}
 	if f.MenuActive != "" {
 		b.WriteString(f.MenuActive)

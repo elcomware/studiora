@@ -23,3 +23,17 @@ func (n Node) SlideshowNavigation() (placement, appearance, indicators string) {
 	}
 	return valid("arrowPlacement"), valid("arrowAppearance"), valid("indicatorStyle")
 }
+
+// SlideshowStyleProp reports a style property only a slideshow can take.
+func SlideshowStyleProp(base string) bool { return base == "slidesShown" || base == "slideGap" }
+
+// ShowsSeveralSlides reports a slideshow with more than one slide in view at
+// some screen size. Such a row slides; it cannot fade.
+func (n Node) ShowsSeveralSlides() bool {
+	for key, value := range n.Props {
+		if base, _ := SplitProp(key); n.Type == NodeSlideshow && base == "slidesShown" && value != "" && value != "1" {
+			return true
+		}
+	}
+	return false
+}

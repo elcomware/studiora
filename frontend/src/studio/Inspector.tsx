@@ -4,6 +4,8 @@ import SlideEditing from "./SlideEditing";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
+import { CardFilterFields } from "./CardFilterFields";
+import { DownloadButtonField, DownloadListFields } from "./DownloadFields";
 import { allowsInlineList } from "./listLayout";
 import { applyListItemDetails } from "./listItemDetailsEdit";
 import { InlineListField } from "./InlineListField";
@@ -67,7 +69,6 @@ import { inlineTextTypes } from "./TextWriting";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
-const DownloadPicker = lazy(() => import("./DownloadPicker"));
 const SiteIdentity = lazy(() => import("./panels").then((panels) => ({ default: panels.SiteIdentity })));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
@@ -119,7 +120,6 @@ export default function NodeInspector(props: {
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
-  const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
   const [detailsRequest, setDetailsRequest] = useState<{ path: string; snapshot: DNode }>();
   const [visitors, setVisitors] = useState<{ path: string; snapshot: DNode }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
@@ -162,8 +162,9 @@ export default function NodeInspector(props: {
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
-    !(resourceMenu && ["activeStyle", "activeColor", "panelBackdrop", "orientation", "overlay", "itemGap", "submenu"].includes(field.key)) &&
+    !(resourceMenu && ["activeStyle", "activeColor", "panelBackdrop", "panelPlacement", "orientation", "overlay", "itemGap", "submenu"].includes(field.key)) &&
     !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
+    !(node.type === "menu" && field.key === "panelPlacement" && node.props?.submenu !== "mega") &&
     field.key !== "captionFixedBackground" &&
     // Dimensions sizes a photo per device; an older single width stays editable.
     !(ready.boxStyles && node.type === "image" && field.key === "width" && !node.props?.width) &&
@@ -219,6 +220,8 @@ export default function NodeInspector(props: {
       if (!latest || !sameNode(getNode(latest, path), node)) return;
       props.onChange(setProp(setProp(latest, path, "page", page), path, "pageAnchor", anchor));
     }} />
+  ) : node.type === "button" && f.key === "download" ? (
+    <DownloadButtonField key={`${path}:download`} label={caption(f.label)} dir={props.projectDir} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
   ) : f.key === "captionTone" ? (() => {
     const tone = node.props?.captionTone ?? "";
     const fixed = node.props?.captionFixedBackground ?? "";
@@ -370,6 +373,17 @@ export default function NodeInspector(props: {
           if (current && getNode(current, path) === node) props.onChange(setProp(current, path, "tabletColumns", value));
         }}
       />
+      <FieldControl
+        field={{ key: "cardHeights", kind: "select", label: locale === "fr" ? "Hauteur des cartes" : "Card heights", options: locale === "fr"
+          ? [{ value: "", label: "Selon le contenu" }, { value: "equal", label: "Toutes comme la plus haute" }]
+          : [{ value: "", label: "As tall as their content" }, { value: "equal", label: "All as tall as the tallest" }] }}
+        doc={doc}
+        value={node.props?.cardHeights ?? ""}
+        onChange={value => {
+          const current = props.latestDoc();
+          if (current && getNode(current, path) === node) props.onChange(setProp(current, path, "cardHeights", value));
+        }}
+      />
     </div>
   );
   const labels = {
@@ -481,6 +495,7 @@ export default function NodeInspector(props: {
         )}
         {node.type === "site-title" && <Suspense fallback={null}><SiteIdentity doc={doc} onChange={props.onChange} /></Suspense>}
         {contentFields.map(renderField)}
+        <CardFilterFields key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
           gap={node.props?.labelIconGap ?? ""} size={node.props?.labelIconSize ?? ""} button={node.type === "button"}
@@ -492,18 +507,8 @@ export default function NodeInspector(props: {
         {node.type === "published-page-list" && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
           <PublishedPageListFields node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
         </Suspense>}
-        {node.type === "download-list" && <div className="field compact">
-          <p className="muted small">{caption("Choose which project files appear in this list.")}</p>
-          <button type="button" onClick={() => {
-            const raw = node.props?.downloadSelection ?? "";
-            let names: string[] = [];
-            try {
-              const saved = JSON.parse(raw || "[]");
-              if (Array.isArray(saved)) names = saved.filter((name): name is string => typeof name === "string");
-            } catch { /* The backend only saves arrays; let the author repair legacy/invalid local state. */ }
-            setDownloadRequest({ raw, names });
-          }}><Icon name="export" size={15} /> {caption("Choose downloads")}</button>
-        </div>}
+        {node.type === "download-list" && <DownloadListFields key={`${path}:downloads`} dir={props.projectDir} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />}
+        {node.type === "slideshow" && <p className="muted small">{text("studio.slideshowElsewhere")}</p>}
         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
         {(node.type === "list" || node.type === "list-item" && parent?.type === "list") && (
           <div className="field compact"><button type="button" className="btn small" aria-haspopup="dialog" onClick={() => setVisitors({path, snapshot:node})}>
@@ -554,17 +559,6 @@ export default function NodeInspector(props: {
             if (!next) return false;
             setDetailsRequest(undefined);
             if (next !== latest) props.onChange(next, path);
-            return true;
-          }} />
-      </Suspense>}
-      {downloadRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
-        <DownloadPicker dir={props.projectDir} initial={downloadRequest.names} onClose={() => setDownloadRequest(undefined)}
-          onApply={(names) => {
-            const current = props.latestDoc(), target = current && getNode(current, path);
-            if (!current || target?.type !== "download-list" || (target.props?.downloadSelection ?? "") !== downloadRequest.raw) return false;
-            const next = names.length ? JSON.stringify(names) : "";
-            if (next !== downloadRequest.raw) props.onChange(setProp(current, path, "downloadSelection", next), path);
-            setDownloadRequest(undefined);
             return true;
           }} />
       </Suspense>}
@@ -678,15 +672,16 @@ export default function NodeInspector(props: {
           ↓
         </button>
         {s?.container && (
-          <button disabled={node.type === "description-item"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
+          <button disabled={node.type === "description-item"} aria-expanded={adding === "inside"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
-        <button disabled={fixedGridCell || fixedDefinition} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
+        <button disabled={fixedGridCell || fixedDefinition} aria-expanded={adding === "after"} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
         {node.props?.gridCell !== "true" && node.type !== "slide" && !fixedDefinition && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
           {text("history.delete")}
         </button>}
       </div>
       {adding && (
-        <div className="palette" role="menu">
+        // The list opens at the foot of a long panel: bring it into view.
+        <div key={adding} className="palette" role="menu" ref={list => list?.scrollIntoView({ block: "nearest" })}>
           {choices.map((c) => (
             <button key={c.type} role="menuitem" onClick={() => add(c.type)}>
               {caption(c.label)}

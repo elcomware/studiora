@@ -70,11 +70,16 @@ type StyleProp struct {
 // StyleProps is the complete set of style properties. Targets must
 // compile each one or report it in their compatibility check.
 var StyleProps = map[string]StyleProp{
-	"background":         {Kind: KindColor},
-	"color":              {Kind: KindColor},
-	"backgroundImage":    {Kind: KindImage},
-	"backgroundSize":     {Kind: KindEnum, Values: []string{"cover", "contain", "auto"}},
-	"backgroundPosition": {Kind: KindEnum, Values: []string{"center", "top", "bottom", "left", "right"}},
+	"background":      {Kind: KindColor},
+	"color":           {Kind: KindColor},
+	"backgroundImage": {Kind: KindImage},
+	"backgroundSize":  {Kind: KindEnum, Values: []string{"cover", "contain", "auto"}},
+	// Schema 28: the corners, a width of the author's own (it wins over
+	// backgroundSize), repeating, and the distance from the named edges.
+	"backgroundPosition": {Kind: KindEnum, Values: []string{"center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"}},
+	"backgroundWidth":    {Kind: KindLength},
+	"backgroundInset":    {Kind: KindLength},
+	"backgroundRepeat":   {Kind: KindEnum, Values: []string{"no-repeat", "repeat", "repeat-x", "repeat-y"}},
 	"padding":            {Kind: KindBox},
 	"margin":             {Kind: KindBox, Auto: true},
 	"paddingTop":         {Kind: KindSpacing},
@@ -89,10 +94,12 @@ var StyleProps = map[string]StyleProp{
 	"marginLeft":         {Kind: KindSpacing, Auto: true},
 	"marginX":            {Kind: KindSpacing, Auto: true},
 	"marginY":            {Kind: KindSpacing, Auto: true},
-	"borderWidth":        {Kind: KindLength},
-	"borderStyle":        {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
-	// Schema 28: the edges that carry the border; every edge when empty.
-	"borderSides":  {Kind: KindEnum, Values: []string{"top", "right", "bottom", "left", "top bottom"}},
+	// One width, or up to four like padding (schema 28).
+	"borderWidth": {Kind: KindBox},
+	"borderStyle": {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
+	// Schema 28: the edges that carry the border; every edge when empty, and
+	// "all" undoes the edges a site default or a smaller screen chose.
+	"borderSides":  {Kind: KindEnum, Values: []string{"all", "top", "right", "bottom", "left", "top bottom"}},
 	"borderColor":  {Kind: KindColor},
 	"borderRadius": {Kind: KindBox},
 	"shadow":       {Kind: KindEnum, Values: []string{"none", "small", "medium", "large"}},
@@ -113,7 +120,9 @@ var StyleProps = map[string]StyleProp{
 	"textTransform": {Kind: KindEnum, Values: []string{"none", "uppercase", "lowercase", "capitalize"}},
 	// Schema 28: underline or not, mostly for buttons and links.
 	"textDecoration": {Kind: KindEnum, Values: []string{"none", "underline"}},
-	"textAlign":      {Kind: KindEnum, Values: []string{"left", "center", "right"}},
+	// Schema 28: lines of about the same length, for headings.
+	"textWrap":  {Kind: KindEnum, Values: []string{"wrap", "balance"}},
+	"textAlign": {Kind: KindEnum, Values: []string{"left", "center", "right"}},
 	// hidden hides the node, usually per device: "hidden@desktop": "true".
 	"hidden":    {Kind: KindEnum, Values: []string{"true", "false"}},
 	"position":  {Kind: KindEnum, Values: []string{"static", "relative", "absolute", "sticky", "fixed"}},
@@ -122,7 +131,10 @@ var StyleProps = map[string]StyleProp{
 	"zIndex":      {Kind: KindStack},
 	"advancedCss": {Kind: KindDeclarations},
 	// Image framing (schema 28, image_frame.go): how a photo fills its box.
-	"imageFit":      {Kind: KindEnum, Values: []string{"cover", "contain", "fill"}},
+	"imageFit": {Kind: KindEnum, Values: []string{"cover", "contain", "fill"}},
+	// Schema 28, slideshows only: how many slides show at once, and the space between.
+	"slidesShown":   {Kind: KindEnum, Values: []string{"1", "2", "3", "4", "5", "6"}},
+	"slideGap":      {Kind: KindLength},
 	"imageRatio":    {Kind: KindEnum, Values: []string{"natural", "1:1", "4:3", "3:2", "16:9", "21:9", "3:4", "2:3", "9:16"}},
 	"imagePosition": {Kind: KindEnum, Values: []string{"center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"}},
 	// S5: region depth (atlas Effects, Texture, Fixed/Scroll, Video).
@@ -446,6 +458,10 @@ func (v *validator) checkStyleMap(path string, m map[string]string) {
 		}
 		if ImageFrameProp(base) {
 			v.add(path, "%s is allowed only on individual images", base)
+			continue
+		}
+		if SlideshowStyleProp(base) {
+			v.add(path, "%s is allowed only on individual slideshows", base)
 			continue
 		}
 		if needsAuthoringControls(base, m[k]) && v.doc.Schema < AuthoringControlsSchemaVersion {

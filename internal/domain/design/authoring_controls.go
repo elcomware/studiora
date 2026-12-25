@@ -8,7 +8,8 @@ import "strings"
 
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
-	return value != "" && (ImageFrameProp(base) || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
+	return value != "" && (ImageFrameProp(base) || SlideshowStyleProp(base) || base == "backgroundWidth" || base == "backgroundInset" || base == "backgroundRepeat" ||
+		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || base == "textWrap" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -21,22 +22,25 @@ func propsNeedAuthoringControls(props map[string]string) bool {
 }
 
 func (n Node) usesAuthoringControls() bool {
-	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) ||
+	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) || n.Prop("filterLabels") != "" ||
 		n.Prop("labelIconGap") != "" || n.Prop("labelIconSize") != "" || newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
 		return true
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+		return n.Prop("pageAnchor") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+	case NodeDownloadList:
+		return n.Prop("downloadLabels") != "" || n.Prop("downloadSize") != "" || n.Prop("downloadDate") != ""
 	case NodeColumns:
-		return n.StacksOnTablets()
+		return n.StacksOnTablets() || n.Prop("cardHeights") != ""
 	case NodeGroup:
-		return n.Prop("galleryColumns") != ""
+		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != ""
 	case NodeMenu:
-		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
+		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
-			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""
+			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != "" ||
+			n.Prop("arrowAppearance") == "words" || strings.HasPrefix(n.Prop("arrowPlacement"), "above-")
 	}
 	return false
 }
@@ -79,6 +83,15 @@ func (n Node) StacksOnTablets() bool {
 	return n.Type == NodeColumns && n.Prop("tabletColumns") == "stack"
 }
 
+// LevelsCards reports a row whose columns each hold one card, all as tall as
+// the tallest.
+func (n Node) LevelsCards() bool {
+	return n.Type == NodeColumns && n.Prop("cardHeights") == "equal"
+}
+
+// LevelsCards reports whether any row in the design does.
+func (d Document) LevelsCards() bool { return d.anyDesignNode(Node.LevelsCards, false) }
+
 // StacksOnTablets reports whether any row in the design does.
 func (d Document) StacksOnTablets() bool {
 	return d.anyDesignNode(Node.StacksOnTablets, false)
@@ -104,6 +117,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 			}
 		}
 	}
+	v.cardFilter(path, n)
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
 		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)
 	}

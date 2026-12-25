@@ -2,8 +2,8 @@ import type { DNode } from "./doc";
 import { styleKey, type Device, type InspectorTab } from "./styles";
 
 const noTypography = new Set(["image", "video", "site-logo", "post-image", "icon", "separator", "spacer", "social-link", "social-links"]);
-const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textDecoration", "textAlign"]);
-const backgroundLayers = new Set(["backgroundImage", "backgroundSize", "backgroundPosition", "backgroundOverlay", "backgroundOverlayOpacity", "gradientType", "gradientFrom", "gradientFromStop", "gradientVia", "gradientViaStop", "gradientTo", "gradientToStop", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundAttachment"]);
+const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textDecoration", "textWrap", "textAlign"]);
+const backgroundLayers = new Set(["backgroundImage", "backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundOverlay", "backgroundOverlayOpacity", "gradientType", "gradientFrom", "gradientFromStop", "gradientVia", "gradientViaStop", "gradientTo", "gradientToStop", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundAttachment"]);
 const imageFrame = new Set(["imageFit", "imageRatio", "imagePosition"]);
 const boxLayers = new Set(["group", "columns", "column", "table", "slideshow", "slide", "area", "part", "content", "menu", "list", "post-list"]);
 // Intersection of HTML SupportsBackgroundVideo and WordPress backgroundVideoBlock.
@@ -21,6 +21,7 @@ export function supportsInspectorStyle(node: DNode, key: string): boolean {
   if (key === "boxWidth" && type === "column") return false;
   if (key === "backgroundVideo") return backgroundVideo.has(type);
   if (imageFrame.has(key)) return type === "image";
+  if (key === "slidesShown" || key === "slideGap") return type === "slideshow";
   if (backgroundLayers.has(key)) return boxLayers.has(type);
   if (typography.has(key)) return (type === "icon" && key === "color") || hasInspectorTypography(type);
   return true;

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/totop"
@@ -146,6 +147,9 @@ func customCSS(d *design.Document) string {
 	}
 	if usesNode(d, design.Node.TextButton) {
 		b.WriteString(textButtonCSS)
+	}
+	if d.FiltersCards() {
+		b.WriteString(cardfilter.CSS)
 	}
 	b.WriteString(menuPanelCSS(d))
 	if d.MarksActiveMenuItems() {
@@ -293,7 +297,7 @@ func styleIssues(src ports.Source) []design.Issue {
 // classed adds a node's style class to a block's attributes and returns it
 // for the saved markup ("" when the node has no style).
 func classed(n design.Node, attrs map[string]any) string {
-	c := stylecss.Class(n)
+	c := strings.TrimSpace(join(stylecss.Class(n), cardfilter.Class(n)))
 	if c == "" {
 		return ""
 	}

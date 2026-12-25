@@ -1,0 +1,8 @@
+.studiora-filter-buttons { display: flex; flex-wrap: wrap; gap: .5rem; flex: 0 0 100%; grid-column: 1 / -1; max-inline-size: 100%; }
+.studiora-filter-buttons > * {
+  box-sizing: border-box; padding: .45em 1em; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); border-radius: 4px;
+  background: none; color: inherit; font: inherit; cursor: pointer;
+}
+.studiora-filter-buttons > [aria-pressed="true"] { border-color: currentColor; background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: inset 0 0 0 1px currentColor; }
+.studiora-filter-buttons > :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.studiora-filter > [data-studiora-filtered] { display: none !important; }

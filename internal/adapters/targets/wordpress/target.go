@@ -12,6 +12,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -115,9 +116,20 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 							Message: "Only published page downloads in the portable site content install the list and attachments; drafts, theme regions and live preview do not publish them."})
 					}
 				}
+				if name, opens := n.DownloadButton(); name != "" {
+					if !portablePage {
+						out = append(out, design.Issue{Disposition: "omitted", Path: np, Code: "download-button-published-content-only",
+							Message: "Only buttons on published pages carry their file, in the portable site content. Drafts, theme regions and live preview leave this button out."})
+					} else if !opens {
+						out = append(out, design.Issue{Path: np, Code: "download-button-theme-runtime", Message: downloadButtonNote})
+					}
+				}
 				if n.ResourceMenu() {
 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+				}
+				if n.FiltersCards() {
+					out = append(out, design.Issue{Path: np, Code: "card-filter-theme-runtime", Message: cardFilterEditingNote})
 				}
 				if _, visitors := n.VisitorListOptions(); visitors {
 					out = append(out, design.Issue{Path: np, Code: "visitor-list-theme-runtime", Message: visitorListEditingNote})
@@ -337,6 +349,8 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
+		CardFilter:  d.FiltersCards(),
+		Downloads:   usesNode(d, design.Node.SavesDownload),
 		VisitorList: usesNode(d, func(n design.Node) bool { _, active := n.VisitorListOptions(); return active }),
 		PricingBilling: usesNode(d, func(n design.Node) bool {
 			p, active := n.Pricing()
@@ -349,6 +363,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	if f.FAQ {
 		put("studiora-faq.php", faqView)
+	}
+	if f.CardFilter {
+		put(cardfilter.Script, []byte(cardfilter.JS))
 	}
 	if f.VisitorList {
 		put(visitorlist.Script, []byte(visitorlist.JS))

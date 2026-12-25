@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/domain/design"
 	"studiora/internal/ports"
@@ -139,7 +140,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 		design.NodeDownloadList: {
 			design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["vocabulary-map.png"]`}},
 			[]string{`<ul class="studiora-download-list"`, `href="downloads/vocabulary-map.png" download`, "PNG"},
-			[]string{"<!-- wp:list -->", "<!-- wp:list-item -->", `download="vocabulary-map.png"`, "PNG"},
+			[]string{`<!-- wp:list {"className":"studiora-download-list"} -->`, "<!-- wp:list-item -->", `download="vocabulary-map.png"`, "PNG"},
 		},
 		design.NodeList: {
 			design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7"}, Children: []design.Node{item}},
@@ -426,7 +427,7 @@ func TestEveryCommonPropIsCompiledOrReported(t *testing.T) {
 		t.Run(target.Info().ID, func(t *testing.T) {
 			for _, field := range design.CommonProps {
 				t.Run(field, func(t *testing.T) {
-					if field != "anchor" {
+					if field != "anchor" && field != "filterLabels" {
 						t.Fatal("design common prop needs a rendered sample or exact Compatibility assertion")
 					}
 					for _, scope := range []string{"page", "part", "template"} {
@@ -451,12 +452,19 @@ func TestEveryCommonPropIsCompiledOrReported(t *testing.T) {
 							if reportedNode(target, src, nodePath, field) {
 								return
 							}
+							*src.Design = src.Design.ForWrite()
 							out := compile(t, target, src)
 							markup := compiledPage(t, target, out, src.Slug)
 							if isBlockTheme(out, src.Slug) && wpFile != "" {
 								markup = string(out.files[path.Join(src.Slug, wpFile)])
 							}
 							idAttribute := regexp.MustCompile(`<section\b[^>]*\sid=["']` + regexp.QuoteMeta(id) + `["'][^>]*>`)
+							if field == "filterLabels" {
+								if class := cardfilter.Class(group); !strings.Contains(markup, class) && !reported(target, src, nodePath, field) {
+									t.Errorf("%s neither wrote %s as a class at %s nor reported the field", target.Info().ID, field, nodePath)
+								}
+								return
+							}
 							if count := len(idAttribute.FindAllString(markup, -1)); count != 1 && !reported(target, src, nodePath, field) {
 								t.Errorf("%s neither wrote %s as id=%q on the authored section at %s nor reported the field (found %d)", target.Info().ID, field, id, nodePath, count)
 							}
