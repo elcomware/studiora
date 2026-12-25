@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { hexToHsl, hexToRgb, hslToHex, normalColour, normalHex, opacityOf, rgbToHex, withOpacity, type ColourChannels } from "./customColour";
 import "./precision-colour.css";
@@ -19,12 +19,13 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const focusField = () => requestAnimationFrame(() => field.current?.focus());
   const selected = normalColour(value ?? "");
   const initial = selected?.slice(0, 7) ?? "#243347";
   const helpId = id + "-values";
   const selectedId = id + "-selected";
   const [open, setOpen] = useState(false);
+  // Focus as the panel appears: a frame later, someone may have moved on.
+  useLayoutEffect(() => { if (open) field.current?.focus(); }, [open]);
   const [format, setFormat] = useState<Format>("HEX");
   const [draft, setDraft] = useState(initial);
   const [parts, setParts] = useState<ColourChannels>(() => channels("RGB", initial));
@@ -48,7 +49,6 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     setSwatch(initial);
     setOpacity(String(opacityOf(selected ?? "")));
     setOpen(true);
-    focusField();
   }
   function fill(hex: string, next = format) {
     setSwatch(hex);
