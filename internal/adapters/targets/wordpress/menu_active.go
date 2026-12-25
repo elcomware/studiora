@@ -45,7 +45,7 @@ func menuActivePHP(d *design.Document) string {
 // only for links that carry a post ID, which a theme cannot know in advance.
 const menuActiveFilter = `function studiora_mark_current_menu_item( $html, $block ) {
 	$url = $block['attrs']['url'] ?? '';
-	if ( '' === $url || str_contains( $url, '#' ) || ! ( is_front_page() || is_singular() ) ) {
+	if ( '' === $url || str_contains( $url, '#' ) || str_contains( $block['attrs']['className'] ?? '', '` + menuElsewhereClass + `' ) || ! ( is_front_page() || is_singular() ) ) {
 		return $html;
 	}
 	$path = static fn( $address ) => trailingslashit( (string) wp_parse_url( $address, PHP_URL_PATH ) );

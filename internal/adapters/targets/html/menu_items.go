@@ -7,6 +7,23 @@ import (
 	"studiora/internal/domain/design"
 )
 
+// topMenu writes a menu's first level, which decides where a page is current.
+func (r *renderer) topMenu(id string, items []design.MenuItem, gap string, click, mega bool) {
+	if len(items) == 0 {
+		return
+	}
+	attr := ""
+	if gap != "" {
+		attr = styleAttr([]string{"gap:" + gap})
+	}
+	r.w("<ul%s>", attr)
+	for i, it := range items {
+		r.menuSection = i
+		r.menuItem(menuAt(id, i), it, click, mega)
+	}
+	r.w("</ul>")
+}
+
 // menuItems writes the items of the menu or item at a place; first is the
 // index of the first one there, because a panel lists its items in groups.
 func (r *renderer) menuItems(parent string, first int, items []design.MenuItem, click, mega bool) {
@@ -31,6 +48,9 @@ func (r *renderer) menuTarget(it design.MenuItem) (href, current string) {
 			return r.exactPageHref(p) + "#" + it.Anchor, ""
 		}
 		return "#", ""
+	}
+	if section, listed := r.menuCurrent[it.Page]; listed && section != r.menuSection {
+		return r.pageHref(it.Page), ""
 	}
 	if p, ok := r.linkedPage(it.Page); ok {
 		if p.ID == r.pageCur.ID {
@@ -93,7 +113,7 @@ func (r *renderer) menuItem(at string, it design.MenuItem, click, mega bool) {
 	if strings.HasPrefix(strings.ToLower(r.doc.PageLanguage(r.pageCur)), "fr") {
 		name = "Sous-menu : " + it.Label
 	}
-	r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true">▾</span></summary>`, esc(name))
+	r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true"></span></summary>`, esc(name))
 	r.megaPanel(at, it, sections != "")
 	r.w("</details></li>")
 }
@@ -200,7 +220,8 @@ func menuPanelCSS(d *design.Document) string {
 		// On the canvas a panel opens right under its item, so leave room for the
 		// line; the padding keeps the pointer on the item across that gap.
 		css += ".menu-active-line .menu-bar > ul > .has-studiora-mega:has(> .studiora-mega-panel) { padding-block-end: .4rem; }\n" +
-			".menu.menu-active-line .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel { margin-block-start: .4rem; }\n"
+			".menu.menu-active-line .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel { margin-block-start: .4rem; }\n" +
+			".menu-active-line:not(.is-vertical) .menu-bar > ul > li:not(.has-studiora-mega):has(> ul) { padding-block-end: .4rem; margin-block-end: -.4rem; }\n"
 	}
 	if d.DimsBehindPanels() {
 		css += stylecss.MegaDimCSS(megaSelectors)

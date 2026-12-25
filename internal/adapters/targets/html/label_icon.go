@@ -12,6 +12,8 @@ const labelIconCSS = `
 .studiora-label-icon > :is(svg, img) { inline-size: 100%; block-size: 100%; object-fit: contain; }
 .studiora-label-icon.is-start { margin-inline-end: .42em; }
 .studiora-label-icon.is-end { margin-inline-start: .42em; }
+.button:has(> .studiora-label-icon.is-edge) { display: inline-flex; justify-content: space-between; align-items: center; }
+.studiora-label-icon.is-edge { flex: none; }
 `
 
 func (r *renderer) labelArtwork(n design.Node) string {
@@ -38,8 +40,24 @@ func (r *renderer) labelWithIcon(n design.Node, label string) string {
 	if r.src.Preview {
 		label = `<span data-studiora-label-copy>` + label + "</span>"
 	}
-	if n.Prop("labelIconPosition") == "end" {
-		return label + `<span class="studiora-label-icon is-end" aria-hidden="true">` + artwork + "</span>"
+	switch n.Prop("labelIconPosition") {
+	case "end", "edge":
+		class := "studiora-label-icon is-end"
+		if n.Prop("labelIconPosition") == "edge" {
+			class += " is-edge"
+		}
+		return label + `<span class="` + class + `"` + iconStyle(n, "margin-inline-start") + ` aria-hidden="true">` + artwork + "</span>"
 	}
-	return `<span class="studiora-label-icon is-start" aria-hidden="true">` + artwork + "</span>" + label
+	return `<span class="studiora-label-icon is-start"` + iconStyle(n, "margin-inline-end") + ` aria-hidden="true">` + artwork + "</span>" + label
+}
+
+func iconStyle(n design.Node, side string) string {
+	var style []string
+	if gap := n.Prop("labelIconGap"); gap != "" {
+		style = append(style, side+":"+gap)
+	}
+	if size := n.Prop("labelIconSize"); size != "" {
+		style = append(style, "inline-size:"+size, "block-size:"+size)
+	}
+	return styleAttr(style)
 }

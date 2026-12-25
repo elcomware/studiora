@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import { removePage, updatePage, type Doc } from "./doc";
-import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuModel";
+import { appendPageToMenu, menuParents, pageMenuPlacements, pageMenuSections } from "./pageMenuModel";
 
 function fixture(): Doc {
   const doc = JSON.parse(simpleJSON) as Doc;
@@ -18,6 +18,16 @@ function fixture(): Doc {
 }
 
 describe("place a page in navigation", () => {
+  it("names the pages whose sections hold a page", () => {
+    const doc = fixture();
+    const inside = [{ label: "Selected projects", page: "projects" }];
+    doc.menus!.push({ id: "top", name: "Top", items: [
+      { label: "Home", page: "home", items: inside }, { label: "Contact", page: "contact", items: inside },
+      { label: "Elsewhere", url: "#", items: inside }, { label: "Selected projects", page: "projects" },
+    ] });
+    expect(pageMenuSections(doc, "projects")).toEqual(["home", "contact"]);
+  });
+
   it("appends a page link at top level and leaves every existing item intact", () => {
     const doc = fixture();
     const next = appendPageToMenu(doc, "projects", "main", []);

@@ -30,11 +30,13 @@ import {
   issuesAt,
   moveTo,
   type MovePosition,
+  partRefs,
   postTemplate,
   parentOf,
   parsePath,
   remove,
   removePage,
+  templateFor,
   sameNode,
   setProp,
   spec,
@@ -1210,17 +1212,19 @@ export function Studio(props: StudioProps) {
     setSelected("");
   }, [setSelected]);
 
+  const openPage = useCallback((next: { doc: Doc; id: string }) => {
+    edit(next.doc, "");
+    setPageFilter("");
+    setPageId(next.id);
+    setPostViewState("");
+  }, [edit]);
   const createPage = useCallback(async () => {
     if (!docRef.current) return;
     const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
     const latest = docRef.current;
     if (!title || !latest) return;
-    const result = addPage(latest, title);
-    edit(result.doc, "");
-    setPageFilter("");
-    setPageId(result.id);
-    setPostViewState("");
-  }, [edit, text]);
+    openPage(addPage(latest, title));
+  }, [openPage, text]);
 
   const [listStyleRequest, setListStyleRequest] = useState<{ path: string; original: DNode; selected: string } | null>(null);
   const openListStyles = useCallback((path: string) => {
@@ -1270,6 +1274,12 @@ export function Studio(props: StudioProps) {
       openTemplateGallery: () => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined }),
       edit,
       addPage: createPage,
+      duplicatePage: async () => {
+        const { duplicatePage } = await import("./pageCopies");
+        const latest = docRef.current, source = latest?.pages?.find((item) => item.id === page?.id);
+        const copy = latest && source && duplicatePage(latest, source.id, text("studio.pageCopyName", { name: source.title }));
+        if (copy) openPage(copy);
+      },
       deletePage: async () => {
         if (!page || page.home) return;
         const protectedByTray = (latest: Doc) => {
@@ -1342,10 +1352,13 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
+  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
 
-  // The Structure panel follows the selection into the header and footer.
-  const regions = doc?.parts?.filter((part) => (part.area === "header" || part.area === "footer") && part.nodes?.length) ?? [];
+  // The Structure panel follows the selection into the header and footer the
+  // open page shows.
+  const shownRefs = partRefs((doc && (postView ? postTemplate(doc, postView) : templateFor(doc, page)))?.nodes);
+  const regions = doc?.parts?.filter((part) => (part.area === "header" || part.area === "footer") && part.nodes?.length &&
+    (shownRefs.includes(part.id) || selected.startsWith(`part:${part.id}/`))) ?? [];
   const shownPart = regions.find((part) => selected.startsWith(`part:${part.id}/`));
   const shownNodes = shownPart ? shownPart.nodes : page?.nodes;
 
@@ -2086,7 +2099,7 @@ export function Studio(props: StudioProps) {
                   onApply={(next) => { edit(next, ""); setTool(null); }} />
               </Suspense>
             ) : tool.panel === "page-settings" ? (
-              page && <PageSettings doc={doc} pageId={page.id} projectId={ws.manifest.id} latest={() => docRef.current} onChange={edit} />
+              page && <PageSettings doc={doc} pageId={page.id} projectId={ws.manifest.id} latest={() => docRef.current} onChange={edit} onOpen={openPage} />
             ) : tool.panel === "structure" ? (
               <>
               <button type="button" onClick={() => setTool({ panel: "template-gallery", pageId: !postView ? page?.id : undefined })}>

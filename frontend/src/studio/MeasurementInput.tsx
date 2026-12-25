@@ -1,6 +1,11 @@
 import { useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { normalizeMeasurement, stepMeasurement, type MeasurementKind } from "./measurements";
+import { acceptsMeasurement, normalizeMeasurement, stepMeasurement, type MeasurementKind } from "./measurements";
+
+const refusals = {
+  length: "style.refusedLength", box: "style.refusedLength", fontSize: "style.refusedLength", number: "style.refusedNumber",
+  angle: "style.refusedAngle", turn: "style.refusedTurn", integer: "style.refusedInteger",
+} as const;
 
 export function MeasurementInput(props: {
   id: string;
@@ -16,6 +21,8 @@ export function MeasurementInput(props: {
 }) {
   const { text } = useText();
   const [draft, setDraft] = useState<string | null>(null);
+  const typed = draft === null ? props.value : normalizeMeasurement(draft, props.kind);
+  const refused = !acceptsMeasurement(typed, props.kind);
   function commit(next: string) {
     setDraft(null);
     props.onChange(next);
@@ -24,17 +31,19 @@ export function MeasurementInput(props: {
   const plus = stepMeasurement(props.value, 1, props);
   const decrease = text("style.decrease", { label: props.label });
   const increase = text("style.increase", { label: props.label });
-  return (
+  return (<>
     <div className="measurement-input" role="group" aria-label={props.label}>
       <button type="button" disabled={minus === null || minus === props.value} aria-label={decrease} title={decrease}
         onClick={() => minus !== null && commit(minus)}>−</button>
       <input
         id={props.id} type="text" list={props.list} placeholder={props.place}
-        value={draft !== null && normalizeMeasurement(draft, props.kind) === props.value ? draft : props.value}
+        aria-invalid={refused || undefined} aria-describedby={refused ? `${props.id}-refused` : undefined}
+        value={draft !== null && (refused || typed === props.value) ? draft : props.value}
         onChange={(event) => {
           const raw = event.target.value;
           setDraft(raw);
-          props.onChange(normalizeMeasurement(raw, props.kind));
+          const next = normalizeMeasurement(raw, props.kind);
+          if (acceptsMeasurement(next, props.kind)) props.onChange(next);
         }}
         onBlur={() => setDraft(null)}
         onKeyDown={(event) => {
@@ -49,5 +58,6 @@ export function MeasurementInput(props: {
       <button type="button" disabled={plus === null || plus === props.value} aria-label={increase} title={increase}
         onClick={() => plus !== null && commit(plus)}>+</button>
     </div>
-  );
+    {refused && <small id={`${props.id}-refused`} className="measurement-refused" role="status">{text(refusals[props.kind])}</small>}
+  </>);
 }

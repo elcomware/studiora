@@ -148,6 +148,8 @@
 .measurement-input > :first-child { border-start-start-radius: 2px; border-end-start-radius: 2px; }
 .measurement-input > :last-child { border-start-end-radius: 2px; border-end-end-radius: 2px; }
 .measurement-input > :focus-visible { z-index: 1; }
+.measurement-input > input[aria-invalid] { border-color: #b91c1c; }
+.measurement-refused { display: block; margin-block-start: 3px; color: #b91c1c; }
 
 .inspector-icons { margin-block-end: 12px; }
 .inspector-current-icon { display: inline-flex; align-items: center; gap: 5px; margin-inline-start: 9px; color: var(--muted); }

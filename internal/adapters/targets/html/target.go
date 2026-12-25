@@ -167,6 +167,8 @@ type renderer struct {
 	hasGallery        bool
 	hasVisitorList    bool
 	megaDisclosure    bool
+	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
+	menuSection       int            // the top-level menu item being written
 	lazyImages        bool
 	faq               faqRender
 	b                 strings.Builder
@@ -573,7 +575,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if g := n.Prop("gap"); g != "" && !n.VariesPerDevice("gap") {
 			gap = styleAttr([]string{"gap:" + g})
 		}
-		r.w("<div%s%s%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), scroll, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), gap, m, focus)
+		r.w("<div%s%s%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), scroll, stylecss.TabletColumnsClass(n), stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), gap, m, focus)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")

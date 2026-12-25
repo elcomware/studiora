@@ -42,6 +42,13 @@ export function pageMenuPlacements(doc: Doc, pageId: string) {
   return placements;
 }
 
+/** The pages whose top-level items hold this page in a submenu. */
+export function pageMenuSections(doc: Doc, pageId: string): string[] {
+  const owners = pageMenuPlacements(doc, pageId).flatMap(({ menuId, path }) =>
+    path.length > 1 ? doc.menus?.find(({ id }) => id === menuId)?.items?.[path[0]].page ?? [] : []);
+  return [...new Set(owners)].filter((owner) => owner !== pageId);
+}
+
 // The one-click page action adds a normal navigation item. Changing labels,
 // adjusting order or removing existing entries remains within Menu items.
 export function appendPageToMenu(doc: Doc, pageId: string, menuId: string, parent: number[]): Doc {

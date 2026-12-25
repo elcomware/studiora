@@ -16,7 +16,7 @@ const home = (design: { pages: Page_[] }) => design.pages.find(entry => entry.ho
 const saved = (page: Page) => expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 
 // Uploads one 600 × 400 test picture and replaces the home page.
-async function startWith(page: Page, name: string, build: (src: string, design: { pages: Page_[] }) => Node[]) {
+async function startWith(page: Page, name: string, build: (src: string, design: { pages: Page_[]; tokens: { colors: { slug: string }[] } }) => Node[]) {
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/");
   await createProject(page, name);
@@ -166,7 +166,7 @@ test("a menu marks the current page and its open submenu", async ({ page }) => {
   const canvas = await startWith(page, "Active menu", (_, design) => {
     const other = design.pages.find(entry => !entry.home)!.id, front = home(design).id;
     (design as unknown as { menus: { id: string; name: string; items: MenuItem[] }[] }).menus.push({ id: "tree", name: "Tree", items: [
-      { label: "Welcome", page: front }, { label: "More", page: other, items: [{ label: "Reach us", page: other }] },
+      { label: "More", page: other, items: [{ label: "Reach us", page: other }] },
       { label: "Group", page: other, items: [{ label: "Back to start", page: front }] },
     ] });
     return [{ type: "menu", props: { menu: "tree", overlay: "never", anchor: "tree" } }];
@@ -181,10 +181,8 @@ test("a menu marks the current page and its open submenu", async ({ page }) => {
   await saved(page);
   // The link carries the line; its words are a writable text of their own.
   const item = (name: string) => canvas.locator("#tree .menu-bar").getByText(name, { exact: true }).locator("xpath=ancestor::a[1]");
-  for (const name of ["Welcome", "Group"]) {
-    await expect(item(name)).toHaveCSS("text-decoration-line", "underline");
-    await expect(item(name)).toHaveCSS("text-decoration-color", "rgb(179, 38, 30)");
-  }
+  await expect(item("Group")).toHaveCSS("text-decoration-line", "underline");
+  await expect(item("Group")).toHaveCSS("text-decoration-color", "rgb(179, 38, 30)");
   await expect(item("More")).toHaveCSS("text-decoration-line", "none");
 });
 
@@ -353,4 +351,24 @@ test("arranges, hides and copies a look from the canvas, and shows the header's 
   await structure.getByRole("button", { name: "Page", exact: true }).click();
   await expect(structure.getByRole("heading")).toHaveText("Structure: Home");
   await expect(page.getByText("All changes saved")).toBeVisible();
+});
+
+test("a value that cannot be stored stays in its field, so saving goes on", async ({ page }) => {
+  const canvas = await startWith(page, "Refused value", (_, design) => {
+    const [from, to] = design.tokens.colors.map(colour => colour.slug);
+    return [{ type: "group", props: { anchor: "panel", gradientFrom: from!, gradientTo: to! }, children: [{ type: "paragraph", props: { text: "Panel" } }] }];
+  });
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: /^Group/ }).first().click();
+  await inspector.getByRole("tab", { name: "Appearance", exact: true }).click();
+  const angle = inspector.locator("#st-gradientAngle");
+  if (!await angle.isVisible()) await inspector.locator("summary").filter({ hasText: "Gradient and texture" }).click();
+  await angle.fill("90deg");
+  await expect(canvas.locator("#panel")).toHaveCSS("background-image", /^linear-gradient\(90deg/);
+  await angle.fill("400");
+  await expect(angle).toHaveAttribute("aria-invalid", "true");
+  await expect(inspector.getByText("Type whole degrees from 0 to 359.")).toBeVisible();
+  await angle.press("Tab");
+  await expect(angle).toHaveValue("90");
+  await saved(page);
 });

@@ -22,12 +22,14 @@ func propsNeedAuthoringControls(props map[string]string) bool {
 
 func (n Node) usesAuthoringControls() bool {
 	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) ||
-		newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
+		n.Prop("labelIconGap") != "" || n.Prop("labelIconSize") != "" || newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
 		return true
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != "" || n.TextButton()
+		return n.Prop("pageAnchor") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+	case NodeColumns:
+		return n.StacksOnTablets()
 	case NodeGroup:
 		return n.Prop("galleryColumns") != ""
 	case NodeMenu:
@@ -70,6 +72,16 @@ func (n Node) MarksActiveItem() bool {
 // MarksActiveMenuItems reports whether any menu in the design does.
 func (d Document) MarksActiveMenuItems() bool {
 	return d.anyDesignNode(Node.MarksActiveItem, false)
+}
+
+// StacksOnTablets reports a row whose columns stay stacked below a desktop.
+func (n Node) StacksOnTablets() bool {
+	return n.Type == NodeColumns && n.Prop("tabletColumns") == "stack"
+}
+
+// StacksOnTablets reports whether any row in the design does.
+func (d Document) StacksOnTablets() bool {
+	return d.anyDesignNode(Node.StacksOnTablets, false)
 }
 
 // checkAuthoringControls validates the content props of schema 28.

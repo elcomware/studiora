@@ -844,3 +844,10 @@ it("counts fonts and sizes given to some words", () => {
   expect(tokenUses(doc, "fontSizes", "giant")).toBe(1);
   expect(tokenUses(doc, "fonts", "giant")).toBe(0);
 });
+
+it("turns a group into a card grid and back without leaving its card width", () => {
+  const doc = { pages: [{ id: "p", nodes: [{ type: "group", props: { layout: "stack" }, children: [] }] }] } as unknown as Doc;
+  const grid = setProp(doc, "page:p/0", "layout", "adaptive-grid");
+  expect(getNode(grid, "page:p/0")!.props).toEqual({ layout: "adaptive-grid", gridMinCardWidth: "240" });
+  expect(getNode(setProp(grid, "page:p/0", "layout", "row"), "page:p/0")!.props).toEqual({ layout: "row" });
+});

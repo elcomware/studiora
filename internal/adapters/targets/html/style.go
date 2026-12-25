@@ -126,7 +126,8 @@ body > :not(.skip-link) + *,
 .justify-end { justify-content: flex-end; }
 .justify-space-between { justify-content: space-between; }
 .content { display: block; }
-.columns { display: flex; flex-direction: column; gap: 2rem; }
+/* Columns line up across a row, so not once they stack. */
+.columns { --columns-align: stretch; display: flex; flex-direction: column; gap: 2rem; }
 .column { flex: 1 1 0; min-width: 0; }
 .has-text-align-left { text-align: left; }
 .has-text-align-center { text-align: center; }
@@ -151,7 +152,14 @@ body > :not(.skip-link) + *,
 .menu-overlay > summary::-webkit-details-marker { display: none; }
 .menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
-.menu-bar > ul > li:has(> ul) > a::after { content: "▾"; content: "▾" / ""; display: inline-block; margin-inline-start: .25em; }
+/* A thin arrow, drawn so that no reader speaks it. It turns when open. */
+.menu-bar > ul > li:has(> ul) > a::after, .menu .has-submenu > details > summary::after, .menu .studiora-mega-disclosure > summary > span {
+  content: ""; display: inline-block; box-sizing: border-box; inline-size: .36em; block-size: .36em; border: solid currentColor; border-width: 0 .085em .085em 0;
+  transform: translateY(-25%) rotate(45deg); transition: transform .15s;
+}
+.menu-bar > ul > li:has(> ul) > a::after, .menu .has-submenu > details > summary::after { margin-inline-start: .42em; vertical-align: .15em; }
+.menu-bar > ul > li:has(> ul):is(:hover, :focus-within) > a::after, .menu .has-submenu > details[open] > summary::after, .menu .studiora-mega-disclosure[open] > summary > span { transform: translateY(25%) rotate(225deg); }
+@media (prefers-reduced-motion: reduce) { .menu-bar a::after, .menu summary::after, .menu summary > span { transition: none; } }
 .overlay-mobile > .menu-bar, .overlay-tablet > .menu-bar { display: none; }
 .overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary, .overlay-tablet > .menu-overlay > summary { display: inline-flex; }
 @media (min-width: 600px) {
@@ -166,7 +174,6 @@ body > :not(.skip-link) + *,
 .menu.is-vertical .menu-bar li ul { top: 0; left: 100%; }
 .menu .has-submenu > details > summary { cursor: pointer; list-style: none; }
 .menu .has-submenu > details > summary::-webkit-details-marker { display: none; }
-.menu .has-submenu > details > summary::after { content: " ▾"; }
 .menu .has-submenu > details[open] > ul { display: flex; }
 .menu.studiora-mega-menu .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel,
 .menu.studiora-mega-menu .menu-bar .studiora-mega-disclosure > .studiora-mega-panel,
@@ -184,14 +191,11 @@ body > :not(.skip-link) + *,
 .menu .studiora-mega-disclosure { display: inline-block; vertical-align: middle; }
 .menu .studiora-mega-disclosure > summary {
   display: inline-grid; place-items: center; min-inline-size: 32px; min-block-size: 32px;
-  margin-inline-start: 2px; border: 1px solid transparent; border-radius: 2px;
+  margin-inline: -4px -8px; border: 1px solid transparent; border-radius: 2px;
   list-style: none; cursor: pointer;
 }
 .menu .studiora-mega-disclosure > summary::-webkit-details-marker { display: none; }
 .menu .studiora-mega-disclosure > summary:is(:hover, :focus-visible) { border-color: currentColor; }
-.menu .studiora-mega-disclosure[open] > summary > span, .menu .has-submenu > details[open] > summary::after { display: inline-block; }
-.menu .has-submenu > details[open] > summary::after { transform: rotate(180deg); }
-.menu .studiora-mega-disclosure[open] > summary > span { transform: rotate(180deg); }
 .menu .menu-overlay .studiora-mega-disclosure:not([open]) > ul { display: none; }
 .menu .menu-overlay .studiora-mega-disclosure[open] { display: contents; }
 .menu .menu-item-icon { display: inline-flex; vertical-align: -.15em; margin-inline-end: .4em; }
@@ -247,17 +251,20 @@ body > :not(.skip-link) + *,
 .studiora-header-overlay { position: relative; height: 0; overflow: visible; z-index: 20; }
 .studiora-header-overlay.is-sticky { position: sticky; top: 0; }
 @media (min-width: 782px) {
-  .columns { flex-direction: row; }
+  .columns { flex-direction: row; align-items: var(--columns-align); }
   .column[style*="--basis"] { flex: 0 1 var(--basis); }
 }
 @media (width < 782px) {
-  .columns.studiora-columns-keep { flex-direction: row; }
+  .columns.studiora-columns-keep { flex-direction: row; align-items: var(--columns-align); }
   .studiora-columns-keep > .column { overflow-wrap: anywhere; }
   .studiora-columns-keep > .column[style*="--basis"] { flex: 0 1 var(--basis); }
 }
 }
 `)
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+	if d.StacksOnTablets() {
+		fmt.Fprintf(&b, "@layer %s {%s}\n", layerBase, stylecss.TabletColumnsCSS)
+	}
 	if d.UsesAdaptiveGrid() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, adaptiveGridCSS)
 	}
@@ -395,5 +402,5 @@ var menuActive = stylecss.MenuActiveSelectors{
 		":is(:hover, :focus-within):has(> ul)",
 	},
 	Label: []string{"a", "details:not(.studiora-mega-disclosure) > summary"},
-	Arrow: []string{".studiora-mega-disclosure > summary"},
+	Arrow: []string{"a::after", "details > summary::after", ".studiora-mega-disclosure > summary"},
 }
