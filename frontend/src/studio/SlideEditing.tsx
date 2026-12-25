@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
+import { ItemRows } from "./ItemRows";
 import { SettingHelp } from "./SettingHelp";
-import { editSlide, slideSummaries } from "./slidesAuthoring";
+import { editSlide, moveSlide, slideSummaries } from "./slidesAuthoring";
 import { getNode, type Doc, type DNode } from "./doc";
 import "./slide-editing.css";
 
@@ -36,65 +37,65 @@ type Props = {
   background: () => void;
 };
 
+/** The slides of a slideshow as rows, or, inside a slide, what can be done with it. */
 export default function SlideEditing({ show, owner, index, latest, change, select, image, background }: Props) {
   const { locale, number, text } = useText();
   const label = copy[locale];
-  const [explicit, setExplicit] = useState<number>();
   const [confirm, setConfirm] = useState(false);
   const [stale, setStale] = useState(false);
   const summaries = slideSummaries(owner);
-  const active = index ?? Math.min(explicit ?? -1, summaries.length - 1);
-  const chosen = active >= 0 && active < summaries.length;
-  const path = show + "/" + active;
-  const apply = (action: Parameters<typeof editSlide>[4]) => {
-    const current = latest();
-    const result = current && editSlide(current, show, owner, active, action);
-    if (!result) { setStale(true); return; }
+  const finish = (result: { doc: Doc; path: string } | null | undefined | "") => {
+    setStale(!result);
+    if (!result) return;
     setConfirm(false);
     change(result.doc, result.path);
   };
-  const choose = (value: string) => {
-    setConfirm(false);
-    setStale(false);
-    setExplicit(Number(value));
+  const apply = (action: Parameters<typeof editSlide>[4], at = index ?? -1) => {
+    const current = latest();
+    return current && editSlide(current, show, owner, at, action);
   };
+  // What is arranged in the list leaves the slideshow selected.
+  const arrange = (doc: Doc | null | undefined) => finish(doc && { doc, path: show });
+  const addImage = (at: number) => {
+    const doc = latest();
+    if (!doc || getNode(doc, show) !== owner) { setStale(true); return; }
+    image(`${show}/${at}`, undefined, "image");
+  };
+  const fill = (at: number) => <>
+    <button type="button" onClick={() => addImage(at)}><Icon name="image" size={15} /> {label.image}</button>
+    <button type="button" onClick={() => finish(apply("text", at))}><Icon name="paragraph" size={15} /> {label.text}</button>
+  </>;
   return (
     <section className="slide-editing" aria-label={label.slides}>
-      {index === undefined && <>
-        <SettingHelp label={label.help} help={text("studio.slideEditingTip")}>
-          <label className="field compact">{label.slides}
-            <select value={chosen ? active : -1} onChange={event => choose(event.currentTarget.value)}>
-              <option value={-1}>{"—"}</option>
-              {summaries.map((summary, i) => <option value={i} key={i}>
-                {number.format(i + 1)}. {summary.slice(0, 95) || label.untitled}
-              </option>)}
-            </select>
-          </label>
-        </SettingHelp>
-        {chosen && <button type="button" onClick={() => select(path)}>{label.edit}</button>}
+      {index === undefined ? <>
+        <SettingHelp label={label.help} help={text("studio.slideEditingTip")}><strong>{label.slides}</strong></SettingHelp>
+        <ItemRows least={1} confirm={() => label.confirm} drop={label.remove}
+          rows={(owner.children ?? []).map((node, at) => ({ node, icon: "image", name: `${number.format(at + 1)}. ${summaries[at].slice(0, 95) || label.untitled}` }))}
+          onMove={(from, to) => { const doc = latest(); arrange(doc && moveSlide(doc, show, owner, from, to)); }}
+          onDuplicate={(at) => arrange(apply("duplicate", at)?.doc)}
+          onRemove={(at) => arrange(apply("remove", at)?.doc)}
+          body={(at) => <div className="slide-editing-actions">
+            <button type="button" className="slide-editing-main" onClick={() => select(`${show}/${at}`)}>{label.edit}</button>
+            {fill(at)}
+          </div>} />
+        <button type="button" className="slide-editing-add" onClick={() => finish(apply("add"))}><Icon name="new" size={15} /> {label.add}</button>
+      </> : <>
+        <p className="slide-editing-count">{label.slide} {number.format(index + 1)} / {number.format(summaries.length)}</p>
+        <div className="slide-editing-actions">
+          {fill(index)}
+          <button type="button" onClick={background}>{label.background}</button>
+          <button type="button" onClick={() => finish(apply("add"))}><Icon name="new" size={15} /> {label.add}</button>
+          <button type="button" onClick={() => finish(apply("duplicate"))}>{label.duplicate}</button>
+          <button type="button" disabled={index === 0} onClick={() => finish(apply("up"))}>{label.earlier}</button>
+          <button type="button" disabled={index + 1 === summaries.length} onClick={() => finish(apply("down"))}>{label.later}</button>
+          <button type="button" disabled={summaries.length <= 1} onClick={() => setConfirm(true)}>{label.remove}</button>
+        </div>
+        {confirm && <div className="slide-editing-actions" role="group" aria-label={label.confirm}>
+          <p>{label.confirm}</p>
+          <button type="button" autoFocus onClick={() => setConfirm(false)}>{label.cancel}</button>
+          <button type="button" className="danger" onClick={() => finish(apply("remove"))}>{label.remove}</button>
+        </div>}
       </>}
-      {index !== undefined && <p className="slide-editing-count">{label.slide} {number.format(index + 1)} / {number.format(summaries.length)}</p>}
-      <div className="slide-editing-actions">
-        <button type="button" onClick={() => apply("add")}><Icon name="new" size={15} /> {label.add}</button>
-        {chosen && <>
-          <button type="button" onClick={() => {
-            const doc = latest();
-            if (!doc || getNode(doc, show) !== owner) { setStale(true); return; }
-            image(path, undefined, "image");
-          }}><Icon name="image" size={15} /> {label.image}</button>
-          <button type="button" onClick={() => apply("text")}><Icon name="paragraph" size={15} /> {label.text}</button>
-          {index !== undefined && <button type="button" onClick={background}>{label.background}</button>}
-          <button type="button" onClick={() => apply("duplicate")}>{label.duplicate}</button>
-          <button type="button" disabled={active === 0} onClick={() => apply("up")}>{label.earlier}</button>
-          <button type="button" disabled={active + 1 === summaries.length} onClick={() => apply("down")}>{label.later}</button>
-          <button type="button" disabled={summaries.length < 2} aria-expanded={confirm} onClick={() => setConfirm(!confirm)}>{label.remove}</button>
-        </>}
-      </div>
-      {confirm && <div className="slide-editing-actions" role="group" aria-label={label.confirm}>
-        <p>{label.confirm}</p>
-        <button type="button" onClick={() => setConfirm(false)}>{label.cancel}</button>
-        <button type="button" className="danger" onClick={() => apply("remove")}>{label.remove}</button>
-      </div>}
       {stale && <p role="alert">{label.stale}</p>}
     </section>
   );

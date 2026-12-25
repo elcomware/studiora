@@ -1,8 +1,7 @@
 .slide-editing { display: grid; gap: .5rem; min-inline-size: 0; margin-block: .7rem; }
-.slide-editing select { inline-size: 100%; min-inline-size: 0; }
 .slide-editing-count { margin: 0; font-weight: 600; }
-.slide-editing-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
-.slide-editing-actions button { min-block-size: 2rem; }
-.slide-editing-actions p { flex-basis: 100%; margin: 0; }
-.slide-editing .setting-help-heading { align-items: end; }
-.slide-editing .setting-help-heading > .field { flex: 1; min-inline-size: 0; }
+.slide-editing-add { justify-self: start; }
+.slide-editing-actions { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: 5px; min-inline-size: 0; }
+.slide-editing-actions button { min-block-size: 30px; }
+.slide-editing-actions > :is(p, .slide-editing-main) { grid-column: 1 / -1; margin: 0; }
+.slide-editing .setting-help-heading { align-items: center; }

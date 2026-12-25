@@ -53,3 +53,12 @@ export function editSlide(doc: Doc, show: string, snapshot: DNode, index: number
     }
   }
 }
+
+/** Takes a slide to another place; the ones between close up. */
+export function moveSlide(doc: Doc, show: string, snapshot: DNode, from: number, to: number): Doc | null {
+  const owner = getNode(doc, show), count = owner?.children?.length ?? 0;
+  if (owner !== snapshot || owner.type !== "slideshow" || from < 0 || to < 0 || from >= count || to >= count) return null;
+  let next = doc;
+  for (let at = from; at !== to; at += Math.sign(to - from)) next = move(next, `${show}/${at}`, to > at ? 1 : -1).doc;
+  return next;
+}

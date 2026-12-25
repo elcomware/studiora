@@ -20,16 +20,27 @@ for (const [engine, userAgent] of [
     const before = await questions.count();
     expect(before).toBeGreaterThan(0);
 
-    await inspector.getByLabel("Kind of the new question").selectOption({ label: "Phone number" });
+    const kinds = inspector.getByRole("group", { name: "Kind of the new question" });
     await inspector.getByRole("button", { name: "Add question", exact: true }).click();
+    await kinds.getByRole("button", { name: "Phone number" }).click();
+    await expect(kinds).toHaveCount(0);
     await expect(questions).toHaveCount(before + 1);
     await expect(canvas.locator(".is-field-phone input")).toHaveAttribute("type", "tel");
     await inspector.getByRole("button", { name: "Move Phone earlier" }).click();
     await expect(questions.nth(before - 1)).toHaveText("Phone");
+    // The moved question is still the open one, with all its settings.
+    await expect(inspector.getByLabel(`Text of question ${before}`, { exact: true })).toHaveValue("Phone");
+    await inspector.getByLabel("Help below the field", { exact: true }).fill("With the country code");
+    await expect(canvas.locator(".is-field-phone")).toContainText("With the country code");
+    await inspector.getByLabel("Kind of answer", { exact: true }).selectOption({ label: "Number" });
+    await expect(canvas.locator(".is-field-number input")).toHaveCount(1);
+    await inspector.getByLabel("Kind of answer", { exact: true }).selectOption({ label: "Phone number" });
+
+    await inspector.locator('[data-row="0"] [data-part="name"]').click();
     await inspector.getByLabel("Text of question 1", { exact: true }).fill("Your full name");
     await expect(questions.first()).toHaveText("Your full name");
-    await inspector.getByLabel("Kind of the new question").selectOption({ label: "Choice of options" });
     await inspector.getByRole("button", { name: "Add question", exact: true }).click();
+    await kinds.getByRole("button", { name: "Choice of options" }).click();
     await expect(canvas.locator(".studiora-form .studiora-option")).toHaveCount(2);
 
     // Both destinations are explained, and a wrong address stays out of the design.

@@ -166,7 +166,7 @@ test("the slideshow's Manage slides route targets the chosen slide for image and
   await expect(manage).toBeFocused();
   await page.keyboard.press("Enter");
   const panel = page.getByRole("region", { name: "Slides", exact: true });
-  await expect(panel.getByRole("combobox", { name: "Slides" })).toBeVisible();
+  await expect(panel.locator('[data-part="name"]')).toHaveCount(2);
   await panel.getByRole("button", { name: "Add slide", exact: true }).click();
   await expect(panel.getByText("Slide 3 / 3", { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: "Add text", exact: true }).click();
@@ -176,7 +176,7 @@ test("the slideshow's Manage slides route targets the chosen slide for image and
   await expect(track.locator(":scope > *").nth(0).locator("p")).toHaveCount(0);
   await expect(track.locator(":scope > *").nth(1).locator("p")).toHaveCount(0);
   await page.locator('[data-command="select-slideshow"]').click();
-  await panel.getByRole("combobox", { name: "Slides" }).selectOption("2");
+  await panel.locator('[data-row="2"] [data-part="name"]').click();
   await panel.getByRole("button", { name: "Add image…", exact: true }).click();
   const picker = page.getByRole("dialog", { name: "Add image", exact: true });
   const picture = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");

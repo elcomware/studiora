@@ -10,6 +10,8 @@ const paths = {
   disclosure: <path d="M4 5h16v14H4zM4 10h16M7 7l1 1 1-1M7 14h10M7 16h7" />,
   choice: <><circle cx="7" cy="7" r="3" /><circle cx="7" cy="17" r="3" /><path d="M14 7h6M14 17h6M7 7h.01" /></>,
   tabs: <path d="M4 9h16v11H4zM4 9V5h5v4M9 5h5v4M14 5h5v4M7 13h10M7 16h6" />,
+  numbers: <path d="M9 4L7 20M17 4l-2 16M4 9h17M3 15h17" />,
+  tick: <path d="M4 4h16v16H4zM8 12l3 3 5-6" />,
   form: <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h4" />,
   history: <path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4M12 8v4l3 2" />,
   // S7 (R19): posts, their fields, breadcrumbs, pagination, mega menu.
@@ -319,6 +321,8 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   disclosure: { ink: navy, fill: <path d="M4 5h16v14H4z" fill={pale} /> },
   choice: { ink: blue, fill: <circle cx="7" cy="7" r="3" fill={pale} /> },
   tabs: { ink: navy, fill: <path d="M4 5h5v4h11v11H4z" fill={pale} /> },
+  numbers: { ink: blue },
+  tick: { ink: "#1f6f5c", fill: <path d="M4 4h16v16H4z" fill="#e0f1ea" /> },
   form: { ink: "#1f6f5c", fill: <path d="M5 4h14v16H5z" fill="#e0f1ea" /> },
   history: { ink: "#8a5a14", fill: <circle cx="12" cy="12" r="8" fill="#fbecd0" /> },
   posts: {

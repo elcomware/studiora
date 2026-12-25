@@ -913,7 +913,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await openRegion(page, "Slideshow");
   await page.locator('[data-command="select-slideshow"]').click();
   const slideList = page.getByRole("region", { name: "Slides", exact: true });
-  await slideList.getByRole("combobox", { name: "Slides" }).selectOption("1");
+  await slideList.locator('[data-row="1"] [data-part="name"]').click();
   await slideList.getByRole("button", { name: "Edit on canvas", exact: true }).click();
   await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();
   await clickRibbonCommand(page, "slideshow-add-text", "Slideshow elements");

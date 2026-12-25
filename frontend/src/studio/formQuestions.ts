@@ -1,4 +1,4 @@
-import { formatPath, getNode, insert, parsePath, remove, setProp, spec, updateNode, type DNode, type Doc } from "./doc";
+import { duplicate, formatPath, getNode, insert, parsePath, remove, setProp, spec, updateNode, type DNode, type Doc } from "./doc";
 
 // The questions of a form: its fields and choices, however deep its columns
 // and groups hold them, in the order visitors meet them.
@@ -15,12 +15,21 @@ export function questionsIn(doc: Doc, form: string): Question[] {
   return found;
 }
 
-/** Trades places with the next or previous question, wherever that one is. */
-export function moveQuestion(doc: Doc, form: string, index: number, delta: -1 | 1): Doc {
-  const questions = questionsIn(doc, form), from = questions[index], to = questions[index + delta];
-  if (!from || !to) return doc;
-  return updateNode(updateNode(doc, from.path, () => to.node), to.path, () => from.node);
+/** Takes a question to another's place. The places stay where the columns and
+ * groups have them, and the questions between move along by one. */
+export function moveQuestion(doc: Doc, form: string, from: number, to: number): Doc {
+  const questions = questionsIn(doc, form), order = questions.map(({ node }) => node);
+  if (from === to || !order[from] || !order[to]) return doc;
+  order.splice(to, 0, ...order.splice(from, 1));
+  return questions.reduce((next, { path, node }, at) => order[at] === node ? next : updateNode(next, path, () => order[at]), doc);
 }
+
+export const copyQuestion = (doc: Doc, form: string, index: number): Doc | null => {
+  const question = questionsIn(doc, form)[index];
+  const copy = question && duplicate(doc, question.path);
+  // Each choice sends its answer under a name of its own.
+  return copy ? question.node.type === "choice" ? setProp(copy.doc, copy.path, "choiceName", spec("choice")!.make(doc).props?.choiceName ?? "") : copy.doc : null;
+};
 
 export const nameQuestion = (doc: Doc, form: string, index: number, name: string): Doc => {
   const question = questionsIn(doc, form)[index];

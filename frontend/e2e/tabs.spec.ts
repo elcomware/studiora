@@ -17,8 +17,38 @@ for (const [engine, userAgent] of [
     const labels = canvas.locator(".studiora-tab-label");
     const panels = canvas.locator(".studiora-tab");
     await expect(labels).toHaveText(["First tab", "Second tab", "Third tab"]);
+    const row = (name: string) => inspector.locator('[data-part="name"]').filter({ hasText: name });
+    await row("First tab").click();
     await inspector.getByLabel("Name of tab 1", { exact: true }).fill("Rooms");
+    await row("Third tab").click();
     await inspector.getByRole("button", { name: "Move Third tab earlier" }).click();
+    await expect(labels).toHaveText(["Rooms", "Third tab", "Second tab"]);
+    await expect(row("Third tab")).toHaveAttribute("aria-expanded", "true");
+
+    // The handle moves a row by key and by dragging; Escape puts it back.
+    const grip = (name: string) => inspector.getByRole("button", { name: `Reorder ${name}` });
+    await grip("Rooms").press("ArrowDown");
+    await expect(labels).toHaveText(["Third tab", "Rooms", "Second tab"]);
+    await expect(grip("Rooms")).toBeFocused();
+    await expect(inspector.getByText("Rooms: place 2 of 3")).toBeAttached();
+    await row("Third tab").click();
+    const drag = async (from: string, onto: string) => {
+      const start = (await grip(from).boundingBox())!, end = (await grip(onto).boundingBox())!;
+      await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(start.x + 20, end.y + end.height / 2 - 6, { steps: 6 });
+      await page.mouse.move(start.x + 20, end.y + end.height / 2 - 3, { steps: 2 });
+    };
+    await drag("Second tab", "Third tab");
+    await page.keyboard.press("Escape");
+    await page.mouse.up();
+    await expect(labels).toHaveText(["Third tab", "Rooms", "Second tab"]);
+    await drag("Second tab", "Third tab");
+    await page.mouse.up();
+    await expect(labels).toHaveText(["Second tab", "Third tab", "Rooms"]);
+    await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+    await expect(labels).toHaveText(["Third tab", "Rooms", "Second tab"]);
+    await grip("Rooms").press("ArrowUp");
     await expect(labels).toHaveText(["Rooms", "Third tab", "Second tab"]);
     await inspector.getByRole("button", { name: "Add tab", exact: true }).click();
     await inspector.getByRole("button", { name: "Remove New tab" }).click();

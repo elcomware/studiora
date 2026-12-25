@@ -1,23 +1,22 @@
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, parentOf, setProp, type DNode, type Doc } from "./doc";
-import { NamedItemList } from "./NamedItemList";
-import { addItem, linkNameIssue, linkValueIssue, markedItem, markItem, moveItem, nameItem, removeItem, type LinkWordIssue } from "./namedItems";
+import { Icon } from "./icons";
+import { ItemName, ItemRows } from "./ItemRows";
+import { addItem, copyItem, linkNameIssue, linkValueIssue, markedItem, markItem, moveItem, nameItem, removeItem, type LinkWordIssue } from "./namedItems";
 
 const words = {
   en: {
-    title: "Options", name: (n: number) => `Name of option ${n}`, add: "Add option", picked: "Picked at first", none: "Nothing",
-    earlier: (name: string) => `Move ${name} earlier`, later: (name: string) => `Move ${name} later`, remove: (name: string) => `Remove ${name}`,
-    confirm: (name: string) => `Remove ${name}?`, keep: "Keep it", drop: "Remove option", all: "All options…",
+    title: "Options", name: (n: number) => `Name of option ${n}`, add: "Add option", picked: "Picked at first", none: "Nothing", short: "Name",
+    confirm: (name: string) => `Remove ${name}?`, drop: "Remove option", all: "All options…",
     linkName: "Name in links", linkValue: "Value in links", hint: "A button can carry the answer to the page it opens. Select the button and turn on “Send the choices made”.",
     example: (query: string) => `The link then ends with ${query}`, same: "Leave empty to send the option’s own words.",
     shape: "Use a word without spaces or accents: letters, digits, - and _.", reserved: "Websites use this word in addresses themselves. Choose another.",
     send: "Send the choices made", sendHint: "The link carries what visitors picked in the same section, so the next page can use it.",
   },
   fr: {
-    title: "Options", name: (n: number) => `Nom de l’option ${n}`, add: "Ajouter une option", picked: "Choisie au départ", none: "Aucune",
-    earlier: (name: string) => `Déplacer ${name} avant`, later: (name: string) => `Déplacer ${name} après`, remove: (name: string) => `Supprimer ${name}`,
-    confirm: (name: string) => `Supprimer ${name} ?`, keep: "Conserver", drop: "Supprimer l’option", all: "Toutes les options…",
+    title: "Options", name: (n: number) => `Nom de l’option ${n}`, add: "Ajouter une option", picked: "Choisie au départ", none: "Aucune", short: "Nom",
+    confirm: (name: string) => `Supprimer ${name} ?`, drop: "Supprimer l’option", all: "Toutes les options…",
     linkName: "Nom dans les liens", linkValue: "Valeur dans les liens", hint: "Un bouton peut transmettre la réponse à la page qu’il ouvre. Sélectionnez le bouton et activez « Transmettre les choix ».",
     example: (query: string) => `Le lien se termine alors par ${query}`, same: "Laissez vide pour transmettre le texte de l’option.",
     shape: "Utilisez un mot sans espace ni accent : lettres, chiffres, - et _.", reserved: "Les sites utilisent déjà ce mot dans leurs adresses. Choisissez-en un autre.",
@@ -71,10 +70,17 @@ export function ChoiceEditing(props: Props & { onSelect: (path: string) => void 
   const query = `?${new URLSearchParams({ [node.props?.choiceName ?? ""]: sample?.value || sample?.text || "" })}`;
   return <fieldset className="named-items">
     <legend>{copy.title}</legend>
-    <NamedItemList items={options} least={2} copy={copy} onAdd={() => edit((doc) => addItem(doc, path, "choice-option"))}
-      onName={(index, name) => edit((doc) => nameItem(doc, path, index, name))}
-      onMove={(index, delta) => edit((doc) => moveItem(doc, path, index, delta))}
-      onRemove={(index) => edit((doc) => removeItem(doc, path, index))} />
+    <ItemRows rows={options.map((option, index) => ({ node: option, name: option.props?.text ?? "", icon: "choice", mark: index === picked ? copy.picked : undefined }))}
+      least={2} confirm={copy.confirm} drop={copy.drop}
+      onMove={(from, to) => edit((doc) => moveItem(doc, path, from, to))}
+      onDuplicate={(index) => edit((doc) => copyItem(doc, path, index, "chosen"))}
+      onRemove={(index) => edit((doc) => removeItem(doc, path, index))}
+      body={(index) => <>
+        <ItemName label={copy.short} full={copy.name(index + 1)} value={options[index].props?.text ?? ""} onChange={(name) => edit((doc) => nameItem(doc, path, index, name))} />
+        <LinkWord label={copy.linkValue} value={options[index].props?.value ?? ""} help={copy.same} check={linkValueIssue}
+          onChange={(value) => edit((doc) => setProp(doc, `${path}/${index}`, "value", value))} />
+      </>} />
+    <button type="button" onClick={() => edit((doc) => addItem(doc, path, "choice-option"))}><Icon name="new" size={15} /> {copy.add}</button>
     <div className="field">
       <label htmlFor={`${id}-picked`}>{copy.picked}</label>
       <select id={`${id}-picked`} value={picked} onChange={(event) => { const index = Number(event.target.value); edit((doc) => markItem(doc, path, "chosen", index)); }}>

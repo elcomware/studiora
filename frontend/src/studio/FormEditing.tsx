@@ -1,16 +1,17 @@
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { formAround, getNode, setProp, type DNode, type Doc } from "./doc";
-import { NamedItemList } from "./NamedItemList";
-import { addQuestion, emailIssue, moveQuestion, nameQuestion, questionsIn, removeQuestion } from "./formQuestions";
+import { Icon, type IconName } from "./icons";
+import { ItemName, ItemRows } from "./ItemRows";
+import { addQuestion, copyQuestion, emailIssue, moveQuestion, nameQuestion, questionsIn, removeQuestion } from "./formQuestions";
 
 const words = {
   en: {
     title: "Questions", name: (n: number) => `Text of question ${n}`, add: "Add question", kind: "Kind of the new question",
     kinds: { "": "One line of text", long: "Several lines of text", email: "Email address", phone: "Phone number", number: "Number", date: "Date", agree: "Box to tick", choice: "Choice of options" },
     texts: { "": "Your question", long: "Message", email: "Email", phone: "Phone", number: "How many?", date: "Date", agree: "I agree", choice: "Choose one" },
-    earlier: (name: string) => `Move ${name} earlier`, later: (name: string) => `Move ${name} later`, remove: (name: string) => `Remove ${name}`,
-    confirm: (name: string) => `Remove ${name}?`, keep: "Keep it", drop: "Remove question",
+    short: "Text", answer: "Kind of answer", help: "Help below the field", needed: "Required", options: "Edit its options",
+    confirm: (name: string) => `Remove ${name}?`, drop: "Remove question",
     answers: "Where the answers go", subject: "Name of this form", subjectHelp: "The subject of the message you receive.",
     wordpress: "In WordPress", wordpressHelp: "The website emails the answers to you and stores nothing. The export includes the Studiora Contact plugin: install it, then set your address in Settings, Studiora Contact. Until then visitors see a short note instead of the form.",
     thanks: "Shown after sending", thanksExample: "Thank you. Your message was sent.",
@@ -22,8 +23,8 @@ const words = {
     title: "Questions", name: (n: number) => `Texte de la question ${n}`, add: "Ajouter une question", kind: "Type de la nouvelle question",
     kinds: { "": "Une ligne de texte", long: "Plusieurs lignes de texte", email: "Adresse e-mail", phone: "Numéro de téléphone", number: "Nombre", date: "Date", agree: "Case à cocher", choice: "Choix parmi des options" },
     texts: { "": "Votre question", long: "Message", email: "E-mail", phone: "Téléphone", number: "Combien ?", date: "Date", agree: "J’accepte", choice: "Choisissez" },
-    earlier: (name: string) => `Déplacer ${name} avant`, later: (name: string) => `Déplacer ${name} après`, remove: (name: string) => `Supprimer ${name}`,
-    confirm: (name: string) => `Supprimer ${name} ?`, keep: "Conserver", drop: "Supprimer la question",
+    short: "Texte", answer: "Type de réponse", help: "Aide sous le champ", needed: "Obligatoire", options: "Modifier ses options",
+    confirm: (name: string) => `Supprimer ${name} ?`, drop: "Supprimer la question",
     answers: "Où vont les réponses", subject: "Nom de ce formulaire", subjectHelp: "L’objet du message que vous recevez.",
     wordpress: "Dans WordPress", wordpressHelp: "Le site vous envoie les réponses par e-mail et n’en garde aucune. L’export contient l’extension Studiora Contact : installez-la, puis indiquez votre adresse dans Réglages, Studiora Contact. D’ici là, les visiteurs voient une courte note à la place du formulaire.",
     thanks: "Affiché après l’envoi", thanksExample: "Merci. Votre message a été envoyé.",
@@ -34,6 +35,9 @@ const words = {
 };
 
 type Kind = keyof typeof words.en.kinds;
+const icons: Record<Kind, IconName> = { "": "heading", long: "paragraph", email: "post", phone: "phone", number: "numbers", date: "calendar", agree: "tick", choice: "choice" };
+
+const kindOf = (question: DNode): Kind => question.type === "choice" ? "choice" : (question.props?.fieldType ?? "") as Kind;
 
 function Line({ label, value, help, placeholder, wrong, most, onChange }: {
   label: string; value: string; help?: string; placeholder?: string; wrong?: { check: (value: string) => boolean; words: string }; most: number; onChange: (value: string) => void;
@@ -58,7 +62,7 @@ export function FormEditing({ path, node, doc, latest, onChange, onSelect }: {
   const id = useId();
   const { locale } = useText();
   const copy = words[locale];
-  const [kind, setKind] = useState<Kind>("");
+  const [adding, setAdding] = useState(false);
   const edit = (change: (doc: Doc) => Doc | null) => {
     const current = latest();
     if (!current || getNode(current, path)?.type !== node.type) return;
@@ -73,21 +77,43 @@ export function FormEditing({ path, node, doc, latest, onChange, onSelect }: {
     </div>
     <div className="field"><button type="button" className="small" onClick={() => onSelect(formAround(doc, path))}>{copy.all}</button></div>
   </>;
+  const questions = questionsIn(doc, path);
   return <>
     <fieldset className="named-items">
       <legend>{copy.title}</legend>
-      <NamedItemList items={questionsIn(doc, path).map((question) => question.node)} least={1} copy={copy}
-        onAdd={() => edit((current) => addQuestion(current, path, kind, copy.texts[kind]))}
-        onName={(index, name) => edit((current) => nameQuestion(current, path, index, name))}
-        onMove={(index, delta) => edit((current) => moveQuestion(current, path, index, delta))}
-        onRemove={(index) => edit((current) => removeQuestion(current, path, index))}>
-        <div className="field">
-          <label htmlFor={`${id}-kind`}>{copy.kind}</label>
-          <select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
-            {Object.entries(copy.kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </div>
-      </NamedItemList>
+      <ItemRows least={1} confirm={copy.confirm} drop={copy.drop}
+        rows={questions.map(({ node: question }) => ({ node: question, name: question.props?.text ?? "", icon: icons[kindOf(question)], kind: copy.kinds[kindOf(question)],
+          mark: question.props?.fieldRequired === "true" ? copy.needed : undefined }))}
+        onMove={(from, to) => edit((current) => moveQuestion(current, path, from, to))}
+        onDuplicate={(index) => edit((current) => copyQuestion(current, path, index))}
+        onRemove={(index) => edit((current) => removeQuestion(current, path, index))}
+        body={(index) => {
+          const { path: at, node: question } = questions[index];
+          const put = (key: string, value: string) => edit((current) => getNode(current, at) === question ? setProp(current, at, key, value) : current);
+          return <>
+            <ItemName label={copy.short} full={copy.name(index + 1)} value={question.props?.text ?? ""} onChange={(name) => edit((current) => nameQuestion(current, path, index, name))} />
+            {question.type === "choice" ? <button type="button" className="small item-row-link" onClick={() => onSelect(at)}>{copy.options}</button> : <>
+              <div className="field property-row">
+                <label htmlFor={`${id}-kind`}>{copy.answer}</label>
+                <select id={`${id}-kind`} value={question.props?.fieldType ?? ""} onChange={(event) => put("fieldType", event.target.value)}>
+                  {Object.entries(copy.kinds).filter(([value]) => value !== "choice").map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+              <div className="field property-row">
+                <label htmlFor={`${id}-help`}>{copy.help}</label>
+                <input id={`${id}-help`} type="text" value={question.props?.fieldHelp ?? ""} onChange={(event) => put("fieldHelp", event.target.value)} />
+              </div>
+              <label className="section-pricing-check"><input type="checkbox" checked={question.props?.fieldRequired === "true"}
+                onChange={(event) => put("fieldRequired", event.target.checked ? "true" : "")} /> {copy.required}</label>
+            </>}
+          </>;
+        }} />
+      <button type="button" aria-expanded={adding} aria-controls={adding ? `${id}-kinds` : undefined} onClick={() => setAdding(!adding)}><Icon name="new" size={15} /> {copy.add}</button>
+      {adding && <div className="item-kinds" id={`${id}-kinds`} role="group" aria-label={copy.kind}
+        onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setAdding(false); } }}>
+        {(Object.keys(copy.kinds) as Kind[]).map((kind, index) => <button key={kind} type="button" autoFocus={index === 0}
+          onClick={() => { setAdding(false); edit((current) => addQuestion(current, path, kind, copy.texts[kind])); }}><Icon name={icons[kind]} size={16} />{copy.kinds[kind]}</button>)}
+      </div>}
     </fieldset>
     <fieldset className="named-items">
       <legend>{copy.answers}</legend>
