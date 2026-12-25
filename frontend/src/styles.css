@@ -190,6 +190,7 @@ button .icon { margin-top: -2px; }
 .workspace {
   /* The chosen width, as far as the outline and a usable canvas allow. */
   --workspace-inspector: min(var(--inspector-width, 300px), max(300px, 100vw - 550px));
+  --workspace-outline: min(var(--outline-width, 230px), max(230px, 100vw - 320px - var(--workspace-inspector)));
   position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr 300px;
 }
 .pages, .inspector { overflow: auto; padding: 12px; background: var(--surface); min-height: 0; }
@@ -441,7 +442,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .rail-toggle { padding: 2px 4px; border: 1px solid transparent; background: none; line-height: 0; }
 .rail { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0; background: #f8f8f8; border-right: 1px solid var(--line); border-left: 1px solid var(--line); min-height: 0; }
 .rail-label { writing-mode: vertical-rl; font-size: 11px; color: #6e6e6e; letter-spacing: .02em; }
-.page-find { font: inherit; width: 100%; padding: 4px 6px; margin-bottom: 8px; border: 1px solid #c8c8c8; border-radius: 2px; }
 
 /* Rulers, manual guides and the page-pixel grid over the canvas. */
 .canvas-stage.with-rulers {
