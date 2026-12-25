@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
@@ -71,13 +70,18 @@ test("shows several slides at once with arrows above them", async ({ page }) => 
 });
 
 test("filters cards for visitors, by keyboard too", async ({ page }) => {
+  const runtime = async (file: string) => {
+    const response = await page.request.get(`/__e2e__/${file}`);
+    expect(response.ok()).toBe(true);
+    return response.text();
+  };
   const hex = (text: string) => Buffer.from(text).toString("hex");
   const label = (text: string) => `studiora-filter-label-${hex(text)}`;
   await page.setContent(`<html lang="fr"><main class="studiora-filter"><h2>Agenda</h2>
     <p class="${label("Été")}">Fête</p><div><a class="${label("Musique")} ${label("Été")}">Concert</a></div><p class="${label("Musique")}">Chorale</p></main>
     <section class="studiora-filter"><p class="${label("Seul")}">Un seul</p></section></html>`);
-  await page.addStyleTag({ content: readFileSync("../internal/adapters/targets/cardfilter/studiora-card-filter.css", "utf8") });
-  await page.addScriptTag({ content: readFileSync("../internal/adapters/targets/cardfilter/studiora-card-filter.js", "utf8") });
+  await page.addStyleTag({ content: await runtime("card-filter.css") });
+  await page.addScriptTag({ content: await runtime("card-filter.js") });
   const bar = page.getByRole("group", { name: "Filtrer" });
   await expect(bar).toHaveCount(1);
   await expect(bar.getByRole("button")).toHaveText(["Tout", "Été", "Musique"]);

@@ -27,6 +27,7 @@ import (
 	"strings"
 	"testing"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/bootstrap"
 	"studiora/internal/presentation/httpbridge"
 )
@@ -175,6 +176,9 @@ func TestStudioInBrowser(t *testing.T) {
 	mux.HandleFunc("/__e2e__/saved-gap-fixture/", serveStaticFixtureExport(parent, "saved-gap-fixture", "/__e2e__/saved-gap-fixture", ""))
 	mux.HandleFunc("/__e2e__/hero-runtime/", serveHeroRuntime(t, false))
 	mux.HandleFunc("/__e2e__/slideshow-nav/", serveHeroRuntime(t, true))
+	// The browser may run in a container that sees only the frontend folder.
+	mux.HandleFunc("/__e2e__/card-filter.js", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, cardfilter.JS) })
+	mux.HandleFunc("/__e2e__/card-filter.css", func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, cardfilter.CSS) })
 	mux.HandleFunc("/__e2e__/visitor-list-runtime/", serveVisitorListRuntime(t))
 	mux.HandleFunc("/__e2e__/shape-divider/", serveShapeDivider(t))
 	mux.HandleFunc("/__e2e__/divider-center-export/", serveStaticFixtureExport(parent, "divider-center-art", "/__e2e__/divider-center-export", "", "assets/brand-mark.png"))
