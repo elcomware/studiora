@@ -112,6 +112,18 @@ older builds then reject the project rather than drop the setting.
   needs, so a form can hold the same element later. Static HTML writes a
   fieldset; WordPress keeps a Paragraph and a List that the theme's script
   turns into one; Drupal omits them.
+- *Group background.* A `group` with `backgroundMode` (`picture`, `slideshow`,
+  `colours`, `video`) says what lies behind its content. `backgroundImage` is
+  the picture, the first slide, and the still shown before a video plays or
+  when a visitor prefers less motion. `backgroundImage2` to `backgroundImage6`
+  are the next slides, shown for `backgroundSeconds` (3 to 30, default 6).
+  `colours` moves the group's gradient colours instead of tinting with them.
+  What moves starts by itself, muted, with a play and pause button on the
+  group's bottom edge: `backgroundButton` is empty (end), `center` or `start`.
+  Settings of the other modes stay in the document. In WordPress the choice is
+  the default of the block's Background panel, which stores a change in the
+  Group block's `studioraBackground` attribute. A group without
+  `backgroundMode` is drawn as before.
 - *Tabs.* `tabs` holds only `tab` children, and at least one. A `tab` has a
   required `text`, its name, and any content; `open: "true"` marks the one
   shown first (otherwise the first). `tabsStyle` is empty (underlined), `pill`

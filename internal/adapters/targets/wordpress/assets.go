@@ -194,6 +194,7 @@ type themeFeatures struct {
 	CardFilter     bool
 	Tabs           bool
 	Choice         bool
+	Backgrounds    bool // studiora-background.php, chosen group backgrounds
 	PricingBilling bool
 	ToTop          bool // the back-to-top button (R2), printed in the footer
 	Site           siteThemeFiles
@@ -205,7 +206,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Choice || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -258,6 +259,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	}
 	if f.FAQ {
 		b.WriteString("require get_theme_file_path( 'studiora-faq.php' );\n")
+	}
+	if f.Backgrounds {
+		b.WriteString("require get_theme_file_path( '" + backgroundView + "' );\n")
 	}
 	if f.VisitorList {
 		b.WriteString("require get_theme_file_path( 'studiora-visitor-list.php' );\n")

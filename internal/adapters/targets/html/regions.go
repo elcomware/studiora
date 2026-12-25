@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"strings"
 
+	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
@@ -55,6 +56,11 @@ func regionIssues(src ports.Source) []design.Issue {
 	checkVideo("tokens.body", d.Tokens.Body["backgroundVideo"], true)
 	checkNode := func(owner string, n design.Node) {
 		checkVideo(owner, n.Prop("backgroundVideo"), stylecss.SupportsBackgroundVideo(n.Type))
+		for _, key := range design.MoreBackgroundImages {
+			if ref := n.Prop(key); strings.HasPrefix(ref, "assets/") && !hasAsset(src, ref) {
+				add(owner, fmt.Sprintf("The %s file %q is unavailable in the export.", key, ref))
+			}
+		}
 		if n.Type == design.NodeSeparator && n.Prop("dividerKind") == "image" && !hasAsset(src, n.Prop("dividerImage")) {
 			add(owner, fmt.Sprintf("The divider image %q is unavailable in the export.", n.Prop("dividerImage")))
 		}
@@ -93,5 +99,34 @@ func backgroundVideoClass(src string) string {
 func (r *renderer) writeBackgroundVideo(src string) {
 	if src != "" {
 		r.b.WriteString(stylecss.BackgroundVideoMarkup(src))
+	}
+}
+
+// backgroundChoice resolves the files of a group's chosen background and
+// leaves out the ones the export lacks; regionIssues reports those.
+func (r *renderer) backgroundChoice(n design.Node) (design.BackgroundChoice, bool) {
+	choice, ok := n.BackgroundChoice()
+	if !ok {
+		return choice, false
+	}
+	choice.Video = r.backgroundVideoSource(choice.Video)
+	var slides []string
+	for _, slide := range choice.Slides {
+		if source := r.backgroundVideoSource(slide); source != "" {
+			slides = append(slides, source)
+		}
+	}
+	choice.Slides = slides
+	return choice, true
+}
+
+func (r *renderer) writeBackgroundChoice(choice design.BackgroundChoice) {
+	r.b.WriteString(backdrop.Markup(choice))
+	if !choice.Moves() {
+		return
+	}
+	r.hasBackdrop = true
+	if r.src.Preview {
+		r.b.WriteString(backdrop.CanvasButton(choice, r.doc.PageLanguage(r.pageCur)))
 	}
 }

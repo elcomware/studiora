@@ -111,7 +111,8 @@ export function StyleFields(props: {
     .filter((s) => !s.pending && (s.label !== "Positioning" || props.selection) && (!props.sections || props.sections.includes(s.label)))
     .map((s) => ({
       ...s,
-      props: s.props.filter((p) => (!linkedDivider || !["color","borderColor","borderWidth"].includes(p.key)) && (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
+      // A group chooses its video with its other backgrounds, above these.
+      props: s.props.filter((p) => !(p.key === "backgroundVideo" && props.selection?.type === "group") && (!linkedDivider || !["color","borderColor","borderWidth"].includes(p.key)) && (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
         (!wholeProps.includes(p.key) || (props.whole && device === ""))),
     }))
     .filter((s) => s.props.length > 0);

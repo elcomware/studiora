@@ -1,3 +1,4 @@
+import { backgroundChoiceProps } from "./backgroundChoice";
 import { getNode, sameNode, setProp, type DNode, type Doc } from "./doc";
 import { supportsInspectorStyle } from "./inspectorCapabilities";
 import { styleSections } from "./styles";
@@ -6,7 +7,7 @@ import { styleSections } from "./styles";
 // visibility and content stay with each element.
 const look = new Set(styleSections.filter((section) => section.tab === "appearance" || section.label === "Spacing")
   .flatMap((section) => section.props.map((prop) => prop.key)));
-const own = new Set(["style", "labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize"]);
+const own = new Set(["style", "labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", ...backgroundChoiceProps]);
 
 /** Gives an element the look of a copied one, replacing its own. */
 export function pasteLook(doc: Doc, path: string, from: DNode): Doc {

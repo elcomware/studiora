@@ -32,6 +32,7 @@ func capabilities() []ports.Capability {
 		{Feature: "element.inlineList", Support: ports.CapabilityEmulated, Note: "The exported theme renders inline separators; items remain native editable list blocks."},
 		{Feature: "element.listColumns", Support: ports.CapabilityEmulated, Note: "Native lists remain editable. The exported theme carries their responsive columns through CSS."},
 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
+		{Feature: "container.background", Support: ports.CapabilityEmulated, Note: backgroundEditingNote},
 		{Feature: "container.filter", Support: ports.CapabilityEmulated, Note: cardFilterEditingNote},
 		{Feature: "style.rowGap", Support: ports.CapabilityEmulated, Note: "The theme carries vertical grid spacing as CSS between stacked, editable Groups."},
 		{Feature: "style.columnGap", Support: ports.CapabilityEmulated, Note: "Grid cells export in one vertical stack, so their horizontal gap has no visible effect."},

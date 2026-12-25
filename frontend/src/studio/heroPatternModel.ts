@@ -124,22 +124,17 @@ export function makeHeroPattern(id: HeroPatternId, doc: Doc, pageId: string, med
   const section: Props = { tag: "section", layout: "stack", gap: "0", padding: "2.5rem 1.25rem", "padding@desktop": "4.75rem 3rem" };
   if (id === "cinematic") {
     if (!media.poster || !media.video) throw new Error("Missing cinematic pattern media");
-    // The renderer puts a host's image on the same layer as its tint,
-    // above the video. The outer box therefore owns the still and the
-    // inner box owns the video/gradient. The still remains visible when
-    // reduced motion hides the video or the clip cannot load.
-    const videoLayer = group({
-      layout: "stack", justify: "center", minHeight: "32rem", "minHeight@desktop": "40rem",
+    // One box holds the video, the still that stands in for it and the tint,
+    // so it can become a slideshow or a picture later without rebuilding.
+    return group({
+      ...section, justify: "center", minHeight: "32rem", "minHeight@desktop": "40rem",
       padding: "3.5rem 1.35rem", "padding@tablet": "4.5rem 3rem", "padding@desktop": "5.5rem 4.5rem",
-      backgroundVideo: media.video, color: foreground,
+      backgroundMode: "video", backgroundVideo: media.video, backgroundImage: media.poster,
+      backgroundSize: "cover", backgroundPosition: "center", color: foreground,
       gradientFrom: shadow, gradientTo: secondary, gradientAngle: "135", backgroundOverlayOpacity: suitableTint ? "77" : undefined,
     }, suitableTint ? content : group({
       padding: "1.25rem", layout: "stack", background: doc.tokens.base.background, color: doc.tokens.base.text, maxWidth: "45rem",
     }, content));
-    return group({
-      ...section, padding: "0", "padding@desktop": "0", backgroundImage: media.poster,
-      backgroundSize: "cover", backgroundPosition: "center",
-    }, videoLayer);
   }
   if (id === "split") {
     if (!media.poster) throw new Error("Missing split pattern image");

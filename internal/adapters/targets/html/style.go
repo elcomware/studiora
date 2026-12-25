@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
@@ -273,6 +274,9 @@ body > :not(.skip-link) + *,
 	}
 	if d.Any(choice.Uses) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, choice.CSS("var(--color-"+t.Base.Text+")", "var(--color-"+t.Base.Background+")"))
+	}
+	if d.ChoosesBackground() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, backdrop.CSS)
 	}
 	if d.Any(tabs.Uses) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, tabs.CSS("var(--block-gap)", "var(--color-"+t.Base.Text+")", "var(--color-"+t.Base.Background+")"))

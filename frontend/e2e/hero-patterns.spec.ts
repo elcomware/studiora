@@ -51,7 +51,9 @@ test("builds three editable hero layouts from a blank project without replacing 
   await expect(heading).toBeVisible();
   await expect(video).toHaveCount(1);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
-  const still = await cinematic.evaluate((el) => getComputedStyle(el).backgroundImage);
+  const picture = cinematic.locator(".studiora-background-picture");
+  const still = await picture.evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(still).toContain("cinematic-still");
   await expect(page.locator(".inspector [data-inspector-tab=layout]")).toHaveAttribute("aria-selected", "true");
   // Select and edit the normal heading, not a pattern-specific form.
   await heading.click();
@@ -62,7 +64,8 @@ test("builds three editable hero layouts from a blank project without replacing 
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(video).toBeHidden();
-  expect(await cinematic.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe(still);
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((el) => getComputedStyle(el).backgroundImage)).toBe(still);
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   await choose("split");

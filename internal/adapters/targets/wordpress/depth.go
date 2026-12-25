@@ -56,6 +56,9 @@ func collectThemeVideos(src ports.Source) themeVideos {
 	body, _ := backgroundVideoSource(src.Design.Tokens.Body["backgroundVideo"], src.AssetSize)
 	out := themeVideos{body: body}
 	for _, styled := range stylecss.Collect(src.Design) {
+		if choosesBackground(styled.Node) {
+			continue // studiora-background.php draws it
+		}
 		block := backgroundVideoBlock(styled.Node.Type)
 		source, _ := backgroundVideoSource(styled.Node.Prop("backgroundVideo"), src.AssetSize)
 		if block != "" && source != "" {

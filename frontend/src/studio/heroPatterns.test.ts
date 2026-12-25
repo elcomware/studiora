@@ -28,14 +28,14 @@ function nodes(root: DNode): DNode[] {
 }
 
 describe("editable hero section patterns", () => {
-  it("uses separately editable still and motion layers so the poster does not hide the video", () => {
+  it("keeps the video, its still and the tint on one box whose background can be changed", () => {
     const hero = makeHeroPattern("cinematic", fixture(), "home", { poster, video });
     expect(hero.type).toBe("group");
-    expect(hero.props).toMatchObject({ tag: "section", backgroundImage: poster, backgroundSize: "cover" });
-    expect(hero.props).not.toHaveProperty("backgroundVideo");
-    const motion = hero.children![0];
-    expect(motion.props).toMatchObject({ backgroundVideo: video, gradientFrom: "berry", gradientTo: "berry" });
-    expect(motion.props).not.toHaveProperty("backgroundImage");
+    expect(hero.props).toMatchObject({
+      tag: "section", backgroundMode: "video", backgroundVideo: video, backgroundImage: poster, backgroundSize: "cover",
+      gradientFrom: "berry", gradientTo: "berry",
+    });
+    expect(nodes(hero).slice(1).some((node) => node.props?.backgroundVideo || node.props?.backgroundImage)).toBe(false);
     expect(nodes(hero).map((node) => node.type)).not.toContain("slideshow");
     expect(nodes(hero).find((node) => node.type === "heading")?.props).toHaveProperty("fontSize@desktop");
     expect(nodes(hero).find((node) => node.type === "button")?.props).toMatchObject({ page: "work" });

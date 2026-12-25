@@ -13,7 +13,7 @@ import (
 func BackgroundLayerProp(key string) bool {
 	base, _ := design.SplitProp(key)
 	switch base {
-	case "backgroundImage", "backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundAttachment", "backgroundVideo",
+	case "backgroundImage", "backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundAttachment", "backgroundVideo", "backgroundMode",
 		"gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 		return true
 	}
@@ -25,7 +25,7 @@ func UsesBackgroundDepth(props map[string]string) bool {
 	for key, value := range props {
 		base, _ := design.SplitProp(key)
 		switch base {
-		case "backgroundWidth", "backgroundRepeat", "backgroundInset", "backgroundAttachment", "backgroundVideo", "gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
+		case "backgroundWidth", "backgroundRepeat", "backgroundInset", "backgroundAttachment", "backgroundVideo", "backgroundMode", "gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 			if value != "" {
 				return true
 			}
@@ -67,7 +67,11 @@ func (o Options) backgroundDeclarations(props map[string]string) []string {
 	}
 	decorations := len(images)
 	if image := props["backgroundImage"]; image != "" {
-		images = append(images, o.imageURL(image))
+		url := o.imageURL(image)
+		if props["backgroundMode"] != "" {
+			url = "var(" + backgroundStill + ", " + url + ")"
+		}
+		images = append(images, url)
 	}
 	var out []string
 	if len(images) > 0 {

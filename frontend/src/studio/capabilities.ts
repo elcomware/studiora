@@ -41,6 +41,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
       result.add("element.visitorList");
     }
     if (gridSizeOf(node)) result.add("container.grid");
+    if (node.type === "group" && node.props?.backgroundMode) result.add("container.background");
     if (node.type === "group" && node.props?.filterCards) result.add("container.filter");
     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
       result.add("element.dividerGallery");

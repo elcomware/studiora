@@ -72,6 +72,7 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   const inspector = page.locator("aside.inspector");
   await inspector.getByRole("tab", { name: "Appearance", exact: true }).click();
   await inspector.getByText("Gradient and texture", { exact: true }).click();
+  await inspector.getByRole("radio", { name: "Video", exact: true }).check();
   // Keep a real media upload pending while another property saves, then
   // release its result. The late upload must keep both edits and the revision.
   let revealUpload!: () => void, assetStored!: () => void;
