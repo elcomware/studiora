@@ -366,8 +366,8 @@ func (v *validator) node(path string, n Node, sc scope) {
 		}
 	} else if n.Prop("labelIconPosition") != "" {
 		v.add(path, "label icon position requires a label icon")
-	} else if n.Prop("labelIconGap") != "" {
-		v.add(path, "the space beside a label icon requires a label icon")
+	} else if n.Prop("labelIconGap") != "" || n.Prop("labelIconSize") != "" {
+		v.add(path, "a label icon's space and size require a label icon")
 	}
 	v.props(path, n, spec)
 	if spec.Children != "" {
@@ -746,7 +746,7 @@ func (v *validator) props(path string, n Node, spec Spec) {
 				v.add(path, "%s: %q is not a valid %s", n.Type, val, k)
 			}
 		}
-		if base == "gap" || base == "itemGap" || base == "labelIconGap" || base == "height" || base == "width" || (base == "size" && n.Type == NodeIcon) {
+		if base == "gap" || base == "itemGap" || base == "labelIconGap" || base == "labelIconSize" || base == "height" || base == "width" || (base == "size" && n.Type == NodeIcon) {
 			if val != "" && !lenRe.MatchString(val) {
 				v.add(path, "%s must be a CSS length, got %q", base, val)
 			}

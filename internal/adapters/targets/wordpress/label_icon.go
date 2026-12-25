@@ -17,6 +17,9 @@ func labelIconClass(n design.Node) string {
 	if gap := n.Prop("labelIconGap"); gap != "" {
 		key += ":" + gap
 	}
+	if size := n.Prop("labelIconSize"); size != "" {
+		key += ":size:" + size
+	}
 	sum := sha256.Sum256([]byte(key))
 	return fmt.Sprintf("studiora-label-icon-%x", sum[:10])
 }
@@ -69,8 +72,12 @@ func writeLabelIconCSS(b *strings.Builder, d *design.Document, assetSize func(st
 		if gap == "" {
 			gap = ".42em"
 		}
-		fmt.Fprintf(b, "%s%s { content: \"\"; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.12em; %s: %s; %s }\n",
-			selector, side, margin, gap, media)
+		size := n.Prop("labelIconSize")
+		if size == "" {
+			size = "1em"
+		}
+		fmt.Fprintf(b, "%s%s { content: \"\"; display: inline-block; inline-size: %s; block-size: %s; vertical-align: -.12em; %s: %s; %s }\n",
+			selector, side, size, size, margin, gap, media)
 	}
 	for _, p := range d.Parts {
 		walkAnchorNodes("", p.Nodes, add)

@@ -41,7 +41,8 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Menus** draw one thin arrow in every output; it turns when open and takes the
   active colour. A page in several sections is marked in one: the page it belongs
   to (Page settings, Navigation menus), its own item, or the first section.
-- **Icons beside words** take a space, and on buttons can sit at the far edge.
+- **Columns** can stay stacked on tablets, and a group can become a card grid.
+- **Icons beside words** take a space and a size, and on buttons can sit at the far edge.
 - **Pages** can be duplicated, also as the version in another site language. A
   page can take its own copy of the layout, header and footer, and the Structure
   panel shows the header and footer of the open page.

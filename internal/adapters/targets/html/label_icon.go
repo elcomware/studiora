@@ -33,21 +33,24 @@ func (r *renderer) labelWithIcon(n design.Node, label string) string {
 	if r.src.Preview && n.Type != design.NodeButton {
 		label = `<span data-studiora-label-copy>` + label + "</span>"
 	}
-	gap := n.Prop("labelIconGap")
 	switch n.Prop("labelIconPosition") {
 	case "end", "edge":
 		class := "studiora-label-icon is-end"
 		if n.Prop("labelIconPosition") == "edge" {
 			class += " is-edge"
 		}
-		return label + `<span class="` + class + `"` + iconGap("margin-inline-start", gap) + ` aria-hidden="true">` + artwork + "</span>"
+		return label + `<span class="` + class + `"` + iconStyle(n, "margin-inline-start") + ` aria-hidden="true">` + artwork + "</span>"
 	}
-	return `<span class="studiora-label-icon is-start"` + iconGap("margin-inline-end", gap) + ` aria-hidden="true">` + artwork + "</span>" + label
+	return `<span class="studiora-label-icon is-start"` + iconStyle(n, "margin-inline-end") + ` aria-hidden="true">` + artwork + "</span>" + label
 }
 
-func iconGap(property, gap string) string {
-	if gap == "" {
-		return ""
+func iconStyle(n design.Node, side string) string {
+	var style []string
+	if gap := n.Prop("labelIconGap"); gap != "" {
+		style = append(style, side+":"+gap)
 	}
-	return styleAttr([]string{property + ":" + gap})
+	if size := n.Prop("labelIconSize"); size != "" {
+		style = append(style, "inline-size:"+size, "block-size:"+size)
+	}
+	return styleAttr(style)
 }

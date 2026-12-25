@@ -262,6 +262,9 @@ body > :not(.skip-link) + *,
 }
 `)
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+	if d.StacksOnTablets() {
+		fmt.Fprintf(&b, "@layer %s {%s}\n", layerBase, stylecss.TabletColumnsCSS)
+	}
 	if d.UsesAdaptiveGrid() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, adaptiveGridCSS)
 	}

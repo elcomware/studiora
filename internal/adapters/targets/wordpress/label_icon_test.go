@@ -47,14 +47,14 @@ func TestLabelIconClassesKeepNativeEditableBlocksAndShipStyles(t *testing.T) {
 
 func TestLabelIconSpaceAndFarEdge(t *testing.T) {
 	button := func(gap string) design.Node {
-		return design.Node{Type: design.NodeButton, Props: map[string]string{"labelIcon": "star", "labelIconPosition": "edge", "labelIconGap": gap}}
+		return design.Node{Type: design.NodeButton, Props: map[string]string{"labelIcon": "star", "labelIconPosition": "edge", "labelIconGap": gap, "labelIconSize": "3rem"}}
 	}
 	if labelIconClass(button("1rem")) == labelIconClass(button("2rem")) {
 		t.Fatal("two spaces share one class")
 	}
 	var b strings.Builder
 	writeLabelIconCSS(&b, &design.Document{Pages: []design.Page{{Nodes: []design.Node{button("2rem")}}}}, nil)
-	for _, want := range []string{"justify-content: space-between", "::after", "margin-inline-start: 2rem"} {
+	for _, want := range []string{"justify-content: space-between", "::after", "margin-inline-start: 2rem", "inline-size: 3rem; block-size: 3rem"} {
 		if !strings.Contains(b.String(), want) {
 			t.Errorf("missing %q from %s", want, b.String())
 		}

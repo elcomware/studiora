@@ -676,6 +676,7 @@ const captions: Record<string, string> = {
   "Space between items": "Espace entre les éléments",
   "Not a heading": "Pas un titre",
   "Plain box (div)": "Simple boîte (div)",
+  "Cards that fit the space": "Cartes selon la place",
   "One under the other": "L’un sous l’autre",
   "Side by side": "Côte à côte",
   "Side by side, tops lined up": "Côte à côte, alignés en haut",

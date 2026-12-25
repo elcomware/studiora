@@ -59,6 +59,7 @@ older builds then reject the project rather than drop the setting.
   `tokens.elements` keys `button-text` and `button-text:hover`.
 - *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
   between top-level items.
+- *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
 - *Regions.* `tokens.regionGap` is the space between header, page and footer.
 - *Icons.* Names added after the first 22 (`firstIcons` in `icons.go`).
 - *Gradients.* `gradientType` (`linear`, `radial`), a middle colour
@@ -97,7 +98,8 @@ older builds then reject the project rather than drop the setting.
 **Text label icons (protected schema 27).** Button, Heading and Paragraph
 nodes may carry `labelIcon` (a built-in glyph or validated project SVG)
 and optional `labelIconPosition: "end"` (otherwise before text). Schema 28 adds
-`"edge"`, the far edge of a button, and the length `labelIconGap`. The icon
+`"edge"`, the far edge of a button, and the lengths `labelIconGap` and
+`labelIconSize`. The icon
 is decorative; authored text and the button’s single link remain editable.
 Canvas and Static HTML render the icon inside the label element. WordPress
 keeps native blocks and puts the decoration in the theme stylesheet; install
