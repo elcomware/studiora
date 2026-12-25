@@ -26,6 +26,21 @@ for (const [engine, userAgent] of [
     await expect(kinds).toHaveCount(0);
     await expect(questions).toHaveCount(before + 1);
     await expect(canvas.locator(".is-field-phone input")).toHaveAttribute("type", "tel");
+    // The new question is open, and passes the one above as easily as a closed one.
+    const grip = inspector.getByRole("button", { name: "Reorder Phone" });
+    await expect(inspector.getByLabel(`Text of question ${before + 1}`, { exact: true })).toBeVisible();
+    const drag = async (by: number) => {
+      await grip.scrollIntoViewIfNeeded();
+      const box = (await grip.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + by, { steps: 5 });
+      await page.mouse.up();
+    };
+    await drag(-26);
+    await expect(questions.nth(before - 1)).toHaveText("Phone");
+    await drag(26);
+    await expect(questions.nth(before)).toHaveText("Phone");
     await inspector.getByRole("button", { name: "Move Phone earlier" }).click();
     await expect(questions.nth(before - 1)).toHaveText("Phone");
     // The moved question is still the open one, with all its settings.
