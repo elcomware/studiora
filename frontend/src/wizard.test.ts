@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canCreateProject, initialWizard, projectChoices } from "./wizard";
+import { canCreateProject, folderOf, initialWizard, projectChoices } from "./wizard";
 
 const choices = [
   { id: "wordpress", status: "available", kinds: ["site", "theme", "plugin"] },
@@ -64,4 +64,16 @@ describe("new project choices", () => {
     expect(pick.target).toBeUndefined();
     expect(pick.starter).toBeUndefined();
   });
+});
+
+describe("folderOf", () => {
+  it.each([
+    ["/home/ann/Sites/bakery", "/home/ann/Sites"],
+    ["/home/ann/Sites/bakery/", "/home/ann/Sites"],
+    ["C:\\Users\\Ann\\Sites\\bakery", "C:\\Users\\Ann\\Sites"],
+    ["/bakery", ""],
+    ["C:\\bakery", ""],
+    ["", ""],
+  ])("finds the folder that holds %j", (dir, folder) => expect(folderOf(dir)).toBe(folder));
+  it("has no suggestion without a recent project", () => expect(folderOf()).toBe(""));
 });

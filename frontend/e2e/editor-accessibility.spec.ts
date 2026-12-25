@@ -29,9 +29,8 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   await audit(page, "launcher");
   await newProject.click();
   await page.getByLabel("Project name", { exact: true }).fill("Accessible Studio");
-  await page.getByText("Platform and starter", { exact: true }).click();
-  await page.getByLabel("Starting point", { exact: true }).selectOption("simple");
-  await audit(page, "wizard, including open platform and starter controls");
+  await page.getByRole("radio", { name: "Simple business", exact: true }).check();
+  await audit(page, "new project");
   await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
   await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
   const canvas = page.frameLocator("iframe.canvas");

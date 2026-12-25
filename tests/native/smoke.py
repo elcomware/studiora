@@ -86,6 +86,14 @@ def click(name, timeout=50, roles=BUTTONS, prefix=False):
     raise AssertionError(f"No working native click action on {name}")
 
 
+def open_project():
+    # The seeded project is in My projects. WebKit adds its folder to the
+    # card's accessible name.
+    click("My projects")
+    click(PROJECT, prefix=True)
+    click("Open Studio")
+
+
 def live_address(node):
     if not visible(node):
         return None
@@ -151,9 +159,7 @@ def main():
     with open(sys.argv[2], "w", encoding="utf-8") as log:
         app = subprocess.Popen([sys.argv[1]], stdout=log, stderr=log)
         try:
-            # WebKit includes the visible project folder in the recent button's accessible name.
-            click(PROJECT, prefix=True)
-            click("Open Studio")
+            open_project()
             wait(lambda n: n.name == "What we do" and visible(n), "the real WebKit design canvas")
             click("Live preview")
             ready_or_download = wait(
