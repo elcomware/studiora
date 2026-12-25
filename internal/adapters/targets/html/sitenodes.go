@@ -109,7 +109,7 @@ func socialGlyph(service string) string {
 		`" fill="currentColor">` + esc(text) + `</text></svg>`
 }
 
-const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`
+const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`
 
 // menu renders a navigation menu. overlay "mobile" (the default) shows the
 // links in a row from 600px and behind a toggle button below; "tablet"

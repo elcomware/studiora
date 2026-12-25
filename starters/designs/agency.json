@@ -328,6 +328,7 @@
                         {
                           "type": "menu",
                           "props": {
+                            "itemGap": "0.5rem",
                             "menu": "footer",
                             "orientation": "vertical",
                             "overlay": "never"
@@ -368,7 +369,7 @@
                               "props": {
                                 "label": "LinkedIn",
                                 "service": "linkedin",
-                                "url": "https://example.com/linkedin"
+                                "url": "#"
                               }
                             },
                             {
@@ -376,7 +377,7 @@
                               "props": {
                                 "label": "Instagram",
                                 "service": "instagram",
-                                "url": "https://example.com/instagram"
+                                "url": "#"
                               }
                             }
                           ]

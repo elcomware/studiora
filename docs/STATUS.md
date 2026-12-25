@@ -113,9 +113,15 @@ an uncaptioned image wider than the screen can overflow a phone there.
 - Four starters marked `"bare": true` in `starter.json`: Blank, Basic site
   (`simple`, the former Simple business), One page and Side menu. The Starters
   page lists them under their own heading. Basic site was edited in its file.
-- The block plugin starter is a notice block with a heading, a tone and any
+- The block plugin starter is a notice block with a message, a tone and any
   blocks inside, instead of a line of text.
 - Photographs and fonts, with their sources: [THIRD-PARTY.md](THIRD-PARTY.md).
+- The new designs showed small differences between the canvas and WordPress,
+  now fixed: the space under a question, the gap below a photo without a
+  caption, social icon height, the size of the menu button and submenu arrow,
+  and an open phone menu that marked a parent as the current page. The
+  fidelity check compares menu links at rest and leaves out the group that
+  WordPress adds around a sticky header.
 - Static pages were checked at 360, 768, 1024 and 1440 px: no sideways
   scrolling, one main heading a page, no missing picture. Contact pages use
   email links, because a static site cannot deliver a form.

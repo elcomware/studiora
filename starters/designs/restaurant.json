@@ -337,7 +337,7 @@
                               "props": {
                                 "label": "Instagram",
                                 "service": "instagram",
-                                "url": "https://example.com/instagram"
+                                "url": "#"
                               }
                             },
                             {
@@ -361,6 +361,7 @@
                         {
                           "type": "menu",
                           "props": {
+                            "itemGap": "0.5rem",
                             "menu": "footer",
                             "orientation": "vertical",
                             "overlay": "never"

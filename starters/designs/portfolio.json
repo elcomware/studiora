@@ -315,6 +315,7 @@
                         {
                           "type": "menu",
                           "props": {
+                            "itemGap": "0.5rem",
                             "menu": "footer",
                             "orientation": "vertical",
                             "overlay": "never"
@@ -339,7 +340,7 @@
                               "props": {
                                 "label": "Instagram",
                                 "service": "instagram",
-                                "url": "https://example.com/instagram"
+                                "url": "#"
                               }
                             },
                             {
@@ -347,7 +348,7 @@
                               "props": {
                                 "label": "Pinterest",
                                 "service": "pinterest",
-                                "url": "https://example.com/pinterest"
+                                "url": "#"
                               }
                             }
                           ]

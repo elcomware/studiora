@@ -46,11 +46,11 @@
 					el( blockEditor.RichText, {
 						tagName: 'p',
 						className: 'wp-block-studiora-starter-notice__heading',
-						value: attributes.heading,
+						value: attributes.message,
 						allowedFormats: [],
-						placeholder: __( 'Heading', 'studiora-starter' ),
-						onChange: function ( heading ) {
-							props.setAttributes( { heading: heading } );
+						placeholder: __( 'Message', 'studiora-starter' ),
+						onChange: function ( message ) {
+							props.setAttributes( { message: message } );
 						},
 					} ),
 					el( 'div', content )

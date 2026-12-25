@@ -128,6 +128,8 @@ body > :not(.skip-link) + *,
 .content { display: block; }
 .columns { display: flex; flex-direction: column; gap: 2rem; }
 .column { flex: 1 1 0; min-width: 0; }
+/* A photo without a caption leaves no gap for letters below it. */
+.column > img, .column > a > img { vertical-align: bottom; }
 .has-text-align-left { text-align: left; }
 .has-text-align-center { text-align: center; }
 .has-text-align-right { text-align: right; }
@@ -151,7 +153,7 @@ body > :not(.skip-link) + *,
 .menu-overlay > summary::-webkit-details-marker { display: none; }
 .menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
-.menu-bar > ul > li:has(> ul) > a::after { content: "▾"; content: "▾" / ""; display: inline-block; margin-inline-start: .25em; }
+.menu-bar > ul > li:has(> ul) > a::after { content: "▾"; content: "▾" / ""; display: inline-block; inline-size: .6em; margin-inline-start: .25em; text-align: center; }
 .overlay-mobile > .menu-bar, .overlay-tablet > .menu-bar { display: none; }
 .overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary, .overlay-tablet > .menu-overlay > summary { display: inline-flex; }
 @media (min-width: 600px) {
@@ -205,7 +207,7 @@ body > :not(.skip-link) + *,
 .social-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; font-size: 1.5rem; }
 .social-links.is-size-small { font-size: 1rem; }
 .social-links.is-size-large { font-size: 2.25rem; }
-.social-link { display: inline-flex; color: inherit; text-decoration: none; }
+.social-link { display: flex; color: inherit; text-decoration: none; }
 .site-logo { display: inline-block; line-height: 0; }
 .site-logo img { display: block; height: auto; }
 /* Element resets sit in :where() (specificity 0) so the flow spacing above

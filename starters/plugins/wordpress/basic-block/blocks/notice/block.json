@@ -7,9 +7,9 @@
 	"category": "design",
 	"icon": "megaphone",
 	"description": "Opening changes, delivery dates or anything else visitors should not miss.",
-	"keywords": [ "message", "alert", "callout" ],
+	"keywords": [ "notice", "alert", "callout" ],
 	"attributes": {
-		"heading": { "type": "string", "default": "" },
+		"message": { "type": "string", "default": "" },
 		"tone": { "type": "string", "enum": [ "info", "success", "warning" ], "default": "info" }
 	},
 	"supports": {
@@ -20,7 +20,7 @@
 		"typography": { "fontSize": true }
 	},
 	"example": {
-		"attributes": { "heading": "Closed on Monday", "tone": "info" },
+		"attributes": { "message": "Closed on Monday", "tone": "info" },
 		"innerBlocks": [ { "name": "core/paragraph", "attributes": { "content": "We are back on Tuesday at 9:00." } } ]
 	},
 	"textdomain": "studiora-starter",
