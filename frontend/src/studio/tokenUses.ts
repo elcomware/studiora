@@ -21,6 +21,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
       n += Number(level.bullets?.color === slug) + Number(level.numbers?.color === slug);
   }
   if (list === "fonts") n += [b.font, b.headingFont].filter((v) => v === slug).length;
+  const word = { colors: "color", fonts: "font", fontSizes: "size", spacing: "" }[list];
   const keys = tokenProps[list];
   const count = (props: Record<string, string | undefined> | null | undefined) => {
     for (const [k, v] of Object.entries(props ?? {})) {
@@ -31,10 +32,8 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
   const walk = (nodes: DNode[] | null | undefined) => {
     for (const node of nodes ?? []) {
       count(node.props);
-      if (list === "colors" && node.props?.rich) {
-        for (const match of node.props.rich.matchAll(/<span\s+data-color="([a-z0-9][a-z0-9-]*)"\s*>/g))
-          if (match[1] === slug) n++;
-      }
+      // Escaped text never holds a plain quote, so this only finds spans.
+      if (word && node.props?.rich) n += node.props.rich.split(` data-${word}="${slug}"`).length - 1;
       walk(node.children);
     }
   };

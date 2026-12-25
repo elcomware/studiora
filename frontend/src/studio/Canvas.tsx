@@ -8,7 +8,7 @@ import { canChangeListLevel, type ListLevelDirection } from "./listEditing";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import { getNode, rowOf, setProp, type Doc, type PostView } from "./doc";
+import { getNode, rowOf, setProp, wordTokens, type Doc, type PostView } from "./doc";
 import type { RowSide } from "./adjacentRows";
 import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput } from "./canvasCoordinates";
@@ -22,6 +22,7 @@ import type { DragMove } from "./dragMove";
 import "./canvas-view.css";
 import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./canvasWriting";
 import type { WritingValue } from "./TextWriting";
+import type { Command } from "./Ribbon";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
 import CanvasContentActions from "./EmptyCanvasActions";
@@ -109,6 +110,7 @@ export function Canvas(props: {
   onBoxResize?: (doc: Doc) => void;
   applyGridSpan?: (doc: Doc, path: string) => void;
   latestDesign?: () => Doc | null;
+  contextCommands?: Command[];
   onDeleteAt?: (path: string) => void;
   onMoveAt?: (path: string, displayed?: Doc) => void;
   dragMove?: DragMove;
@@ -836,7 +838,7 @@ export function Canvas(props: {
               <CanvasContextMenu doc={document} frame={frame} point={context} scale={scale}
                 onDismiss={() => setContext(null)} onAdd={props.onAddAt} onDelete={props.onDeleteAt}
                 onMove={props.onMoveAt && moveAt} onAddColumn={columnMode !== "unavailable" ? addColumn : undefined}
-                columnLimit={columnMode === "limit"}
+                columnLimit={columnMode === "limit"} commands={context.path === props.selected ? props.contextCommands : undefined}
                 onAddRow={props.onAddRow && rowOf(design, context.path).startsWith("page:") ? (path, side) => {
                   if (displayedDesign() && writingRef.current.finish()) props.onAddRow?.(path, side);
                 } : undefined} />
@@ -864,7 +866,7 @@ export function Canvas(props: {
             onDragEnd={props.dragMove?.end} />
         )}
       </div>}
-      <CanvasWritingTools editor={writing} />
+      <CanvasWritingTools editor={writing} tokens={wordTokens(props.design)} />
     </div>
   );
 }

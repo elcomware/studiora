@@ -8,7 +8,7 @@ import "strings"
 
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
-	return value != "" && (ImageFrameProp(base) || needsGradientControls(base, value))
+	return value != "" && (ImageFrameProp(base) || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -21,16 +21,17 @@ func propsNeedAuthoringControls(props map[string]string) bool {
 }
 
 func (n Node) usesAuthoringControls() bool {
-	if propsNeedAuthoringControls(n.Props) {
+	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) ||
+		newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
 		return true
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != ""
+		return n.Prop("pageAnchor") != "" || n.TextButton()
 	case NodeGroup:
 		return n.Prop("galleryColumns") != ""
 	case NodeMenu:
-		return n.MarksActiveItem()
+		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
 			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""
@@ -39,6 +40,9 @@ func (n Node) usesAuthoringControls() bool {
 }
 
 func (t Tokens) usesAuthoringControls() bool {
+	if t.RegionGap != "" {
+		return true
+	}
 	for _, color := range t.Colors {
 		if translucentHex.MatchString(color.Value) {
 			return true
@@ -47,13 +51,16 @@ func (t Tokens) usesAuthoringControls() bool {
 	if propsNeedAuthoringControls(t.Body) {
 		return true
 	}
-	for _, props := range t.Elements {
-		if propsNeedAuthoringControls(props) {
+	for key, props := range t.Elements {
+		if strings.HasPrefix(key, "button-text") && len(props) != 0 || propsNeedAuthoringControls(props) {
 			return true
 		}
 	}
 	return false
 }
+
+// TextButton reports a button drawn as a text link: words, no box.
+func (n Node) TextButton() bool { return n.Type == NodeButton && n.Prop("style") == "text" }
 
 // MarksActiveItem reports a menu that marks the current page and open submenus.
 func (n Node) MarksActiveItem() bool {

@@ -12,6 +12,8 @@ export function ExpandedTextWriter(props: {
   value: WritingValue;
   journalScope?: readonly [string | undefined, {path: string; node: DNode; base: {revision: number}}];
   colours: RichColour[];
+  fonts?: RichColour[];
+  sizes?: RichColour[];
   required: boolean;
   closeBlocked?: boolean;
   closeNotice?: string;
@@ -24,7 +26,7 @@ export function ExpandedTextWriter(props: {
   const [draft, setDraft] = useState(props.value);
   const staged = useRef<RichColour[]>([]);
   const updateDraft = (text: string, rich: string) => {
-    const colours = staged.current.filter(c => rich.includes(`<span data-color="${c.slug}">`));
+    const colours = staged.current.filter(c => rich.includes(`<span data-color="${c.slug}"`));
     staged.current = colours;
     const next = { text, rich, colours };
     setDraft(next);
@@ -46,9 +48,9 @@ export function ExpandedTextWriter(props: {
         <button type="button" className="primary" disabled={invalid} onClick={() => { if (props.onApply(writeDraft(draft))) journal.finish("apply"); }}>{text("writing.apply")}</button>
       </>}>
       <div className="writing-expanded">
-        <WritingTools onCommand={richCommand} onColour={() => richCommand("colour")} />
+        <WritingTools onCommand={richCommand} onColour={() => richCommand("colour")} onWords={() => richCommand("words")} />
         <RichText id={id} label={text("writing.text")} text={draft.text} rich={draft.rich}
-          colours={[...props.colours, ...staged.current]} hideHelp onChange={updateDraft}
+          fonts={props.fonts} sizes={props.sizes} colours={[...props.colours, ...staged.current]} hideHelp onChange={updateDraft}
           colourPicker={apply => <PrecisionColour label={text("rich.colours")} usePalette keepFocusOnApply
             onApply={hex => {
               const picked = precisePaletteEntry([...props.colours, ...staged.current], hex);

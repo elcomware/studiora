@@ -1,3 +1,4 @@
+import { MeasurementInput } from "./MeasurementInput";
 import { AssetsPanel, FontFileField, ImageField, ShareImageField } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
@@ -342,7 +343,8 @@ function Sizes({ doc, onChange }: PanelProps) {
 }
 
 function Widths({ doc, onChange }: PanelProps) {
-  const { text } = useText();
+  const { text, caption, locale } = useText();
+  const regionGap = caption("Space between header, page and footer");
   const help = useId();
   return (
     <>
@@ -363,6 +365,12 @@ function Widths({ doc, onChange }: PanelProps) {
           value={doc.tokens.wideWidth}
           onChange={(e) => onChange(updateTokens(doc, (t) => void (t.wideWidth = e.target.value)))}
         />
+      </div>
+      <div className="field compact">
+        <label htmlFor="tk-region-gap">{regionGap}</label>
+        <MeasurementInput id="tk-region-gap" label={regionGap} kind="length" value={doc.tokens.regionGap ?? ""} place="1.5rem"
+          onChange={(value) => onChange(updateTokens(doc, (t) => { if (value) t.regionGap = value; else delete t.regionGap; }))} />
+        <small className="muted">{locale === "fr" ? "0 colle les sections en couleur à l’en-tête et au pied de page." : "0 lets coloured sections touch the header and footer."}</small>
       </div>
     </>
   );
@@ -477,10 +485,12 @@ function PageBackground({ doc, onChange }: PanelProps) {
 // heading has unless the element sets its own style.
 const elementChoices: Record<string, { key: string; label: string }[]> = {
   button: [
-    { key: "button", label: "Buttons" },
-    { key: "button:hover", label: "Buttons, on hover" },
+    { key: "button", label: "Filled buttons" },
+    { key: "button:hover", label: "Filled buttons, on hover" },
     { key: "button-outline", label: "Outline buttons" },
     { key: "button-outline:hover", label: "Outline buttons, on hover" },
+    { key: "button-text", label: "Text link buttons" },
+    { key: "button-text:hover", label: "Text link buttons, on hover" },
   ],
   link: [
     { key: "link", label: "Links" },
@@ -514,6 +524,8 @@ const elementChoices: Record<string, { key: string; label: string }[]> = {
   ],
 };
 
+const buttonText = new Set(["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform"]);
+
 function ElementDefaults({
   doc,
   onChange,
@@ -537,6 +549,12 @@ function ElementDefaults({
           ))}
         </select>
       </div>
+      {(el === "button-outline" || el === "button-text") && <button type="button" onClick={() => {
+        let next = doc;
+        for (const [key, value] of Object.entries(doc.tokens.elements?.button ?? {}))
+          if (value && buttonText.has(key.split("@")[0])) next = setStyleToken(next, `element:${el}`, key, value);
+        if (next !== doc) onChange(next);
+      }}>{caption("Copy the text settings of filled buttons")}</button>}
       <StyleFields
         key={el}
         doc={doc}

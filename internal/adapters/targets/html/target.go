@@ -631,8 +631,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			}
 		}
 		style := "fill"
-		if n.Prop("style") == "outline" {
-			style = "outline"
+		if s := n.Prop("style"); s != "" {
+			style = s
 		}
 		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
@@ -771,75 +771,6 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			r.postNode(np, n, m, sc)
 		}
 	}
-}
-
-func (r *renderer) menuItems(items []design.MenuItem, click bool, class string, mega bool, panelImage string) {
-	if len(items) == 0 {
-		return
-	}
-	r.w("<ul%s>", classAttr(class))
-	if design.MenuPanelImage(panelImage) && r.hasMenuAsset(panelImage) {
-		attrs := r.imageAttrs(panelImage, true)
-		if attrs == "" {
-			attrs = ` decoding="async" loading="lazy"`
-		}
-		r.w(`<li class="studiora-mega-art" aria-hidden="true"><img src="%s" alt=""%s></li>`, esc(r.assetSrc(panelImage)), attrs)
-	}
-	for _, it := range items {
-		r.menuItem(it, click, mega)
-	}
-	r.w("</ul>")
-}
-
-func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
-	href := it.URL
-	current := ""
-	if it.Page != "" {
-		if it.Anchor != "" {
-			// Match the explicitly chosen page: translations can have different sections.
-			href = "#"
-			if p, ok := r.doc.Page(it.Page); ok && r.included(p) {
-				href = r.exactPageHref(p) + "#" + it.Anchor
-			}
-		} else {
-			href = r.pageHref(it.Page)
-			if it.Page == r.pageCur.ID {
-				current = ` aria-current="page"`
-			}
-		}
-	}
-	label := esc(it.Label)
-	link := r.menuLinkLabel(it.Icon, label)
-	if click && len(it.Items) > 0 {
-		// The label opens the submenu; the link itself is its first entry.
-		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", label)
-		r.w("<li><a href=\"%s\"%s>%s</a></li>", esc(href), current, link)
-		for _, sub := range it.Items {
-			r.menuItem(sub, click, false)
-		}
-		r.w("</ul></details></li>")
-		return
-	}
-	itemClass, listClass, panelImage := "", "", ""
-	if mega && len(it.Items) > 0 {
-		itemClass, listClass, panelImage = "has-studiora-mega", "studiora-mega-panel", it.PanelImage
-	}
-	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(itemClass), esc(href), current, link)
-	if itemClass != "" && !r.src.Preview {
-		// The parent link keeps its destination. An adjacent native disclosure
-		// opens the panel without depending on hover or intercepting navigation.
-		r.megaDisclosure = true
-		name := it.Label + " submenu"
-		if strings.HasPrefix(strings.ToLower(r.doc.PageLanguage(r.pageCur)), "fr") {
-			name = "Sous-menu : " + it.Label
-		}
-		r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true">▾</span></summary>`, esc(name))
-		r.menuItems(it.Items, click, listClass, false, panelImage)
-		r.w("</details></li>")
-		return
-	}
-	r.menuItems(it.Items, click, listClass, false, panelImage)
-	r.w("</li>")
 }
 
 func (r *renderer) hasMenuAsset(ref string) bool {

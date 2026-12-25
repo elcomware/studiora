@@ -156,7 +156,7 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	if d.Site != nil && d.Site.Scrollbar != nil {
 		found = max(found, SiteScrollbarSchemaVersion)
 	}
-	if d.Tokens.usesAuthoringControls() {
+	if d.Tokens.usesAuthoringControls() || d.navigationUsesAuthoringControls() {
 		found = max(found, AuthoringControlsSchemaVersion)
 	}
 	if found >= MaxReadableSchemaVersion {

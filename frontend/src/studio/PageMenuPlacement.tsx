@@ -1,14 +1,16 @@
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import type { Doc, Menu, Page } from "./doc";
+import { updatePage, type Doc, type Menu, type Page } from "./doc";
 import { menuUses } from "./menus";
 import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuModel";
 
 type PlacementProps = { doc: Doc; page: Page; onChange: (d: Doc) => void };
 
 export function PageMenuPlacement({ doc, page, onChange }: PlacementProps) {
-  const { text } = useText();
+  const { text, locale } = useText();
+  const fr = locale === "fr";
   const menuField = useId();
+  const ownerField = useId();
   const [menuId, setMenuId] = useState("");
   const menus = doc.menus ?? [];
   const selected = menus.find((menu) => menu.id === menuId) ?? menus[0];
@@ -25,6 +27,18 @@ export function PageMenuPlacement({ doc, page, onChange }: PlacementProps) {
         </ul>
       </div>
     )}
+    {!placements.length && !page.home && <div className="field compact">
+      <label htmlFor={ownerField}>{fr ? "Appartient à" : "Belongs to"}</label>
+      <select id={ownerField} aria-describedby={`${ownerField}-hint`} value={page.belongsTo ?? ""}
+        onChange={(event) => onChange(updatePage(doc, page.id, { belongsTo: event.target.value }))}>
+        <option value="">{fr ? "Aucune autre page" : "No other page"}</option>
+        {doc.pages?.filter((other) => other.id !== page.id && (other.id === page.belongsTo || pageMenuPlacements(doc, other.id).length > 0))
+          .map((other) => <option key={other.id} value={other.id}>{other.title}</option>)}
+      </select>
+      <small id={`${ownerField}-hint`} className="muted">{fr
+        ? "Ici, les menus signalent l’élément de cette page comme actif."
+        : "On this page, menus mark that page’s item as active."}</small>
+    </div>}
     {!selected && <p className="muted small">{text("studio.pageMenuUnavailable")}</p>}
     {selected && page.status !== "publish" && <p className="muted small">{text("studio.pageMenuPublish")}</p>}
     {selected && page.status === "publish" && (

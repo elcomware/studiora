@@ -1,6 +1,6 @@
-import { createContext, useContext, useEffect, useMemo, type PropsWithChildren } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { usePrefs } from "../prefs";
-import { interfaceLocales, translate, type InterfaceLocale, type Message, type MessageValues } from "./messages";
+import { interfaceLocales, loadFrench, translate, type InterfaceLocale, type Message, type MessageValues } from "./messages";
 import { ribbonCaption } from "./ribbon";
 
 // Do not expose a locale that can only translate part of the workspace.
@@ -10,11 +10,21 @@ const Locale = createContext<InterfaceLocale>("en");
 
 export function InterfaceLanguage({ children }: PropsWithChildren) {
   const prefs = usePrefs();
-  const locale = interfaceLanguageReady ? prefs.interfaceLocale : "en";
+  const wanted = interfaceLanguageReady ? prefs.interfaceLocale : "en";
+  const [frenchReady, setFrenchReady] = useState(false);
+  const shown = useRef(false);
+  useEffect(() => {
+    // Without the French words the English ones still make a usable app.
+    if (wanted === "fr") void loadFrench().catch(() => undefined).then(() => setFrenchReady(true));
+  }, [wanted]);
+  const locale = wanted === "fr" && !frenchReady ? "en" : wanted;
+  const starting = locale !== wanted && !shown.current;
+  useEffect(() => { shown.current ||= !starting; }, [starting]);
   useEffect(() => {
     document.documentElement.lang = locale;
   }, [locale]);
-  return <Locale.Provider value={locale}>{children}</Locale.Provider>;
+  // A French start waits a moment rather than flash in English.
+  return starting ? null : <Locale.Provider value={locale}>{children}</Locale.Provider>;
 }
 
 export function useText() {

@@ -209,9 +209,9 @@ func (w *blockWriter) node(n design.Node) {
 			}
 		}
 		attrs, class := map[string]any{}, "wp-block-button"
-		if n.Prop("style") == "outline" {
-			attrs["className"] = "is-style-outline"
-			class += " is-style-outline"
+		if s := n.Prop("style"); s == "outline" || s == "text" {
+			attrs["className"] = "is-style-" + s
+			class += " is-style-" + s
 		}
 		class = classWithLabelIcon(n, attrs, join(class, classed(n, attrs)))
 		id := blockAnchor(n.Prop("anchor"), attrs)
@@ -494,10 +494,17 @@ func (w *blockWriter) menu(n design.Node) {
 	if overlay == "" {
 		overlay = "mobile"
 	}
+	if overlay == "tablet" {
+		// Core only knows phones; menuTabletCSS stretches that to tablets.
+		overlay = "mobile"
+	}
 	attrs := map[string]any{
 		"overlayMenu": overlay, "ariaLabel": m.Name,
 		"overlayBackgroundColor": w.doc.Tokens.Base.Background,
 		"overlayTextColor":       w.doc.Tokens.Base.Text,
+	}
+	if gap := n.Prop("itemGap"); gap != "" {
+		attrs["style"] = map[string]any{"spacing": map[string]any{"blockGap": gap}}
 	}
 	if n.Prop("orientation") == "vertical" {
 		attrs["layout"] = map[string]any{"type": "flex", "orientation": "vertical"}
@@ -507,43 +514,23 @@ func (w *blockWriter) menu(n design.Node) {
 	}
 	if n.Prop("submenu") == "mega" {
 		attrs["className"] = megaMenuClass
+		if n.Prop("panelBackdrop") == "dim" {
+			attrs["className"] = megaMenuClass + " " + stylecss.MegaDim
+		}
 	}
 	if active := stylecss.MenuActiveClass(n); active != "" {
 		mega, _ := attrs["className"].(string)
 		attrs["className"] = strings.TrimSpace(mega + " " + active)
 	}
+	if n.Prop("overlay") == "tablet" {
+		prior, _ := attrs["className"].(string)
+		attrs["className"] = strings.TrimSpace(prior + " " + menuTabletClass)
+	}
 	classed(n, attrs)
 	dynamicAnchor(n, attrs)
 	w.open("navigation", attrs)
-	w.menuItems(m.Items)
+	w.menuBranch(m.Items, true, n.Prop("submenu") == "mega")
 	w.close("navigation")
-}
-
-func (w *blockWriter) menuItems(items []design.MenuItem) {
-	w.menuBranch(items, true)
-}
-
-func (w *blockWriter) menuBranch(items []design.MenuItem, top bool) {
-	for _, it := range items {
-		url := it.URL
-		if it.Page != "" {
-			url = w.pageURL(it.Page)
-			if it.Anchor != "" {
-				url += "#" + it.Anchor
-			}
-		}
-		attrs := map[string]any{"label": it.Label, "url": url, "kind": "custom"}
-		if cls := menuItemArtworkClasses(it, top); cls != "" {
-			attrs["className"] = cls
-		}
-		if len(it.Items) > 0 {
-			w.open("navigation-submenu", attrs)
-			w.menuBranch(it.Items, false)
-			w.close("navigation-submenu")
-			continue
-		}
-		w.void("navigation-link", attrs)
-	}
 }
 
 func atoi(s string) int {

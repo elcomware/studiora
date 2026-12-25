@@ -74,6 +74,7 @@ func Styles(support ports.CapabilitySupport, note string) []ports.Capability {
 		"style.backgroundVideo",
 		"style.borderColor",
 		"style.borderRadius",
+		"style.borderSides",
 		"style.borderStyle",
 		"style.borderWidth",
 		"style.boxHeight",
@@ -124,6 +125,7 @@ func Styles(support ports.CapabilitySupport, note string) []ports.Capability {
 		"style.rowGap",
 		"style.shadow",
 		"style.textAlign",
+		"style.textDecoration",
 		"style.textTransform",
 		"style.texture",
 		"style.textureOpacity",
@@ -142,6 +144,7 @@ func Tokens(support ports.CapabilitySupport, note string) []ports.Capability {
 		"tokens.fontSizes",
 		"tokens.fonts",
 		"tokens.spacing",
+		"tokens.regionGap",
 		"tokens.wideWidth",
 	)
 }

@@ -214,6 +214,7 @@ func (v *validator) run() {
 		if p.Home {
 			homes++
 		}
+		v.checkBelongsTo(p)
 		v.pageSEO("page:"+p.ID+".seo", p.SEO)
 		v.nodes("page:"+p.ID, p.Nodes, scopePage)
 	}
@@ -280,6 +281,9 @@ func (v *validator) tokens() {
 		if !lenRe.MatchString(w) {
 			v.add("tokens."+name, "must be a CSS length, got %q", w)
 		}
+	}
+	if t.RegionGap != "" && !lenRe.MatchString(t.RegionGap) {
+		v.add("tokens.regionGap", "must be a CSS length, got %q", t.RegionGap)
 	}
 	if _, ok := t.Color(t.Base.Background); !ok {
 		v.add("tokens.base.background", "unknown colour %q", t.Base.Background)
@@ -386,6 +390,14 @@ func (v *validator) node(path string, n Node, sc scope) {
 					v.add(path, "rich text uses unknown colour %q", c)
 				}
 			}
+			EachInline(tree, func(piece Inline) {
+				if _, ok := v.doc.Tokens.Font(piece.Font); piece.Font != "" && !ok {
+					v.add(path, "rich text uses unknown font %q", piece.Font)
+				}
+				if _, ok := v.doc.Tokens.Size(piece.Size); piece.Size != "" && !ok {
+					v.add(path, "rich text uses unknown text size %q", piece.Size)
+				}
+			})
 		}
 	}
 	if colour := n.Prop("captionFixedBackground"); n.Type == NodeImage && colour != "" {
@@ -732,7 +744,7 @@ func (v *validator) props(path string, n Node, spec Spec) {
 				v.add(path, "%s: %q is not a valid %s", n.Type, val, k)
 			}
 		}
-		if base == "gap" || base == "height" || base == "width" || (base == "size" && n.Type == NodeIcon) {
+		if base == "gap" || base == "itemGap" || base == "height" || base == "width" || (base == "size" && n.Type == NodeIcon) {
 			if val != "" && !lenRe.MatchString(val) {
 				v.add(path, "%s must be a CSS length, got %q", base, val)
 			}
@@ -857,6 +869,7 @@ func (v *validator) menuItems(path string, items []MenuItem, depth int) {
 		if it.PanelImage != "" && !MenuPanelImage(it.PanelImage) {
 			v.add(p+"/panelImage", "choose a local raster image")
 		}
+		v.menuItemPanel(p, it)
 		v.menuItems(p, it.Items, depth+1)
 	}
 }

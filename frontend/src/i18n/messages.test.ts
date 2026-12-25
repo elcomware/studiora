@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { english, french, formatSize, isInterfaceLocale, translate } from "./messages";
+import { french } from "./french";
+import { english, formatSize, isInterfaceLocale, loadFrench, translate } from "./messages";
 
 describe("interface catalog", () => {
   it("leaves adapter names and instructions to the target, not shared copy", () => {
@@ -17,7 +18,9 @@ describe("interface catalog", () => {
       expect(params(french[key]), key).toEqual(params(english[key]));
     }
   });
-  it("preserves a project name without translating or re-interpreting it", () => {
+  it("preserves a project name without translating or re-interpreting it", async () => {
+    expect(translate("fr", "project.openNamed", { name: "x" })).toBe("Open project x");
+    await loadFrench();
     const name = "Un projet {custom}";
     expect(translate("fr", "project.openNamed", { name })).toBe("Ouvrir le projet Un projet {custom}");
     expect(translate("en", "project.openNamed", { name })).toBe("Open project Un projet {custom}");

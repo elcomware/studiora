@@ -23,12 +23,32 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Menus** can mark the current page and an open submenu, arrow included, with a
   line, bold words or a colour. The same made-up menu matched in static HTML and
   WordPress for the hover, click and Mega kinds.
+- **Mega panels** can hold a heading, an introduction and an overview link, named
+  groups, a line under each link and a captioned picture that opens a page, and
+  can dim the page behind them. A click elsewhere closes the panel, so two never
+  overlap. A page outside the menu can name the page it belongs to.
+- **Borders** can sit on chosen edges only.
+- **Words** inside a text can take another font, size or weight. The Editor tab
+  now acts on the words selected on the page, and writing on the page keeps the
+  colours words already have.
+- **Buttons** can be a text link; its look has site-wide defaults. **Paste look**
+  gives an element the look of a copied one.
+- **Everyday editing**: more actions in the canvas right-click menu, the header
+  and footer in the Structure panel, one switch per screen size for hiding, a
+  gap for Columns, menus that collapse on tablets, a space between menu items
+  and between header, page and footer, 163 more icons (docs/THIRD-PARTY.md).
+  Imported icons still keep their own colours.
+- **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
+  bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a
   column's width per device and a single button's corners were lost in
   WordPress; an image width for one device was ignored in static HTML; wide
   photos could overflow a phone; an uncaptioned photo was placed differently in
   the canvas, static HTML and WordPress; slideshow arrows sat low in WordPress;
-  gallery crops were lost there.
+  gallery crops were lost there; column padding widened a column there; a
+  translated page was not marked in a menu shared by both languages; the link
+  colour hid the words of filled buttons, and submenus had no arrow, in static
+  HTML.
 
 Evidence: `frontend/e2e/authoring-controls.spec.ts` (Chromium, with a published
 static page), adjacent Go tests, and one made-up page exported to static HTML

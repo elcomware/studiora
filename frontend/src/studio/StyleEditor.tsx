@@ -6,6 +6,8 @@ import { PropertySection } from "./PropertySection";
 import { ListMarkerField } from "./ListMarkerField";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
+import { setSlideshowHeight } from "./slidesAuthoring";
+import { VisibilityField } from "./VisibilityField";
 import { MeasurementInput } from "./MeasurementInput";
 import type { MeasurementKind, RenderedElement } from "./measurements";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
@@ -53,6 +55,7 @@ export function StyleEditor(props: {
       idPrefix="st"
       whole
       selection={node}
+      path={path}
       rendered={props.rendered}
       previewDevice={props.previewDevice}
       inspector={node.type !== "list" ? inspector : {
@@ -75,7 +78,8 @@ export function StyleEditor(props: {
           ),
         },
       }}
-      onSet={(key, v, next) => props.onChange(setProp(next ?? doc, path, key, v))}
+      onSet={(key, v, next) => props.onChange(node.type === "slideshow" && key.split("@")[0] === "minHeight"
+        ? setSlideshowHeight(next ?? doc, path, key, v) : setProp(next ?? doc, path, key, v))}
     />
   );
 }
@@ -91,10 +95,11 @@ export function StyleFields(props: {
   inspector?: InspectorStyleView;
   previewDevice?: PreviewDevice;
   selection?: DNode;
+  path?: string;
   whole?: boolean;
 }) {
   const { doc, values, idPrefix, inspector } = props;
-  const { text, caption, number } = useText();
+  const { text, caption, number, locale } = useText();
   const [localDevice, setLocalDevice] = useState<Device>("");
   const [spacingMode, setSpacingMode] = useState<"all" | "axes" | "sides">("all");
   const [localFolds, setLocalFolds] = useState<Record<string, boolean>>({});
@@ -141,7 +146,11 @@ export function StyleFields(props: {
           </>}
           {sec.label === "Positioning" && position !== "static" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
             position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
-          {sec.props.filter(p => !p.key.startsWith("offset") || position !== "static").filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
+          {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} device={device} onChange={changes => {
+            let next = doc;
+            for (const [key, value] of Object.entries(changes)) next = setProp(next, props.path!, key, value);
+            props.onSet("hidden", changes.hidden, next);
+          }} /> : sec.props.filter(p => !p.key.startsWith("offset") || position !== "static").filter(p => sec.label !== "Spacing" || spacingMode === "all" && p.kind === "box" ||
             spacingMode === "axes" && /[XY]$/.test(p.key) || spacingMode === "sides" && p.kind === "spacing" && !/[XY]$/.test(p.key)).map((p) => {
             const key = styleKey(p.key, device);
             if (props.selection && !supportsInspectorStyle(props.selection, p.key)) {
@@ -201,6 +210,9 @@ export function StyleFields(props: {
           );
         })}
       </div>
+      {device === "tablet" && <p className="muted small">{locale === "fr"
+        ? "Ces réglages valent aussi pour l’ordinateur, sauf s’il a les siens."
+        : "Desktop follows these settings too, unless it has its own."}</p>}
       <datalist id={listId}>
         {spacingChoices(doc).map((s) => <option key={s} value={s} />)}
       </datalist>
@@ -225,9 +237,11 @@ const valueWords: Record<string, [string, string]> = {
   dots: ["Dots", "Points"], grid: ["Grid", "Grille"], lines: ["Lines", "Lignes"], diagonal: ["Diagonal", "Diagonales"], cross: ["Cross", "Croix"],
   static: ["Static", "Statique"], auto: ["Automatic", "Automatique"], normal: ["Normal", "Normale"],
   dark: ["Dark", "Foncé"], light: ["Light", "Clair"], fade: ["Fade", "Fondu"], rise: ["Rise", "Montée"], zoom: ["Zoom", "Zoom"],
+  underline: ["Underlined", "Souligné"],
   linear: ["Straight", "Linéaire"], radial: ["Round", "Radial"],
   natural: ["Natural shape", "Forme d’origine"], "1:1": ["Square (1:1)", "Carré (1:1)"],
   cover: ["Fill and crop", "Remplir et rogner"], contain: ["Show it whole", "Afficher en entier"], fill: ["Stretch", "Étirer"],
+  "top bottom": ["Top and bottom", "Haut et bas"],
   "top left": ["Top left", "En haut à gauche"], "top right": ["Top right", "En haut à droite"],
   "bottom left": ["Bottom left", "En bas à gauche"], "bottom right": ["Bottom right", "En bas à droite"],
   "slide-left": ["Slide left", "Glisser vers la gauche"], "slide-right": ["Slide right", "Glisser vers la droite"],

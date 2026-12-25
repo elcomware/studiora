@@ -28,6 +28,7 @@ func TestEveryTokenFieldIsCompiledOrReported(t *testing.T) {
 		"contentWidth": {func(ts *design.Tokens) { ts.ContentWidth = "713px" }, "713px"},
 		"wideWidth":    {func(ts *design.Tokens) { ts.WideWidth = "1093px" }, "1093px"},
 		"base":         {func(ts *design.Tokens) { ts.Base.LineHeight = "1.731" }, "1.731"},
+		"regionGap":    {func(ts *design.Tokens) { ts.RegionGap = "19.3px" }, "margin-block-start: 19.3px"},
 		"spacing": {func(ts *design.Tokens) {
 			ts.Spacing = append(ts.Spacing, design.Size{Slug: "coverage-gap", Name: "Coverage gap", Value: "37.3px"})
 		}, "37.3px"},
@@ -55,6 +56,7 @@ func TestEveryTokenFieldIsCompiledOrReported(t *testing.T) {
 					if field == "scrollToTopStyle" {
 						src.Design.Schema = 26 // First schema that can preserve the appearance.
 					}
+					src.Design.Schema = src.Design.ForWrite().Schema
 					if reported(target, src, "tokens."+field, "") {
 						return
 					}

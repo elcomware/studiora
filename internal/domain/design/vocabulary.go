@@ -13,7 +13,7 @@ const (
 	// Content
 	NodeHeading   NodeType = "heading"   // props: text, level (1-6), align
 	NodeParagraph NodeType = "paragraph" // props: text, align
-	NodeButton    NodeType = "button"    // props: text, page (+ pageAnchor) | url, style (fill|outline)
+	NodeButton    NodeType = "button"    // props: text, page (+ pageAnchor) | url, style (fill|outline|text)
 	NodeImage     NodeType = "image"     // props: src, alt, width, caption
 	// Site
 	NodeSiteTitle        NodeType = "site-title"        // the site's name, linked home; props: level
@@ -140,20 +140,23 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"labelIcon", "labelIconPosition", "sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
-	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "text", "page", "pageAnchor", "url", "style"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "style": {"", "fill", "outline"}}},
+	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "text", "page", "pageAnchor", "url", "style"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "style": {"", "fill", "outline", "text"}}},
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
-	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor"}, Allowed: map[string][]string{
+	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor", "panelBackdrop", "itemGap"}, Allowed: map[string][]string{
 		"menuDisplay": {"", "resources"},
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
-		"overlay": {"", "mobile", "always", "never"},
+		// "tablet" (schema 28) collapses it on phones and tablets.
+		"overlay": {"", "mobile", "tablet", "always", "never"},
 		// submenu: how nested links open; mega (S7) opens a top-level
 		// item's submenu as a wide panel of columns.
 		"submenu": {"", "hover", "click", "mega"},
 		// activeStyle marks the current page's item and an open submenu.
 		"activeStyle": {"", "line", "bold"},
+		// panelBackdrop dims the page behind an open Mega panel.
+		"panelBackdrop": {"", "dim"},
 	}},
 	NodeSiteLogo:    {Props: []string{"src", "alt", "width"}},
 	NodeSiteTagline: {Props: []string{"align"}, Allowed: map[string][]string{"align": {"", "left", "center", "right"}}},

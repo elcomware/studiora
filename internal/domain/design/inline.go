@@ -11,7 +11,9 @@ import (
 // Rich text (batch S3, extended in S6). A node's "rich" prop holds a small
 // inline subset of HTML: <strong>, <em>, <code>, <a href>, <br>; since S6
 // also <u>, <s>, <sub>, <sup>, <mark> and <span data-color="slug"> (a
-// tokens.colors slug); and the entities &amp;
+// tokens.colors slug). Since schema 28 a span may also carry data-font and
+// data-size (tokens.fonts and tokens.fontSizes slugs) and data-weight
+// (100 to 900), in that order after data-color; and the entities &amp;
 // &lt; &gt; &quot; (or &#34;) &#39;. Nothing else, and no other attribute, is
 // accepted. Targets never copy "rich" into their output: they parse it
 // and write InlineHTML (or their own form of the tree), so a design can
@@ -25,7 +27,10 @@ type Inline struct {
 	Tag      string   `json:"tag,omitempty"` // "", strong, em, code, a, br; S6: u, s, sub, sup, mark, span
 	Text     string   `json:"text,omitempty"`
 	Href     string   `json:"href,omitempty"`
-	Color    string   `json:"color,omitempty"` // span: a tokens.colors slug (S6)
+	Color    string   `json:"color,omitempty"`  // span: a tokens.colors slug (S6)
+	Font     string   `json:"font,omitempty"`   // span: a tokens.fonts slug (schema 28)
+	Size     string   `json:"size,omitempty"`   // span: a tokens.fontSizes slug (schema 28)
+	Weight   string   `json:"weight,omitempty"` // span: 100 to 900 (schema 28)
 	Children []Inline `json:"children,omitempty"`
 }
 
@@ -35,7 +40,10 @@ var inlineTags = map[string]bool{
 	"u": true, "s": true, "sub": true, "sup": true, "mark": true, "span": true,
 }
 
-var inlineColorRe = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+var inlineSpanRe = func() *regexp.Regexp {
+	slug := func(name string) string { return `(?: data-` + name + `="([a-z0-9][a-z0-9-]*)")?` }
+	return regexp.MustCompile("^" + slug("color") + slug("font") + slug("size") + `(?: data-weight="([1-9]00)")?$`)
+}()
 
 // ErrInline is wrapped by every rich-text parse error.
 var ErrInline = errors.New("rich text")
@@ -49,17 +57,14 @@ func inlineErr(format string, a ...any) error {
 // unbalanced tags and stray "<" or "&".
 func ParseInline(s string) ([]Inline, error) {
 	type frame struct {
-		tag   string
-		href  string
-		color string
-		kids  []Inline
+		Inline
 	}
 	stack := []frame{{}}
 	top := func() *frame { return &stack[len(stack)-1] }
 	var text strings.Builder
 	flush := func() {
 		if text.Len() > 0 {
-			top().kids = append(top().kids, Inline{Text: text.String()})
+			top().Children = append(top().Children, Inline{Text: text.String()})
 			text.Reset()
 		}
 	}
@@ -87,12 +92,12 @@ func ParseInline(s string) ([]Inline, error) {
 			flush()
 			if strings.HasPrefix(tag, "/") {
 				name := tag[1:]
-				if len(stack) == 1 || top().tag != name {
+				if len(stack) == 1 || top().Tag != name {
 					return nil, inlineErr("unexpected </%s>", name)
 				}
 				f := stack[len(stack)-1]
 				stack = stack[:len(stack)-1]
-				top().kids = append(top().kids, Inline{Tag: f.tag, Href: f.href, Color: f.color, Children: f.kids})
+				top().Children = append(top().Children, f.Inline)
 				continue
 			}
 			name, attrs, _ := strings.Cut(strings.TrimSuffix(strings.TrimSpace(tag), "/"), " ")
@@ -105,22 +110,22 @@ func ParseInline(s string) ([]Inline, error) {
 				if attrs != "" {
 					return nil, inlineErr("<br> takes no attributes")
 				}
-				top().kids = append(top().kids, Inline{Tag: "br"})
+				top().Children = append(top().Children, Inline{Tag: "br"})
 				continue
 			}
 			if strings.HasSuffix(strings.TrimSpace(tag), "/") {
 				return nil, inlineErr("<%s/> must have content", name)
 			}
-			href, color := "", ""
+			open := Inline{Tag: name}
 			if name == "span" {
-				v, ok := strings.CutPrefix(attrs, `data-color="`)
-				if !ok || !strings.HasSuffix(v, `"`) || !inlineColorRe.MatchString(strings.TrimSuffix(v, `"`)) {
-					return nil, inlineErr(`a span needs exactly data-color="<colour slug>"`)
+				m := inlineSpanRe.FindStringSubmatch(" " + attrs)
+				if m == nil || attrs == "" {
+					return nil, inlineErr(`a span needs data-color="<slug>", data-font="<slug>", data-size="<slug>" or data-weight="<100-900>", in that order`)
 				}
-				color = strings.TrimSuffix(v, `"`)
+				open.Color, open.Font, open.Size, open.Weight = m[1], m[2], m[3], m[4]
 			} else if name == "a" {
 				for _, f := range stack {
-					if f.tag == "a" {
+					if f.Tag == "a" {
 						return nil, inlineErr("a link cannot contain a link")
 					}
 				}
@@ -128,14 +133,15 @@ func ParseInline(s string) ([]Inline, error) {
 				if !ok || !strings.HasSuffix(v, `"`) || strings.Count(v, `"`) != 1 {
 					return nil, inlineErr(`a link needs exactly href="…"`)
 				}
-				href = html.UnescapeString(strings.TrimSuffix(v, `"`))
+				href := html.UnescapeString(strings.TrimSuffix(v, `"`))
 				if !SafeURL(href) {
 					return nil, inlineErr("unsafe link %q", href)
 				}
+				open.Href = href
 			} else if attrs != "" {
 				return nil, inlineErr("<%s> takes no attributes", name)
 			}
-			stack = append(stack, frame{tag: name, href: href, color: color})
+			stack = append(stack, frame{open})
 		case '>':
 			return nil, inlineErr("write > as &gt;")
 		default:
@@ -145,9 +151,9 @@ func ParseInline(s string) ([]Inline, error) {
 	}
 	flush()
 	if len(stack) > 1 {
-		return nil, inlineErr("<%s> is not closed", top().tag)
+		return nil, inlineErr("<%s> is not closed", top().Tag)
 	}
-	return stack[0].kids, nil
+	return stack[0].Children, nil
 }
 
 // InlineHTML writes the tree as escaped HTML for a site: what targets put
@@ -175,9 +181,9 @@ func inlineWrite(nodes []Inline, site bool) string {
 				b.WriteString("</a>")
 			case "span":
 				if site {
-					b.WriteString(`<span class="has-inline-color has-` + n.Color + `-color">`)
+					b.WriteString(inlineSpanSite(n))
 				} else {
-					b.WriteString(`<span data-color="` + n.Color + `">`)
+					b.WriteString(inlineSpanRich(n))
 				}
 				walk(n.Children)
 				b.WriteString("</span>")
@@ -190,6 +196,58 @@ func inlineWrite(nodes []Inline, site bool) string {
 	}
 	walk(nodes)
 	return b.String()
+}
+
+// inlineSpanSite uses the preset classes every target styles.
+func inlineSpanSite(n Inline) string {
+	var classes []string
+	if n.Color != "" {
+		classes = append(classes, "has-inline-color", "has-"+n.Color+"-color")
+	}
+	if n.Font != "" {
+		classes = append(classes, "has-"+n.Font+"-font-family")
+	}
+	if n.Size != "" {
+		classes = append(classes, "has-"+n.Size+"-font-size")
+	}
+	out := "<span"
+	if len(classes) != 0 {
+		out += ` class="` + strings.Join(classes, " ") + `"`
+	}
+	if n.Weight != "" {
+		out += ` style="font-weight:` + n.Weight + `"`
+	}
+	return out + ">"
+}
+
+func inlineSpanRich(n Inline) string {
+	out := "<span"
+	for _, attr := range [][2]string{{"color", n.Color}, {"font", n.Font}, {"size", n.Size}, {"weight", n.Weight}} {
+		if attr[1] != "" {
+			out += " data-" + attr[0] + `="` + attr[1] + `"`
+		}
+	}
+	return out + ">"
+}
+
+// EachInline visits every piece of a tree.
+func EachInline(nodes []Inline, visit func(Inline)) {
+	for _, n := range nodes {
+		visit(n)
+		EachInline(n.Children, visit)
+	}
+}
+
+// richUsesWordStyles reports a font, size or weight on some words, without
+// parsing: escaped text can never hold a quote right after these names.
+func richUsesWordStyles(rich string) bool {
+	return strings.Contains(rich, ` data-font="`) || strings.Contains(rich, ` data-size="`) || strings.Contains(rich, ` data-weight="`)
+}
+
+// UsesWordStyles reports whether any text gives some words their own font,
+// size or weight.
+func (d Document) UsesWordStyles() bool {
+	return d.anyDesignNode(func(n Node) bool { return richUsesWordStyles(n.Prop("rich")) }, false)
 }
 
 // InlinePlain returns the words of the tree: what "text" must hold. A

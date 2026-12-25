@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import glyphs from "../../../internal/domain/design/icons.json";
 import { assetRef, useAssetsContext } from "./assets";
 import { ToolDialog } from "./ToolDialog";
+import { iconLabels } from "./iconLabels";
 import { useText } from "../i18n/InterfaceLanguage";
 
 const labels = {
@@ -27,11 +28,15 @@ const labels = {
   "shape-wave": "Wave",
   star: "Star",
   user: "User",
-} satisfies Record<keyof typeof glyphs, string>;
+} as Record<string, string>;
 
 const names = Object.keys(glyphs).sort() as (keyof typeof glyphs)[];
 export const shapeNames = ["shape-wave", "shape-flag", "shape-circle", "shape-diamond"] as const;
-export const glyphLabel = (name: keyof typeof glyphs) => labels[name];
+/** An icon's name in the interface language. */
+export const useGlyphLabel = () => {
+  const { caption, locale } = useText();
+  return (name: string) => iconLabels[name]?.[locale === "fr" ? 1 : 0] ?? caption(labels[name] ?? name);
+};
 
 export function Glyph({ name, size = 18 }: { name: keyof typeof glyphs; size?: number }) {
   // Only build-time SVG from the shared catalogue, never project content.
@@ -41,7 +46,8 @@ export function Glyph({ name, size = 18 }: { name: keyof typeof glyphs; size?: n
 }
 
 export function IconField({ value, onChange }: { value: string; onChange: (name: string) => void }) {
-  const { caption, text } = useText();
+  const { text } = useText();
+  const glyphLabel = useGlyphLabel();
   const assets = useAssetsContext();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
@@ -74,7 +80,7 @@ export function IconField({ value, onChange }: { value: string; onChange: (name:
     const search = query.trim().toLocaleLowerCase();
     const choices = names.filter(name =>
       (!full || category === "all" || (category === "shapes" && name.startsWith("shape-")) || (category === "symbols" && !name.startsWith("shape-"))) &&
-      [name, labels[name], caption(labels[name])].some(label => label.toLocaleLowerCase().includes(search)));
+      [name, labels[name] ?? iconLabels[name][0], glyphLabel(name)].some(label => label.toLocaleLowerCase().includes(search)));
     const uploaded = !full || category === "all" || category === "imported" ?
       custom.filter(asset => [asset.name, customLabel(asset.name)].some(label => label.toLocaleLowerCase().includes(search))) : [];
     return choices.length || uploaded.length ? (
@@ -91,7 +97,7 @@ export function IconField({ value, onChange }: { value: string; onChange: (name:
           <label key={name}>
             <input type="radio" name={id + (full ? "-library" : "-quick")} value={name} checked={name === value}
               onChange={() => { onChange(name); if (full) setLibrary(false); }} />
-            <span><Glyph name={name} /> {caption(labels[name])}</span>
+            <span><Glyph name={name} /> {glyphLabel(name)}</span>
           </label>
         ))}
       </div>
@@ -106,7 +112,7 @@ export function IconField({ value, onChange }: { value: string; onChange: (name:
       <details className="inspector-icons">
         <summary>
           <span>{text("inspector.chooseIcon")}</span>
-          {selected && <span className="inspector-current-icon"><Glyph name={selected} /> {caption(labels[selected])}</span>}
+          {selected && <span className="inspector-current-icon"><Glyph name={selected} /> {glyphLabel(selected)}</span>}
           {selectedCustom && <span className="inspector-current-icon">{customPic(selectedCustom.name)} {customLabel(selectedCustom.name)}</span>}
         </summary>
         {searchBox(false)}

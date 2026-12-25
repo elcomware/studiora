@@ -112,7 +112,8 @@ func socialGlyph(service string) string {
 const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`
 
 // menu renders a navigation menu. overlay "mobile" (the default) shows the
-// links in a row from 600px and behind a toggle button below; "always"
+// links in a row from 600px and behind a toggle button below; "tablet"
+// does the same from 1024px; "always"
 // always uses the toggle; "never" never does. A details element is the
 // toggle, so it works without script.
 func (r *renderer) menu(n design.Node, m, sc string) {
@@ -136,16 +137,27 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	}
 	if mega {
 		classes = append(classes, "studiora-mega-menu")
+		if n.Prop("panelBackdrop") == "dim" {
+			classes = append(classes, stylecss.MegaDim)
+		}
 	}
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.menuItems(menu.Items, click, "", mega, "")
+		r.menuItems(menu.Items, click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
-		r.menuItems(menu.Items, click, "", mega, "")
+		if gap := n.Prop("itemGap"); gap != "" && len(menu.Items) > 0 {
+			r.w("<ul%s>", styleAttr([]string{"gap:" + gap}))
+			for _, it := range menu.Items {
+				r.menuItem(it, click, mega)
+			}
+			r.w("</ul>")
+		} else {
+			r.menuItems(menu.Items, click, mega)
+		}
 		r.w("</div>")
 	}
 	r.w("</nav>")

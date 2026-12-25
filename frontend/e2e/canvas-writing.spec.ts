@@ -268,3 +268,66 @@ test("stages a precise selected-word colour in the expanded writer until Apply",
   const after = await read();
   expect(after.tokens.colors.map((c: { value: string }) => c.value)).not.toContain("#79351b");
 });
+
+test("the Editor tab formats the words selected on the page", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Page Formatting");
+  const heading = page.locator("iframe.canvas").contentFrame().locator("h1[data-studiora]").first();
+  const selectWords = (from: number, to: number) => heading.evaluate((el, [start, end]) => {
+    const words = el.ownerDocument.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const range = el.ownerDocument.createRange();
+    let seen = 0;
+    for (let node = words.nextNode(); node; node = words.nextNode()) {
+      const size = node.nodeValue!.length;
+      if (start >= seen && start < seen + size) range.setStart(node, start - seen);
+      if (end > seen && end <= seen + size) range.setEnd(node, end - seen);
+      seen += size;
+    }
+    el.ownerDocument.getSelection()!.removeAllRanges();
+    el.ownerDocument.getSelection()!.addRange(range);
+  }, [from, to]);
+
+  await heading.click();
+  await heading.dblclick();
+  await heading.fill("Plain words here");
+  await selectWords(6, 11);
+  await page.getByRole("tab", { name: "Editor", exact: true }).click();
+  await expect(heading).toHaveAttribute("contenteditable", "true");
+  await page.locator('.ribbon [data-command="italic"]').click();
+  await expect(heading.locator("em, i")).toHaveText("words");
+
+  // Another font and weight for the same words, from the page's own tools.
+  await selectWords(6, 11);
+  await page.locator(".canvas-writing").getByRole("button", { name: "Font of words" }).click();
+  const form = page.getByRole("group", { name: "Font of the selected words" });
+  await form.getByLabel("Font", { exact: true }).selectOption({ index: 1 });
+  await form.getByLabel("Weight", { exact: true }).selectOption("300");
+  await form.getByRole("button", { name: "Apply", exact: true }).click();
+  await selectWords(0, 5);
+  await page.locator(".canvas-writing").getByRole("button", { name: "Colour of the selected words" }).click();
+  await page.locator(".canvas-writing .swatch-btn").first().click();
+  await heading.press("Escape");
+  await expect(heading).not.toHaveAttribute("contenteditable", "true");
+  const styled = heading.locator('span[class*="-font-family"]');
+  await expect(styled).toHaveText("words");
+  await expect(styled).toHaveCSS("font-weight", "300");
+  await expect(heading.locator(".has-inline-color")).toHaveText("Plain");
+
+  // Writing again on the page keeps what the words already carry.
+  await heading.dblclick();
+  await selectWords(12, 16);
+  await page.locator('.ribbon [data-command="bold"]').click();
+  await heading.press("Escape");
+  // The heading is bold already, so Bold makes the words regular.
+  await expect(heading.getByText("here", { exact: true })).toHaveCSS("font-weight", "400");
+  await expect(styled).toHaveText("words");
+  await expect(heading.locator(".has-inline-color")).toHaveText("Plain");
+  await expect(page.getByText("All changes saved")).toBeVisible();
+
+  // A command that is not about words closes the writing first.
+  await heading.dblclick();
+  await expect(heading).toHaveAttribute("contenteditable", "true");
+  await page.getByRole("tab", { name: "Elements", exact: true }).click();
+  await page.locator('.ribbon [data-command]:not([disabled])').first().click();
+  await expect(heading).not.toHaveAttribute("contenteditable", "true");
+});

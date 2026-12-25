@@ -74,10 +74,18 @@ a { color: inherit; text-decoration: underline; }
 		fmt.Fprintf(&b, ".has-%[1]s-color { color: var(--color-%[1]s); }\n.has-%[1]s-background-color { background-color: var(--color-%[1]s); }\n", c.Slug)
 	}
 
+	if d.UsesWordStyles() {
+		for _, f := range t.Fonts {
+			fmt.Fprintf(&b, "span.has-%[1]s-font-family { font-family: var(--font-%[1]s); }\n", f.Slug)
+		}
+		for _, s := range t.FontSizes {
+			fmt.Fprintf(&b, "span.has-%[1]s-font-size { font-size: var(--size-%[1]s); }\n", s.Slug)
+		}
+	}
 	b.WriteString(stylecss.FooterFlowCSS("body", ".page-main", "0px"))
 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
-.studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.studiora-language-switcher a[aria-current] { font-weight: 700; text-decoration: none; }
 .skip-link {
   position: absolute; inset-inline-start: 1rem; inset-block-start: 1rem;
   inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
@@ -94,7 +102,7 @@ body > :not(.skip-link) + *,
 .content > * + *,
 .column > * + *,
 .area > * + * { margin-block-start: var(--block-gap); }
-.group:not(.is-row, .is-stack, .is-grid, .is-adaptive-grid, .is-wrap) > * + *,
+` + stylecss.RegionGapCSS(t, "body > :not(.skip-link) + *") + `.group:not(.is-row, .is-stack, .is-grid, .is-adaptive-grid, .is-wrap) > * + *,
 .slide > * + * { margin-block-start: var(--gap); }
 ` + stylecss.OuterStripFlowCSS("body") + `:is(body, .page-main, .content, .column, .area, .group, .slide) > .studiora-header-overlay + * { margin-block-start: 0; }
 .is-stack { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: var(--gap); }
@@ -127,6 +135,7 @@ body > :not(.skip-link) + *,
 .button { display: inline-block; padding: .6em 1.2em; border: 2px solid currentColor; border-radius: 4px; font-family: var(--body-font); font-size: var(--body-size); font-weight: 400; line-height: var(--body-line-height); text-align: center; text-decoration: none; overflow-wrap: anywhere; }
 .button.is-outline { background: transparent; color: inherit; }
 .button.is-fill { background: var(--color-` + t.Base.Text + `); color: var(--color-` + t.Base.Background + `); border-color: var(--color-` + t.Base.Text + `); }
+.button.is-text { padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: start; text-decoration: underline; text-underline-offset: .25em; }
 .site-title { font-family: var(--body-font); font-size: var(--title-size); font-weight: 700; line-height: var(--body-line-height); }
 .site-title a { text-decoration: none; }
 .menu { font-family: var(--body-font); font-size: var(--body-size); font-weight: 400; line-height: var(--body-line-height); }
@@ -140,13 +149,18 @@ body > :not(.skip-link) + *,
 .menu-overlay { position: relative; }
 .menu-overlay > summary { display: inline-flex; padding: .25rem; cursor: pointer; list-style: none; }
 .menu-overlay > summary::-webkit-details-marker { display: none; }
-.menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
 .menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
-.overlay-mobile > .menu-bar { display: none; }
-.overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary { display: inline-flex; }
+.menu-bar > ul > li:has(> ul) > a::after { content: "▾"; content: "▾" / ""; display: inline-block; margin-inline-start: .25em; }
+.overlay-mobile > .menu-bar, .overlay-tablet > .menu-bar { display: none; }
+.overlay-always > .menu-overlay > summary, .overlay-mobile > .menu-overlay > summary, .overlay-tablet > .menu-overlay > summary { display: inline-flex; }
 @media (min-width: 600px) {
   .overlay-mobile > .menu-overlay { display: none; }
   .overlay-mobile > .menu-bar { display: block; }
+}
+@media (min-width: 1024px) {
+  .overlay-tablet > .menu-overlay { display: none; }
+  .overlay-tablet > .menu-bar { display: block; }
 }
 .menu.is-vertical .menu-bar > ul { flex-direction: column; gap: .5rem; }
 .menu.is-vertical .menu-bar li ul { top: 0; left: 100%; }
@@ -304,6 +318,7 @@ body > :not(.skip-link) + *,
 	b.WriteString(stylecss.RichListItemCSS(d))
 	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.StepListCSS(d))
+	b.WriteString(menuPanelCSS(d))
 	if d.MarksActiveMenuItems() {
 		b.WriteString(stylecss.MenuActiveCSS(menuActive))
 	}
@@ -372,10 +387,10 @@ const adaptiveGridCSS = `.is-adaptive-grid {
 // menuActive names the menu markup of target.go: a plain or hover item, a
 // click item whose label is the summary, and a Mega item beside its disclosure.
 var menuActive = stylecss.MenuActiveSelectors{
-	Item: "li",
+	Item: "li:not(" + stylecss.MegaSectionItems + ")",
 	Active: []string{
-		`:has(> a[aria-current="page"])`,
-		`:has(> :is(ul, details) a[aria-current="page"])`,
+		`:has(> a[aria-current])`,
+		`:has(> :is(ul, details) a[aria-current])`,
 		":has(> details[open])",
 		":is(:hover, :focus-within):has(> ul)",
 	},
