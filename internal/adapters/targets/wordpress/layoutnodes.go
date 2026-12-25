@@ -136,6 +136,9 @@ func layoutCSS(d *design.Document) string {
 	if usesNode(d, func(n design.Node) bool { return n.Type == design.NodeColumns && n.Prop("mobileColumns") == "keep" }) {
 		b.WriteString("@media (width < 782px) { .wp-block-columns.is-not-stacked-on-mobile > .wp-block-column { overflow-wrap: anywhere; } }\n")
 	}
+	if d.StacksOnTablets() {
+		b.WriteString(stylecss.TabletColumnsCSS)
+	}
 	if usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }) {
 		b.WriteString(stylecss.PhoneColumnScrollCSS)
 	}

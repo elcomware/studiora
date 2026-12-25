@@ -44,3 +44,28 @@ func TestLabelIconClassesKeepNativeEditableBlocksAndShipStyles(t *testing.T) {
 		t.Fatal("icons need a portable stylesheet in both editor and visitor")
 	}
 }
+
+func TestLabelIconSpaceAndFarEdge(t *testing.T) {
+	button := func(gap string) design.Node {
+		return design.Node{Type: design.NodeButton, Props: map[string]string{"labelIcon": "star", "labelIconPosition": "edge", "labelIconGap": gap, "labelIconSize": "3rem"}}
+	}
+	if labelIconClass(button("1rem")) == labelIconClass(button("2rem")) {
+		t.Fatal("two spaces share one class")
+	}
+	var b strings.Builder
+	writeLabelIconCSS(&b, &design.Document{Pages: []design.Page{{Nodes: []design.Node{button("2rem")}}}}, nil)
+	for _, want := range []string{"justify-content: space-between", "::after", "margin-inline-start: 2rem", "inline-size: 3rem; block-size: 3rem"} {
+		if !strings.Contains(b.String(), want) {
+			t.Errorf("missing %q from %s", want, b.String())
+		}
+	}
+}
+
+func TestButtonWidthIsAShareOfItsRow(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Pages[0].Nodes = []design.Node{{Type: design.NodeButton, Props: map[string]string{"text": "Go", "url": "#", "boxWidth": "50%"}}}
+	css := customCSS(d)
+	if !strings.Contains(css, ".wp-block-button { width: 50%; }") || !strings.Contains(css, ".wp-block-button__link { width: 100%; }") {
+		t.Errorf("the block should take the width and its link should fill it:\n%s", css)
+	}
+}

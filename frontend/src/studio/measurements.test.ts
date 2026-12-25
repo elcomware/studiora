@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeMeasurement, stepMeasurement } from "./measurements";
+import { acceptsMeasurement, normalizeMeasurement, stepMeasurement } from "./measurements";
 
 describe("measurement control", () => {
   it("steps in the entered CSS unit and derives an unset width from the canvas", () => {
@@ -16,6 +16,16 @@ describe("measurement control", () => {
     expect(stepMeasurement("small 2px", 1, options)).toBe("1.1rem 3px");
     expect(stepMeasurement("0 auto", 1, options)).toBeNull();
     expect(stepMeasurement("1px -2px", -1, options)).toBe("0px -3px");
+  });
+
+  it("accepts typed degrees and refuses what would stop a save", () => {
+    expect(normalizeMeasurement("90deg", "turn")).toBe("90");
+    expect(normalizeMeasurement(".5rem -.25em", "box")).toBe("0.5rem -0.25em");
+    expect(normalizeMeasurement("-45°", "angle")).toBe("-45");
+    for (const [value, kind] of [["", "turn"], ["359", "turn"], ["-180", "angle"], ["1.6", "number"], ["24px", "length"], ["small auto", "box"], ["-3", "integer"]] as const)
+      expect(acceptsMeasurement(value, kind), value).toBe(true);
+    for (const [value, kind] of [["360", "turn"], ["-1", "turn"], ["12.5", "angle"], ["-", "angle"], ["16", "number"], ["12q", "length"], ["1px 2x", "box"]] as const)
+      expect(acceptsMeasurement(value, kind), value).toBe(false);
   });
 
   it("keeps rotation and unitless line height inside their valid ranges", () => {

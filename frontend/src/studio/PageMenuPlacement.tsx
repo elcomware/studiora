@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { updatePage, type Doc, type Menu, type Page } from "./doc";
 import { menuUses } from "./menus";
-import { appendPageToMenu, menuParents, pageMenuPlacements } from "./pageMenuModel";
+import { appendPageToMenu, menuParents, pageMenuPlacements, pageMenuSections } from "./pageMenuModel";
 
 type PlacementProps = { doc: Doc; page: Page; onChange: (d: Doc) => void };
 
@@ -15,6 +15,11 @@ export function PageMenuPlacement({ doc, page, onChange }: PlacementProps) {
   const menus = doc.menus ?? [];
   const selected = menus.find((menu) => menu.id === menuId) ?? menus[0];
   const placements = pageMenuPlacements(doc, page.id);
+  // A page inside several sections can say which one menus mark.
+  const sections = pageMenuSections(doc, page.id);
+  const listed = placements.length > 0;
+  const owners = doc.pages?.filter((other) => other.id !== page.id && (other.id === page.belongsTo ||
+    (listed ? sections.includes(other.id) : pageMenuPlacements(doc, other.id).length > 0))) ?? [];
 
   return <>
     {placements.length > 0 && (
@@ -27,17 +32,18 @@ export function PageMenuPlacement({ doc, page, onChange }: PlacementProps) {
         </ul>
       </div>
     )}
-    {!placements.length && !page.home && <div className="field compact">
+    {(page.belongsTo || (listed ? sections.length > 1 : !page.home)) && <div className="field compact">
       <label htmlFor={ownerField}>{fr ? "Appartient à" : "Belongs to"}</label>
       <select id={ownerField} aria-describedby={`${ownerField}-hint`} value={page.belongsTo ?? ""}
         onChange={(event) => onChange(updatePage(doc, page.id, { belongsTo: event.target.value }))}>
-        <option value="">{fr ? "Aucune autre page" : "No other page"}</option>
-        {doc.pages?.filter((other) => other.id !== page.id && (other.id === page.belongsTo || pageMenuPlacements(doc, other.id).length > 0))
-          .map((other) => <option key={other.id} value={other.id}>{other.title}</option>)}
+        <option value="">{listed ? fr ? "Automatique" : "Automatic" : fr ? "Aucune autre page" : "No other page"}</option>
+        {owners.map((other) => <option key={other.id} value={other.id}>{other.title}</option>)}
       </select>
-      <small id={`${ownerField}-hint`} className="muted">{fr
-        ? "Ici, les menus signalent l’élément de cette page comme actif."
-        : "On this page, menus mark that page’s item as active."}</small>
+      <small id={`${ownerField}-hint`} className="muted">{listed
+        ? fr ? "Cette page figure dans plusieurs sections. Les menus signalent celle-ci comme active."
+          : "This page is in several sections. Menus mark this one as active."
+        : fr ? "Ici, les menus signalent l’élément de cette page comme actif."
+          : "On this page, menus mark that page’s item as active."}</small>
     </div>}
     {!selected && <p className="muted small">{text("studio.pageMenuUnavailable")}</p>}
     {selected && page.status !== "publish" && <p className="muted small">{text("studio.pageMenuPublish")}</p>}

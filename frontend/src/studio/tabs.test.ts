@@ -17,6 +17,7 @@ const context = (doc: Doc, selected = "", postView: PostView = ""): TabContext =
   edit: () => {},
   addPage: () => {},
   deletePage: () => {},
+  duplicatePage: () => {},
   insertElement: () => {},
   openContainers: () => {},
   clipboard: null,

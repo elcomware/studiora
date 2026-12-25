@@ -9,6 +9,20 @@ import (
 	"studiora/internal/ports"
 )
 
+func TestPageInTwoSectionsIsCurrentInOne(t *testing.T) {
+	d := loadStarter(t, "simple")
+	page := d.Pages[1].ID
+	d.Menus[0].Items = []design.MenuItem{
+		{Label: "First", URL: "/first/", Items: []design.MenuItem{{Label: "Copy", Page: page}}},
+		{Label: "Own", Page: page},
+	}
+	w := blockWriter{doc: d}
+	w.menu(design.Node{Type: design.NodeMenu, Props: map[string]string{"menu": d.Menus[0].ID, "activeStyle": "line"}})
+	if strings.Count(w.b.String(), menuElsewhereClass) != 1 || !strings.Contains(menuActivePHP(d), "'"+menuElsewhereClass+"'") {
+		t.Errorf("only the copy should be left unmarked:\n%s", w.b.String())
+	}
+}
+
 func TestMenuActiveItemReachesTheNavigationBlock(t *testing.T) {
 	d := loadStarter(t, "simple")
 	theme := func() map[string][]byte {

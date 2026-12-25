@@ -302,7 +302,12 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
     // An attributed sample quote has two fields to review. Replacing its body
     // must not approve a citation that the author has not reviewed.
     if ((key === "text" || key === "summary") && !props.cite && (props[key] || "") !== value) delete props.sectionSample;
-    if (key === "labelIcon" && value === "") delete props.labelIconPosition;
+    if (key === "labelIcon" && value === "") for (const part of ["labelIconPosition", "labelIconGap", "labelIconSize"]) delete props[part];
+    // Only the card grid has a smallest card width, and it needs one.
+    if (key === "layout" && node.type === "group") {
+      if (value === "adaptive-grid") props.gridMinCardWidth ??= "240";
+      else delete props.gridMinCardWidth;
+    }
     if (value === "") delete props[key];
     else {
       props[key] = value;
@@ -582,7 +587,7 @@ export function slugify(s: string): string {
     .slice(0, 60);
 }
 
-function unique(base: string, taken: Set<string>): string {
+export function unique(base: string, taken: Set<string>): string {
   let s = base || "page";
   if (!/^[a-z0-9]/.test(s)) s = "p-" + s;
   let n = 2;
@@ -747,6 +752,10 @@ export function templateFor(doc: Doc, page: Page | undefined): Template | undefi
   }
   return undefined;
 }
+
+// The parts a layout shows, in page order.
+export const partRefs = (nodes: DNode[] | null | undefined): string[] =>
+  (nodes ?? []).flatMap((node) => [...(node.type === "part" && node.props?.ref ? [node.props.ref] : []), ...partRefs(node.children)]);
 
 // Copy a shared template before editing one page's layout. Template
 // parts remain shared; the page's content and other page assignments do not change.
@@ -1592,7 +1601,7 @@ export const specs: Spec[] = [
         kind: "select",
         options: opts("", "div:Plain box (div)", "header", "footer", "main", "section", "aside", "nav"),
       },
-      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack:One under the other", "row:Side by side", "constrained:Centred, text width", "wrap:Side by side, tops lined up") },
+      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack:One under the other", "row:Side by side", "constrained:Centred, text width", "wrap:Side by side, tops lined up", "adaptive-grid:Cards that fit the space") },
       { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between:Spread apart") },
       length("gap", "Gap"),
     ],

@@ -24,6 +24,8 @@ type blockWriter struct {
 	siteURL        string              // only set for portable content, where WordPress rewrites it
 	assetURL       func(string) string // optional portable Media Library URL
 	publicGallery  bool                // native lightbox only for published portable pages
+	menuCurrent    map[string]int      // the section marked for each page, in a menu that marks
+	menuSection    int                 // the top-level menu item being written
 	inGallery      bool                // inside a configured gallery, whose photos may have a crop
 	downloadSource *ports.Source
 	downloadURL    func(string) string
@@ -109,13 +111,7 @@ func (w *blockWriter) node(n design.Node) {
 		if scroll := stylecss.PhoneColumnScrollClass(n); scroll != "" {
 			decoration = scroll
 		}
-		if separators != "" {
-			if decoration == "" {
-				decoration = separators
-			} else {
-				decoration = join(decoration, separators)
-			}
-		}
+		decoration = strings.TrimSpace(join(decoration, strings.TrimSpace(join(separators, stylecss.TabletColumnsClass(n)))))
 		if decoration != "" {
 			if prev, _ := attrs["className"].(string); prev != "" {
 				attrs["className"] = join(prev, decoration)
@@ -503,7 +499,11 @@ func (w *blockWriter) menu(n design.Node) {
 		"overlayBackgroundColor": w.doc.Tokens.Base.Background,
 		"overlayTextColor":       w.doc.Tokens.Base.Text,
 	}
-	if gap := n.Prop("itemGap"); gap != "" {
+	gap := n.Prop("itemGap")
+	if gap == "" && n.Prop("orientation") == "vertical" {
+		gap = ".5rem" // the canvas's; a theme's block gap is wider
+	}
+	if gap != "" {
 		attrs["style"] = map[string]any{"spacing": map[string]any{"blockGap": gap}}
 	}
 	if n.Prop("orientation") == "vertical" {
@@ -529,6 +529,10 @@ func (w *blockWriter) menu(n design.Node) {
 	classed(n, attrs)
 	dynamicAnchor(n, attrs)
 	w.open("navigation", attrs)
+	w.menuCurrent = nil
+	if n.MarksActiveItem() {
+		w.menuCurrent = w.doc.MenuCurrentSections(m.Items)
+	}
 	w.menuBranch(m.Items, true, n.Prop("submenu") == "mega")
 	w.close("navigation")
 }

@@ -141,23 +141,19 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 			classes = append(classes, stylecss.MegaDim)
 		}
 	}
+	r.menuCurrent = nil
+	if n.MarksActiveItem() {
+		r.menuCurrent = r.doc.MenuCurrentSections(menu.Items)
+	}
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.menuItems(menu.Items, click, mega)
+		r.topMenu(menu.Items, "", click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
-		if gap := n.Prop("itemGap"); gap != "" && len(menu.Items) > 0 {
-			r.w("<ul%s>", styleAttr([]string{"gap:" + gap}))
-			for _, it := range menu.Items {
-				r.menuItem(it, click, mega)
-			}
-			r.w("</ul>")
-		} else {
-			r.menuItems(menu.Items, click, mega)
-		}
+		r.topMenu(menu.Items, n.Prop("itemGap"), click, mega)
 		r.w("</div>")
 	}
 	r.w("</nav>")
