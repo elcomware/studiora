@@ -1,8 +1,9 @@
-import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon, type IconName } from "./icons";
 import { matchesLanguage, outlineKindLook, outlineKinds, sameOutlineItems, type OutlineItem, type OutlineKind, type OutlineLanguage } from "./outlineItems";
 import "./editor-panels.css";
+import "./outline.css";
 
 export function OutlineLabel({ icon, label }: { icon: IconName; label: string }) {
   return <span className="outline-label">
@@ -10,6 +11,12 @@ export function OutlineLabel({ icon, label }: { icon: IconName; label: string })
     <span className="outline-clip"><bdi>{label}</bdi></span>
   </span>;
 }
+
+/** A tip only for a name that is cut off; it would hide the rows below. */
+export const tipWhenCut = (label: string) => (event: PointerEvent<HTMLButtonElement>) => {
+  const name = event.currentTarget.querySelector(".outline-clip");
+  event.currentTarget.title = name && name.scrollWidth > name.clientWidth ? label : "";
+};
 
 function OutlineShortcut({ name, help, onClick }: {
   name: string; help: string; onClick: () => void;
@@ -26,13 +33,13 @@ function OutlineShortcut({ name, help, onClick }: {
   </span>;
 }
 
-export function OutlineSearch({ label, value, onChange, onEnter, className = "page-find" }: {
-  label: string; value: string; onChange: (value: string) => void; onEnter?: () => void; className?: string;
+export function OutlineSearch({ label, value, onChange, onEnter }: {
+  label: string; value: string; onChange: (value: string) => void; onEnter?: () => void
 }) {
-  return <input className={className} type="search" placeholder={label} aria-label={label}
+  return <span className="outline-find"><Icon name="search" size={14} /><input type="search" placeholder={label} aria-label={label}
     value={value} onChange={(e) => onChange(e.target.value)}
     onKeyDown={(e) => { if (e.key === "Enter" && onEnter && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter(); }
-      if (e.key === "Escape" && value && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onChange(""); } }} />;
+      if (e.key === "Escape" && value && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onChange(""); } }} /></span>;
 }
 
 export const normalizeOutlineSearch = (value: string) =>
@@ -41,7 +48,7 @@ export const normalizeOutlineSearch = (value: string) =>
 export interface OutlineFilter { query: string; kind: "" | OutlineKind; language: string }
 export const noOutlineFilter: OutlineFilter = { query: "", kind: "", language: "" };
 
-const PAGE_ROW_HEIGHT = 44;
+const PAGE_ROW_HEIGHT = 42;
 const PAGE_OVERSCAN = 4;
 
 export const PageOutline = memo(function PageOutline({ items, languages, activeKey, filter, onFilter, onOpen, onAdd }: {
@@ -152,14 +159,14 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
           <OutlineShortcut name={text("studio.addPage")} help={text("studio.outlineAddHelp")} onClick={onAdd} />
         </div>
         <div className="outline-page-filters">
-          <select aria-label={text("studio.filterKind")} value={kind}
+          <select aria-label={text("studio.filterKind")} value={kind} data-set={kind ? "" : undefined}
             onChange={(e) => onFilter({ ...filter, kind: e.target.value as OutlineFilter["kind"] })}>
             <option value="">{text("studio.allKinds")}</option>
             {kinds.map((option) => <option key={option.kind} value={option.kind}>
               {text(outlineKindLook[option.kind].many)} ({number.format(option.count)})
             </option>)}
           </select>
-          {multilingual && <select aria-label={text("studio.filterLanguage")} value={language}
+          {multilingual && <select aria-label={text("studio.filterLanguage")} value={language} data-set={language ? "" : undefined}
             onChange={(e) => onFilter({ ...filter, language: e.target.value })}>
             <option value="">{text("studio.allLanguages")}</option>
             {languages.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
@@ -181,10 +188,10 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
               style={windowed ? { insetBlockStart: index * PAGE_ROW_HEIGHT, blockSize: PAGE_ROW_HEIGHT } : undefined}>
               <button className={active ? "row active outline-page" : "row outline-page"}
                 aria-current={active ? "page" : undefined} aria-label={item.status ? item.title : `${type}: ${item.title}`}
-                aria-describedby={`${metaPrefix}-${index}`} title={item.title} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onOpen(item); }}
+                aria-describedby={`${metaPrefix}-${index}`} onPointerEnter={tipWhenCut(item.title)} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onOpen(item); }}
                 data-outline-page={item.key} tabIndex={windowed ? (index === tabStop ? 0 : -1) : undefined}
                 onFocus={windowed ? () => setFocusedId(item.key) : undefined} onKeyDown={(e) => onRowKeys(e, index)}>
-                <OutlineLabel icon={look.icon} label={item.title} />
+                <OutlineLabel icon={item.home ? "home" : look.icon} label={item.title} />
                 {active && <svg className="outline-current-check" width="14" height="14" viewBox="0 0 16 16"
                   aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m3.5 8 3 3 6-6" />
@@ -192,8 +199,9 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
               </button>
               <small aria-hidden="true" className="outline-page-meta" id={`${metaPrefix}-${index}`}>
                 <span>{type}</span>
+                {!!item.slug && !item.home && <span className="outline-page-address"><bdi>/{item.slug}</bdi></span>}
                 {item.status && <span data-state={item.status}>{text(item.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>}
-                {multilingual && spoken && <span className="outline-page-language"><bdi>{spoken}</bdi></span>}
+                {multilingual && spoken && <span className="outline-page-language" data-tag={item.languages.map((tag) => tag.split("-")[0]).join(" ")}><bdi>{spoken}</bdi></span>}
               </small>
             </li>;
           })}

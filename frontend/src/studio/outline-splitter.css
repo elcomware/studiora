@@ -5,110 +5,36 @@
 .pages:has(> .outline-splitbar) > .editor-page-structure { flex: 1 1 0; }
 .pages:has(> .outline-splitbar[data-structure-folded]) > .editor-outline-pages { flex: 1 1 0; }
 .pages:has(> .outline-splitbar[data-structure-folded]) > .editor-page-structure { display: none; }
-.outline-splitbar {
-  display: flex;
-  align-items: center;
-  flex: none;
-  margin-block: 2px;
-}
-.outline-structure-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  justify-content: center;
-  min-inline-size: 26px;
-  block-size: 24px;
-  padding: 0 4px;
-  color: var(--muted);
-  background: transparent;
-  border-color: transparent;
-  border-radius: 2px;
-  font-size: 11px;
-}
-.outline-structure-toggle .icon { transform: rotate(90deg); }
-.outline-structure-toggle:is(:hover, :focus-visible) { color: var(--accent); background: var(--hover); border-color: var(--line); }
-.outline-structure-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.outline-splitbar[data-structure-folded] .outline-splitter { cursor: default; }
-.outline-splitter {
-  position: relative;
-  flex: 1;
-  block-size: 24px;
-  border-radius: 2px;
-  color: var(--muted);
-  cursor: row-resize;
-  touch-action: none;
-  user-select: none;
-}
-.outline-splitter::before {
-  content: "";
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline: 4px;
-  border-block-start: 1px solid var(--line);
-}
+/* The edge between the two lists: a line with a grip, as beside the canvas. */
+.outline-splitbar { position: relative; z-index: 2; flex: none; margin-inline: -10px; }
+.outline-splitter { position: relative; block-size: 12px; color: #aab3c2; cursor: row-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.outline-splitter::before { content: ""; position: absolute; inset-block-start: 5px; inset-inline: 0; block-size: 1px; background: var(--line); transition: background .12s; }
 .outline-splitter::after {
-  content: "";
-  position: absolute;
-  inset-block-start: calc(50% - 1px);
-  inset-inline: calc(50% - 10px);
-  block-size: 3px;
-  border-radius: 2px;
-  background: currentColor;
+  content: ""; position: absolute; inset-block-start: 3px; inset-inline-start: calc(50% - 20px); inline-size: 40px; block-size: 6px;
+  border: 1px solid var(--surface); border-radius: 4px; background: currentColor; transition: background .12s;
 }
-.outline-splitter:is(:hover, :focus-visible, [data-dragging]) {
-  color: var(--accent);
-}
-.outline-splitter:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.outline-splitter:is(:hover, :focus-visible, [data-dragging]) { color: var(--accent); outline: 0; }
+.outline-splitter:is(:hover, :focus-visible, [data-dragging])::before { background: var(--accent); block-size: 2px; }
+.outline-splitter:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 1px; }
 .outline-splitter > [role="tooltip"] {
-  position: absolute;
-  inset-block-start: 100%;
-  inset-inline: 6px;
-  z-index: 4;
-  visibility: hidden;
-  padding: 6px 8px;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--line);
-  border-radius: 2px;
-  box-shadow: 0 3px 9px #0002;
-  font-size: 11px;
-  line-height: 1.35;
-  cursor: default;
+  position: absolute; inset-block-start: 100%; inset-inline: 10px; z-index: 4; visibility: hidden; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 3px 9px #0002;
+  font-size: 11px; line-height: 1.35; cursor: default; pointer-events: none;
 }
-.outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; }
-.outline-splitbar[data-structure-folded] [role="tooltip"] { inset-block-start: auto; inset-block-end: 100%; }
+.outline-splitter:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; transition: visibility 0s .5s; }
+/* The fold button sits in the heading below, and is that heading when folded. */
+.pages .outline-splitbar > .outline-structure-toggle { position: absolute; inset-block-start: 12px; inset-inline-end: 6px; }
+.outline-structure-toggle > .icon { transform: rotate(90deg); }
+.outline-splitbar[data-structure-folded] .outline-splitter { cursor: default; }
+.outline-splitbar[data-structure-folded] .outline-splitter::after { content: none; }
+.pages .outline-splitbar[data-structure-folded] > .outline-structure-toggle { position: static; display: flex; justify-content: space-between; inline-size: calc(100% - 16px); margin-inline: 10px 6px; padding-inline-end: 6px; color: var(--text); }
+.outline-splitbar[data-structure-folded] [role="tooltip"] { inset-block: auto 100%; }
 
-.editor-page-structure:has(> .outline-help) { position: relative; }
-.editor-page-structure:has(> .outline-help) > h3 { padding-inline-end: 30px; }
-.outline-help { flex: none; }
-.outline-help button {
-  position: absolute;
-  inset-block-start: 2px;
-  inset-inline-end: 0;
-  display: grid;
-  place-items: center;
-  inline-size: 26px;
-  block-size: 26px;
-  padding: 0;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 2px;
-}
-.outline-help button:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  color: var(--accent);
-  background: var(--hover);
-  border-color: var(--line);
-}
-.outline-help button:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.outline-help > button { position: absolute; inset-block-start: 0; inset-inline-end: 52px; }
+.outline-spread { position: absolute; inset-block-start: 0; inset-inline-end: 24px; }
 .outline-help-note {
-  margin-block: 4px;
-  padding: 5px 6px;
-  color: var(--muted);
-  background: var(--hover);
-  border-inline-start: 1px solid var(--line);
-  font-size: 11px;
-  line-height: 1.4;
-}
+  position: absolute; z-index: 5; inset-block-start: 28px; inset-inline: 0; padding: 8px 10px; border: 1px solid var(--field-edge); border-radius: 6px;
+  background: var(--surface); box-shadow: 0 10px 30px #1f253033; color: var(--text); font-size: 11px; line-height: 1.45; }
 .outline-help-note p { margin: 0; }
-.outline-help-note p + p { margin-block-start: 3px; }
+.outline-help-note p + p { margin-block-start: 4px; }
+@media (prefers-reduced-motion: reduce) { .outline-splitter::before, .outline-splitter::after { transition: none; } }

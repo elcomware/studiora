@@ -101,9 +101,6 @@
 
 .canvas-move-handle, .outline-move-handle { cursor: grab; }
 .canvas-move-handle:active, .outline-move-handle:active { cursor: grabbing; }
-.outline-move-handle {
-  align-self: center; flex: 0 0 26px; min-height: 26px; padding: 0; color: var(--brand-cobalt);
-}
 .outline-node-line[data-move-target="before"] { box-shadow: inset 0 3px var(--brand-cobalt); }
 .outline-node-line[data-move-target="after"] { box-shadow: inset 0 -3px var(--brand-cobalt); }
 .outline-node-line[data-move-target="inside"] { outline: 2px solid var(--brand-cobalt); outline-offset: -2px; }

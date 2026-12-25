@@ -127,6 +127,7 @@ const paths = {
       <path d="M12 9v4l3 2M10 2h4" />
     </>
   ),
+  home: <path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-6h4v6" />,
   page: <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 12h6M9 16h6" />,
   pageAdd: <path d="M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6" />,
   pageRemove: <path d="M6 3h8l4 4v14H6zM14 3v4h4M9 14h6" />,
@@ -496,6 +497,7 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   slides: { ink: slate, fill: <rect x="5" y="6" width="14" height="10" fill={sky} /> },
   transition: { ink: orange },
   timer: { ink: "#b9771a", fill: <circle cx="12" cy="13" r="8" fill="#fff4d6" /> },
+  home: { ink: "#4a5563" },
   page: { ink: "#4a5563", fill: <path d="M6 3h8l4 4v14H6z" fill="#fff" /> },
   pageAdd: { ink: "#3c8a3f", fill: <path d="M6 3h8l4 4v14H6z" fill="#fff" /> },
   pageRemove: { ink: "#c4413b", fill: <path d="M6 3h8l4 4v14H6z" fill="#fff" /> },
