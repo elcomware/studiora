@@ -3,6 +3,7 @@ import { Desktop, errorMessage } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { browseLibrary, libraryBrowseKey, parseLibraryBrowse, rememberLibraryItem } from "./libraryBrowse";
 import type { SectionWriteStatus } from "./trayCommit";
+import { librarySaved } from "./librarySave";
 import "./library-browse.css";
 
 const copy = {
@@ -41,7 +42,7 @@ export default function SavedGapSections({ mode, busy, onInsert }: {
   });
   useEffect(() => {
     let mounted = true;
-    void Desktop.OrdinaryLibrarySections().then(result => {
+    void librarySaved().then(() => Desktop.OrdinaryLibrarySections()).then(result => {
       if (mounted) setItems(result ?? []);
     }, error => { if (mounted) setLoadError(errorMessage(error)); });
     return () => { mounted = false; };

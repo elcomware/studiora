@@ -159,3 +159,31 @@ export async function exerciseSavedLibraryGap({ page }: { page: Page }) {
     for (const id of fixtures) await call("RemoveFromLibrary", id);
   }
 }
+
+// The naming window closes before the section is stored, so the library can
+// be opened while that is still going on.
+export async function exerciseLibraryDuringSave({ page }: { page: Page }) {
+  await page.setViewportSize({ width: 1700, height: 960 });
+  await page.goto("/");
+  await createProject(page, "Library during a save");
+  await page.route("**/call/1527532247", async (route) => {
+    await new Promise((done) => setTimeout(done, 2000));
+    await route.continue();
+  });
+  await page.frameLocator("iframe.canvas").getByRole("heading", { name: "What we do", exact: true }).click();
+  await page.getByRole("tab", { name: "Format", exact: true }).click();
+  await clickRibbonCommand(page, "library-save", "Clipboard");
+  const prompt = page.getByRole("dialog", { name: "Name this section" });
+  await prompt.getByRole("textbox").fill("Slowly stored section");
+  const saving = page.waitForRequest("**/call/1527532247");
+  await prompt.getByRole("button", { name: "Save to library", exact: true }).click();
+  await saving;
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  await clickRibbonCommand(page, "library", "Site parts");
+  const dialog = page.getByRole("dialog", { name: "Library", exact: true });
+  await expect(dialog.getByText("Slowly stored section", { exact: true })).toBeVisible();
+  // Every test shares one library.
+  await dialog.getByRole("button", { name: "Delete Slowly stored section", exact: true }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(dialog.getByText("Slowly stored section", { exact: true })).toHaveCount(0);
+}

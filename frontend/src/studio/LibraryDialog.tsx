@@ -5,6 +5,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { isNode } from "./clipboard";
 import { spec, type DNode } from "./doc";
 import { Icon } from "./icons";
+import { librarySaved } from "./librarySave";
 import { ToolDialog } from "./ToolDialog";
 import { browseLibrary, libraryBrowseKey, parseLibraryBrowse, rememberLibraryItem, toggleLibraryFavourite,
   type LibraryBrowse, type LibraryBrowseMode } from "./libraryBrowse";
@@ -51,7 +52,8 @@ export function LibraryDialog(props: {
     return () => window.removeEventListener("storage", sync);
   }, []);
   const refresh = () =>
-    Desktop.LibraryItems()
+    librarySaved()
+      .then(() => Desktop.LibraryItems())
       .then((v) => setItems(v ?? []))
       .catch((e) => setError(errorMessage(e)));
   useEffect(() => {
