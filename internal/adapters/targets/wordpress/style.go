@@ -220,6 +220,9 @@ func customCSS(d *design.Document) string {
 			styleOpts.Rules(&b, t, elementNodeType(key), wpElementSelectors[key], withoutAssets(m))
 		}
 	}
+	if usesNode(d, design.UsesDirectionalIcon) {
+		b.WriteString(stylecss.MirroredIconCSS)
+	}
 	if usesNode(d, stylecss.StylesToggles) {
 		styleOpts.ToggleDefaults(&b, t)
 	}

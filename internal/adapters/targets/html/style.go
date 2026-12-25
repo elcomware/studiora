@@ -325,6 +325,9 @@ body > :not(.skip-link) + *,
 		".studiora-width-content", ".studiora-width-wide", ".studiora-width-full", "--content-width", "--wide-width",
 	))
 	elementRules(&b, t, preview)
+	if d.Any(design.UsesDirectionalIcon) {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.MirroredIconCSS)
+	}
 	if d.Any(stylecss.StylesToggles) {
 		o := styleOptions(preview)
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n@layer %s {\n", layerBase, o.ToggleCSS(t), layerElements)

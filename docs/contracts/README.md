@@ -137,7 +137,8 @@ older builds then reject the project rather than drop the setting.
 nodes may carry `labelIcon` (a built-in glyph or validated project SVG)
 and optional `labelIconPosition: "end"` (otherwise before text). Schema 28 adds
 `"edge"`, the far edge of a button, and the lengths `labelIconGap` and
-`labelIconSize`. The icon
+`labelIconSize`. Built-in icons that point left or right mirror on
+right-to-left pages; imported icons do not. The icon
 is decorative; authored text and the button’s single link remain editable.
 Canvas and Static HTML render the icon inside the label element. WordPress
 keeps native blocks and puts the decoration in the theme stylesheet; install

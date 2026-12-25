@@ -271,7 +271,7 @@ export const french: Record<Message, string> = {
   "studio.addPage": "Ajouter une page",
   "studio.pageCopyName": "{name} (copie)",
   "studio.languageVersion": "Créer la version {language}",
-  "studio.languageVersionHelp": "Copie cette page en brouillon dans cette langue, prête à traduire.",
+  "studio.languageVersionHelp": "Copie cette page en brouillon dans cette langue, prête à traduire. Si elle se lit dans l’autre sens, les réglages gauche et droite sont inversés.",
   "studio.ownRegions": "Lui donner son propre en-tête et pied de page",
   "studio.ownRegionsHelp": "Copie la disposition, l’en-tête et le pied de page pour cette page seulement. Les pages d’une autre langue peuvent alors avoir leur menu et leurs textes.",
   "studio.deletePage": "Supprimer la page",

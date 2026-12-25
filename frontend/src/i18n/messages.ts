@@ -264,7 +264,7 @@ export const english = {
   "studio.addPage": "Add page",
   "studio.pageCopyName": "{name} copy",
   "studio.languageVersion": "Make the {language} version",
-  "studio.languageVersionHelp": "Copies this page as a draft in that language, ready to translate.",
+  "studio.languageVersionHelp": "Copies this page as a draft in that language, ready to translate. If it reads the other way, left and right settings are mirrored.",
   "studio.ownRegions": "Give it its own header and footer",
   "studio.ownRegionsHelp": "Copies the layout, header and footer for this page alone. Pages in another language can then use their own menu and words.",
   "studio.deletePage": "Delete page",

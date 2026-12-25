@@ -86,6 +86,9 @@ func menuArtworkCSS(src ports.Source) string {
 			if svg := design.IconSVG(ref, ""); svg != "" {
 				asset := "data:image/svg+xml," + strings.ReplaceAll(url.QueryEscape(svg), "+", "%20")
 				rules[class] = selector + geometry + fmt.Sprintf(" background-color: currentColor; mask: url(\"%s\") center / contain no-repeat; }\n", asset)
+				if design.DirectionalIcon(ref) {
+					rules[class] += strings.Replace(selector, "::before", ":dir(rtl)::before", 1) + " { transform: scaleX(-1); }\n"
+				}
 				return
 			}
 			if name, problem := availableThemeAsset(ref, src.AssetSize); design.LocalIcon(ref) && problem == "" {
