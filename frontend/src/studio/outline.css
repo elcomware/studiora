@@ -1,0 +1,136 @@
+/* The left panel: the site's pages above, the open page's elements below.
+   Rows reach both edges, and the tree is drawn with one guide per level. */
+.pages { --outline-icon: 16px; --outline-gap: 7px; --field: #f3f5f8; --field-edge: #c9cfd8; --chosen: #e8ebf7; }
+.outline-nodes { --outline-icon: 16px; --outline-gap: 7px; }
+/* Keep the page list from pushing the active tree below the fold. */
+.studio .pages:not([hidden]) { display: flex; flex-direction: column; overflow: hidden; }
+.pages > .panel-head { flex: none; }
+.pages :is(.outline-shortcut, .outline-help, .outline-splitbar) > button, .outline-spread {
+  display: grid; place-items: center; inline-size: 26px; block-size: 26px; min-block-size: 0; padding: 0;
+  border: 0; border-radius: 4px; background: none; color: var(--muted);
+}
+.pages :is(.outline-shortcut, .outline-help, .outline-splitbar) > button:is(:hover, [aria-expanded="true"]:not(.outline-structure-toggle)), .outline-spread:hover { background: var(--hover); color: var(--accent); }
+.pages :is(.outline-shortcut, .outline-help, .outline-splitbar) > button:focus-visible, .outline-spread:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* Finding and narrowing. */
+.outline-find { display: flex; align-items: center; gap: 6px; min-inline-size: 0; margin: 0; padding: 0 0 0 8px; border: 1px solid transparent; border-radius: 4px; background: #f3f5f8; color: var(--muted); }
+.outline-find:hover { border-color: #c9cfd8; }
+.outline-find:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: #fff; }
+.outline-find > .icon { flex: none; }
+.outline-find > input { flex: 1; min-inline-size: 0; block-size: 26px; padding: 0 4px 0 0; border: 0; outline: 0; background: none; color: var(--text); font: inherit; font-size: 12px; text-overflow: ellipsis; }
+.outline-find > input::placeholder { color: #5f6877; opacity: 1; }
+.editor-outline-pages, .editor-page-structure { display: flex; flex-direction: column; min-block-size: 0; min-inline-size: 0; }
+.editor-outline-pages { flex: 0 1 auto; max-block-size: 42%; }
+.editor-page-structure { position: relative; flex: 1 1 auto; }
+.outline-page-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: none; margin-block-end: 6px; }
+.outline-page-toolbar > .outline-find { flex: 1 1 0; }
+.outline-page-actions { display: flex; flex: none; }
+.outline-page-filters { display: flex; flex: 1 0 100%; gap: 4px; min-inline-size: 0; }
+.studio .outline-page-filters select {
+  flex: 0 1 auto; inline-size: auto; min-inline-size: 0; min-block-size: 24px; padding-block: 0; padding-inline: 7px 18px; border: 1px solid transparent; border-radius: 12px;
+  background-position-x: right 5px;
+  background-color: transparent; color: var(--muted); font: inherit; font-size: 11px; text-overflow: ellipsis;
+}
+.studio .outline-page-filters select:hover { background-color: var(--hover); color: var(--text); }
+.studio .outline-page-filters select[data-set] { background-color: var(--chosen); color: var(--accent); font-weight: 600; }
+.outline-shortcut { display: flex; position: relative; }
+.outline-tooltip {
+  position: absolute; inset-block-start: calc(100% + 3px); inset-inline-end: 0; z-index: 3; inline-size: 160px; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 3px 9px #0002;
+  font-size: 11px; line-height: 1.35; visibility: hidden;
+}
+.outline-shortcut:not([data-dismissed]):is(:hover, :has(button:focus-visible)) .outline-tooltip { visibility: visible; }
+.outline-tooltip::before { content: ""; position: absolute; inset-block-end: 100%; inset-inline: 0; block-size: 4px; }
+
+/* Rows. The words beside a button are read as its description, and the whole
+   row stays clickable through the button's larger hit area. */
+.outline-scroll { overflow: hidden auto; overscroll-behavior: contain; min-block-size: 0; min-inline-size: 0; }
+.pages .outline-scroll { margin-inline: -10px; }
+/* Not the whole panel: older WebKit would then hold the edge's handle inside it. */
+.editor-outline-pages > .outline-scroll { container-type: inline-size; }
+.outline-window-scroll { overflow-anchor: none; }
+.outline-window { position: relative; }
+.outline-window > .outline-row-card { position: absolute; inset-inline: 0; }
+.pages .tree, .outline-nodes { margin-block-end: 0; }
+.outline-row-card { position: relative; min-inline-size: 0; }
+.tree .outline-row-card > .row { display: flex; align-items: stretch; flex-direction: row; padding: 0; border: 0; border-radius: 0; background: none; text-align: start; line-height: 18px; }
+.outline-row-card > .row::after { content: ""; position: absolute; inset: 0; }
+.outline-row-card > .row:focus-visible { outline: 0; }
+.outline-row-card > .row:focus-visible::after { outline: 2px solid var(--accent); outline-offset: -2px; }
+.outline-row-card > :is(small, span) { pointer-events: none; }
+.outline-label { display: grid; grid-template-columns: var(--outline-icon) minmax(0, 1fr); align-items: center; column-gap: var(--outline-gap); min-inline-size: 0; text-align: start; }
+.outline-label > .icon, .outline-disclosure > .icon { margin: 0; color: var(--muted); }
+.outline-label .icon-fill { display: none; }
+.outline-clip { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree .outline-row-card > .row.active { background: none; color: var(--accent); font-weight: 600; }
+.outline-row-card > .active .outline-label > .icon { color: var(--accent); }
+
+.editor-outline-pages .outline-row-card { block-size: 42px; padding-block-start: 4px; }
+.editor-outline-pages .tree .outline-row-card > .outline-page { padding: 0 28px 0 10px; }
+.editor-outline-pages .outline-row-card:hover { background: var(--hover); }
+.editor-outline-pages .outline-row-card:has(> .active) { background: var(--chosen); box-shadow: inset 2px 0 var(--accent); }
+.outline-current-check { position: absolute; inset-inline-end: 10px; inset-block-start: 6px; color: var(--accent); }
+.outline-page-meta {
+  display: flex; align-items: center; gap: 5px; margin-inline: calc(10px + var(--outline-icon) + var(--outline-gap)) 10px;
+  overflow: hidden; color: var(--muted); font-size: 11px; line-height: 15px; white-space: nowrap;
+}
+.outline-page-meta > span { flex: none; }
+.outline-page-meta > .outline-page-address { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+.outline-page-address::before { content: "·"; content: "·" / ""; margin-inline-end: 5px; }
+.outline-page-meta [data-state="draft"] { padding-inline: 6px; border-radius: 8px; background: #fdf0d5; color: #7a4b00; font-size: 10px; font-weight: 600; }
+/* Being published is the ordinary case, so only a draft is marked for the eye. */
+.outline-page-meta [data-state="publish"], .outline-page-language > bdi { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.outline-page-meta > .outline-page-language { margin-inline-start: auto; font-size: 10px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+.outline-page-language::after { content: attr(data-tag); }
+.outline-empty { padding: 4px 10px 8px; color: var(--muted); font-size: 12px; }
+.outline-empty p { margin: 2px 0 4px; }
+
+/* The open page's elements. */
+.editor-page-structure > h3 { flex: none; overflow: hidden; margin: 0; padding: 0 84px 0 0; font-size: 12px; font-weight: 600; line-height: 26px; text-overflow: ellipsis; white-space: nowrap; }
+.editor-page-structure > .outline-find { flex: none; margin-block: 6px; }
+.pages .outline-scroll > p.muted { margin: 4px 10px; }
+.outline-regions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; flex: none; margin-block-start: 5px; padding: 2px; border-radius: 5px; background: var(--field); }
+.studio .outline-regions button { overflow: hidden; min-block-size: 24px; padding: 0 4px; border: 1px solid transparent; border-radius: 3px; background: none; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.studio .outline-regions button:hover { background: #e8ebf1; color: var(--text); }
+.studio .outline-regions button[aria-pressed="true"] { border-color: var(--accent); background: #fff; color: var(--accent); font-weight: 600; }
+.outline-group-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; flex: none; margin-block-end: 6px; padding: 6px 8px; border-radius: 4px; background: var(--chosen); }
+.outline-group-actions > [role="status"] { flex: 1 0 100%; }
+.studio .outline-chip-button { min-block-size: 24px; padding: 0 8px; border: 1px solid var(--field-edge, #c9cfd8); border-radius: 4px; background: #fff; }
+.studio .outline-chip-button:hover { border-color: var(--accent); color: var(--accent); }
+.outline-scroll > div > .outline-chip-button { margin: 0 10px 6px; }
+
+.outline-node-line { --step: 12px; --start: calc(8px + var(--depth, 0) * var(--step)); position: relative; display: flex; align-items: stretch; min-inline-size: 0; padding-inline: var(--start) 8px; }
+.outline-node-line::before {
+  content: ""; position: absolute; inset-block: 0; inset-inline-start: 15px; inline-size: calc(var(--depth, 0) * var(--step)); pointer-events: none;
+  background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px var(--step));
+}
+[dir="rtl"] .outline-node-line::before { background: repeating-linear-gradient(-90deg, var(--line) 0 1px, transparent 1px var(--step)); }
+.outline-node-line:hover, .outline-node-line:has(.row:focus-visible) { background: var(--hover); }
+.outline-node-line:has([data-group-range]) { background: var(--chosen); }
+.outline-node-line:has(.row.active) { background: var(--chosen); }
+.outline-node-line:not([data-move-target]):has(.row.active) { box-shadow: inset 2px 0 var(--accent); }
+[dir="rtl"] :is(.outline-node-line:not([data-move-target]):has(.row.active), .outline-row-card:has(> .outline-page.active)) { box-shadow: inset -2px 0 var(--accent); }
+.outline-node-line > .outline-row-card { flex: 1; display: grid; grid-template-columns: minmax(0, auto) minmax(0, 1fr); align-content: center; min-block-size: 28px; }
+.tree .outline-node-line .outline-row-card > .row { grid-area: 1 / 1; inline-size: auto; min-inline-size: 0; padding: 5px 0 5px 2px; }
+.outline-row-card:has(> .outline-node-hint) > .row { min-inline-size: 62px; }
+.outline-node-hint { grid-area: 1 / 2; overflow: hidden; padding-block: 5px; padding-inline-start: 7px; color: var(--muted); font-size: 11px; line-height: 18px; align-self: center; text-overflow: ellipsis; white-space: nowrap; }
+.outline-node-meta {
+  grid-area: 2 / 1 / auto / span 2; overflow: hidden; margin-block: -3px 5px; margin-inline-start: calc(2px + var(--outline-icon) + var(--outline-gap));
+  color: var(--muted); font-size: 11px; line-height: 14px; text-overflow: ellipsis; white-space: nowrap;
+}
+/* One line for a row at rest; its layout is told where it is chosen or focused. */
+.editor-page-structure .outline-row-card:not(:focus-within, :has(> .row[aria-current="true"])) > .outline-node-meta { position: absolute; inline-size: 1px; block-size: 1px; margin: 0; clip-path: inset(50%); }
+.outline-disclosure, .outline-disclosure-spacer { position: relative; z-index: 1; flex: 0 0 16px; }
+.studio .outline-disclosure { display: grid; place-items: center; block-size: 28px; min-block-size: 0; padding: 0; border: 0; border-radius: 3px; background: none; }
+.outline-disclosure:hover > .icon { color: var(--accent); }
+.outline-disclosure[aria-expanded="true"] svg { transform: rotate(90deg); }
+[dir="rtl"] .outline-disclosure[aria-expanded="false"] svg { transform: rotate(180deg); }
+.studio .outline-move-handle { flex: none; align-self: start; display: grid; place-items: center; inline-size: 22px; block-size: 28px; min-block-size: 0; margin-inline-end: -4px; padding: 0; border: 0; border-radius: 4px; background: none; color: #6b7483; cursor: grab; }
+.studio .outline-move-handle:is(:hover, :focus-visible) { color: var(--accent); }
+.outline-move-handle > svg { fill: none; stroke: currentColor; stroke-linecap: round; stroke-width: 2.2; }
+
+/* A wider panel has room for the language's name. */
+@container (min-width: 330px) {
+  .outline-page-language::after { content: none; }
+  .outline-page-language > bdi { position: static; inline-size: auto; block-size: auto; clip-path: none; font-weight: 400; font-size: 11px; letter-spacing: 0; text-transform: none; }
+}

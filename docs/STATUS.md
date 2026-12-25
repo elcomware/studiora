@@ -108,6 +108,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   for the type and language and can start as the version of another page.
   Articles themselves are still written in the CMS
   (`frontend/e2e/outline-types.spec.ts`, Chromium).
+  Rows show the page's address, a short language code and a mark on drafts only.
+- **The left panel** widens by its edge, up to 480 px. In Structure a plain
+  container names its first heading, any row can be dragged, one button opens or
+  closes every row, and pointing at a row outlines its element on the canvas
+  (`frontend/e2e/outline-navigation.spec.ts`, Chromium; dragging a row, the
+  panel's edge and the divider also by real mouse input in the Linux window).
 - **Number fields** keep a value a design cannot store, say what to type instead
   and take typed degree signs, so one slip no longer stops saving.
 - **Page addresses** keep accented letters as plain ones ("Écume" is `ecume`).

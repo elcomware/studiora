@@ -101,6 +101,7 @@ export default function OutlineSplitter() {
       if (folded || !e.isPrimary || e.button !== 0) return;
       const panel = host();
       if (!panel?.clientHeight) return;
+      e.preventDefault(); // or WebKit selects the words it passes
       e.currentTarget.focus({ preventScroll: true });
       e.currentTarget.setPointerCapture(e.pointerId);
       const { paddingBlockStart, paddingBlockEnd } = getComputedStyle(panel);
@@ -155,7 +156,7 @@ export default function OutlineSplitter() {
     <button className="outline-structure-toggle" type="button" onClick={toggle}
       title={folded ? copy.expand : copy.fold} aria-label={folded ? copy.expand : copy.fold}
       aria-expanded={!folded} aria-controls="studio-outline-structure-panel">
-      {folded && "Structure"}
+      {folded && <b>Structure</b>}
       <Icon name={folded ? "back" : "forward"} size={14} />
     </button>
   </div>;
@@ -163,16 +164,27 @@ export default function OutlineSplitter() {
 
 const structureHelp = {
   en: {
-    label: "Structure help",
-    usage: "Search names, then expand or select a row. Focus a row to see its layout details.",
+    label: "Structure help", open: "Open every row", close: "Close every row",
+    usage: "Select a row to edit that element, or drag it to another place. Point at a row to see the element on the page.",
     edge: "For edge-to-edge layout, select the outermost container and choose Full width.",
   },
   fr: {
-    label: "Aide sur la structure",
-    usage: "Recherchez un nom, puis dépliez ou sélectionnez une ligne. Placez le focus sur une ligne pour afficher ses détails.",
+    label: "Aide sur la structure", open: "Ouvrir toutes les lignes", close: "Fermer toutes les lignes",
+    usage: "Sélectionnez une ligne pour modifier l’élément, ou faites-la glisser ailleurs. Survolez-la pour voir l’élément dans la page.",
     edge: "Pour aller jusqu’aux bords, sélectionnez le conteneur extérieur et choisissez Pleine largeur.",
   },
 } as const;
+
+/** Opens or closes every row of the tree. */
+export function OutlineSpread({ open, onChange }: { open: boolean; onChange: () => void }) {
+  const { locale } = useText();
+  const label = structureHelp[locale][open ? "close" : "open"];
+  return <button type="button" className="outline-spread" aria-label={label} title={label} onClick={onChange}>
+    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d={open ? "M4.5 2.5 8 6l3.5-3.5M4.5 13.5 8 10l3.5 3.5" : "M4.5 6 8 2.5 11.5 6M4.5 10 8 13.5l3.5-3.5"} />
+    </svg>
+  </button>;
+}
 
 export function OutlineHelp() {
   const { locale } = useText();
