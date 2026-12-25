@@ -1,4 +1,4 @@
-import { alternateLanguage, partRefs, templateFor, unique, type DNode, type Doc, type Page, type Part, type Template } from "./doc";
+import { addPage, alternateLanguage, partRefs, templateFor, unique, updatePage, type DNode, type Doc, type Page, type Part, type Template } from "./doc";
 
 /** Languages a page has no version in yet. Only a page in the site's own
  * language can have versions. */
@@ -6,6 +6,22 @@ export function missingLanguages(doc: Doc, page: Page) {
   if (page.translationOf || alternateLanguage(doc, page)) return [];
   const made = new Set((doc.pages ?? []).filter((other) => other.translationOf === page.id).map((other) => alternateLanguage(doc, other)));
   return (doc.site?.locales ?? []).filter(({ tag }) => !made.has(tag));
+}
+
+/** The layout that versions of pages with this page's layout already use in a language. */
+function languageLayout(doc: Doc, page: Page | undefined, language: string): string | undefined {
+  const pages = doc.pages ?? [];
+  const layout = templateFor(doc, page)?.id;
+  return pages.find((other) => other.language === language && other.template &&
+    templateFor(doc, pages.find((original) => original.id === other.translationOf))?.id === layout)?.template;
+}
+
+/** Adds a new draft, in one of the site's other languages when one is given. */
+export function addPageIn(doc: Doc, title: string, language = ""): { doc: Doc; id: string } {
+  const added = addPage(doc, title);
+  if (!language) return added;
+  const template = languageLayout(doc, undefined, language);
+  return { ...added, doc: updatePage(added.doc, added.id, { language, ...(template && { template }) }) };
 }
 
 /** Copies a page as a draft right after it. With a language, the copy is that
@@ -24,10 +40,8 @@ export function duplicatePage(doc: Doc, id: string, title: string, language = ""
   if (language) {
     copy.language = language;
     copy.translationOf = source.id;
-    const layout = templateFor(doc, source)?.id;
-    const sibling = pages.find((page) => page.language === language && page.template &&
-      templateFor(doc, pages.find((original) => original.id === page.translationOf))?.id === layout);
-    if (sibling) copy.template = sibling.template;
+    const layout = languageLayout(doc, source, language);
+    if (layout) copy.template = layout;
   }
   return { doc: { ...doc, pages: [...pages.slice(0, index + 1), copy, ...pages.slice(index + 1)] }, id: copy.id };
 }

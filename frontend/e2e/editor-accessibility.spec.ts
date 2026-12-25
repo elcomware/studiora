@@ -37,7 +37,7 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   const heading = canvas.getByRole("heading", { name: "What we do", exact: true });
   await expect(heading).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Edit Accessible Studio" })).toHaveCount(1);
-  await expect(page.getByRole("button", { name: "About", exact: true })).toHaveAccessibleDescription("Published");
+  await expect(page.getByRole("button", { name: "About", exact: true })).toHaveAccessibleDescription("Page Published");
   await audit(page, "Studio");
   await heading.click();
   await expect(page.getByRole("complementary", { name: "Inspector" })).toBeVisible();
