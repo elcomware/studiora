@@ -93,3 +93,61 @@ func (o Options) chosenBackground(sel string, props map[string]string, write fun
 		write(sel+media+"."+BackgroundFlow, colours)
 	}
 }
+
+// backgroundButtonRoom is the height of the play and pause button with its
+// distance to the bottom edge and a little air above it.
+const backgroundButtonRoom = "calc(clamp(.75rem, 2vw, 1.5rem) + 3.5rem)"
+
+// BackgroundRoomRules keep a group's content clear of the play and pause
+// button: its bottom padding is its own, or the button's room when that is
+// more. They follow the group's other rules, and match when the background
+// moves, also when a CMS chose so.
+func (o Options) BackgroundRoomRules(b *strings.Builder, t design.Tokens, sel string, n design.Node) {
+	if _, ok := n.BackgroundChoice(); !ok || strings.Contains(n.Props["advancedCss"], "padding") {
+		return // an author's own CSS decides
+	}
+	for _, scope := range []struct {
+		device design.Device
+		media  string
+	}{
+		{"", ""}, {design.DeviceMobile, "(width < " + design.Breakpoints[0].MinWidth + ")"},
+		{design.Breakpoints[0].Device, "(min-width: " + design.Breakpoints[0].MinWidth + ")"},
+		{design.Breakpoints[1].Device, "(min-width: " + design.Breakpoints[1].MinWidth + ")"},
+	} {
+		padding := o.bottomPadding(t, n, scope.device)
+		if padding == "" && scope.device != "" {
+			continue
+		}
+		room := backgroundButtonRoom
+		if padding != "" && padding != "0" {
+			room = "max(" + padding + ", " + room + ")"
+		}
+		rule := sel + ":where(:has(> ." + BackgroundMedia + ":not(.is-" + design.BackgroundPicture + "))) { padding-bottom: " + room + "; }"
+		if scope.media != "" {
+			rule = "@media " + scope.media + " { " + rule + " }"
+		}
+		b.WriteString(rule + "\n")
+	}
+}
+
+// bottomPadding is the bottom padding a group sets for one screen size.
+func (o Options) bottomPadding(t design.Tokens, n design.Node, device design.Device) string {
+	padding := ""
+	for _, name := range []string{"padding", "paddingY", "paddingBottom"} {
+		key := name
+		if device != "" {
+			key += "@" + string(device)
+		}
+		value := n.Props[key]
+		if value == "" {
+			continue
+		}
+		// Of a shorthand's sides the bottom is the third, or else the first.
+		sides := strings.Fields(o.value(t, name, value))
+		padding = sides[0]
+		if len(sides) > 2 {
+			padding = sides[2]
+		}
+	}
+	return padding
+}

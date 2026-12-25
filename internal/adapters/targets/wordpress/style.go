@@ -275,6 +275,7 @@ func customCSS(d *design.Document) string {
 		}
 		styleOpts.NodeRules(&b, t, n, sel, item)
 		stylecss.AuthoredGutterRules(&b, sel, n)
+		styleOpts.BackgroundRoomRules(&b, t, sel, r.Node)
 	}
 	stylecss.WriteEntranceKeyframes(&b, d)
 	if consent.Uses(d) || consent.UsesRatio(d) {
