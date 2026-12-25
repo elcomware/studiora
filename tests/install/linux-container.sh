@@ -46,7 +46,7 @@ test -f /usr/share/applications/com.elcomware.studiora.desktop
 case " $ID ${ID_LIKE-} " in
   *" debian "*) retry apt-get install -qy xvfb xauth dbus-x11 at-spi2-core python3-pyatspi python3-xlib xdotool xclip fonts-dejavu-core >/dev/null ;;
   *" fedora "*) retry dnf install -qy xorg-x11-server-Xvfb xorg-x11-xauth dbus-x11 dbus-daemon at-spi2-core python3-pyatspi python3-xlib xdotool xclip dejavu-sans-fonts ;;
-  *suse*) retry zypper -nq install xvfb-run xauth dbus-1-x11 dbus-1-daemon at-spi2-core python3-atspi python3-python-xlib xdotool xclip dejavu-fonts ;;
+  *suse*) retry zypper -nq install /usr/bin/xvfb-run /usr/bin/xauth /usr/bin/dbus-run-session /usr/bin/dbus-daemon /usr/bin/xdotool /usr/bin/xclip at-spi2-core python3-atspi python3-python-xlib dejavu-fonts ;;
   *" arch "*) retry pacman -S --noconfirm --noprogressbar xorg-server-xvfb xorg-xauth dbus at-spi2-core python-atspi python-xlib xdotool xclip ttf-dejavu >/dev/null ;;
 esac
 export GTK_A11Y=atspi ACCESSIBILITY_ENABLED=1 GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1 PYTHONDONTWRITEBYTECODE=1
