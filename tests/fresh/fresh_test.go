@@ -96,6 +96,7 @@ func TestExportsWorkOnFreshWordPress(t *testing.T) {
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", consentHeader, nil, "consent"},
 		{project.KindTheme, "simple", "theme", "wp-block-site-title", postTemplates, nil, "post-templates"},
 		// The gallery starters (R14) with the assets they ship.
+		{project.KindTheme, "business", "theme", "/assets/mark.svg", nil, nil, ""},
 		{project.KindTheme, "agency", "theme", "wp-block-site-title", nil, nil, ""},
 		{project.KindTheme, "portfolio", "theme", "studiora-slideshow.js", nil, nil, ""},
 		{project.KindTheme, "restaurant", "theme", "/assets/juniper-mark.svg", nil, nil, ""},

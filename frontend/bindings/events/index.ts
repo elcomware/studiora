@@ -18,3 +18,8 @@ export const StudioraCloseRequest = "studiora:close-request";
  */
 export const StudioraShutdownRequest = "studiora:shutdown-request";
 
+/**
+ * Name of the custom event "studiora:writing-key".
+ */
+export const StudioraWritingKey = "studiora:writing-key";
+

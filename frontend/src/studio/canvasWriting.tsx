@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from "react";
 import { flushSync } from "react-dom";
 import { useText } from "../i18n/InterfaceLanguage";
-import { inlineTextTypes, WritingTools, type WritingValue } from "./TextWriting";
-import { formatWords, insertPlainText, registerWriter, safeURL, serialize, type RichCommand } from "./richtext";
+import { WritingTools } from "./TextWriting";
+import type { CanvasCopy, Words } from "./canvasCopy";
+import { cleanPasted, formatsAt, formatWords, insertPlainText, registerWriter, safeURL, serialize, type RichCommand } from "./richtext";
 import { adoptWordStyles, clearWordStyle, paintWords, styleWords, type WordStyle, type WordTokens } from "./wordStyle";
 
 const WordStyleForm = lazy(() => import("./WordStyleForm"));
@@ -10,11 +11,14 @@ const WordStyleForm = lazy(() => import("./WordStyleForm"));
 type Session = {
   element: HTMLElement;
   path: string;
+  field: string;
+  formatted: boolean;
   initial: string;
   original: ReturnType<typeof serialize>;
   required: boolean;
   composing: boolean;
   range?: Range;
+  remember: () => void;
   dispose: () => void;
 };
 
@@ -30,11 +34,13 @@ function restore({ element, range }: Session) {
   selection?.addRange(range);
 }
 
-export function useCanvasWriting(onCommit: (path: string, value: WritingValue) => void) {
+export function useCanvasWriting(onCommit: (path: string, field: string, value: Words) => void) {
   const session = useRef<Session>();
   const commit = useRef(onCommit);
   commit.current = onCommit;
   const [active, setActive] = useState(false);
+  const [formatted, setFormatted] = useState(true);
+  const [formats, setFormats] = useState("");
   const [invalid, setInvalid] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const [choosing, setChoosing] = useState<"colour" | "words" | null>(null);
@@ -43,8 +49,9 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     const writing = session.current;
     if (!writing) return true;
     if (apply && writing.composing) return false;
-    const { element, initial, path, required } = writing;
+    const { element, initial, path, field, required } = writing;
     const value = serialize(element);
+    if (!writing.formatted) Object.assign(value, { formatted: false, text: value.text.replace(/\s+/g, " ").trim() });
     if (apply && required && !value.text.trim()) {
       setInvalid(true);
       element.focus({ preventScroll: true });
@@ -64,8 +71,9 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     else {
       // Keep exactly the markup the model accepts while the saved canvas
       // update catches up; no browser editing wrappers survive completion.
-      if (element.innerHTML !== value.rich) element.innerHTML = value.rich;
-      commit.current(path, { text: value.text, rich: value.formatted ? value.rich : "" });
+      if (!writing.formatted) element.textContent = value.text;
+      else if (element.innerHTML !== value.rich) element.innerHTML = value.rich;
+      commit.current(path, field, { text: value.text, rich: value.formatted ? value.rich : "" });
     }
     setActive(false);
     setInvalid(false);
@@ -82,8 +90,13 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     session.current = undefined;
   }, []);
 
-  const begin = (element: HTMLElement, path: string, kind: string, label: string, at?: { x: number; y: number }) => {
-    if (!inlineTextTypes.has(kind)) return;
+  // quiet marks an engine that reports no events from the page itself (WebKit
+  // in a scriptless frame). Typing, shortcuts and undo are the browser's own
+  // there; what it changed is seen through a mutation observer.
+  const begin = ({ element, path, field, copy, label, at, quiet }: {
+    element: HTMLElement; path: string; field: string; copy: CanvasCopy; label: string;
+    at?: { x: number; y: number }; quiet?: boolean;
+  }) => {
     if (session.current?.element === element) return;
     if (!finish()) return;
     const doc = element.ownerDocument;
@@ -92,6 +105,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
       const selection = doc.getSelection();
       if (selection?.rangeCount && element.contains(selection.anchorNode) && element.contains(selection.focusNode))
         writing.range = selection.getRangeAt(0).cloneRange();
+      setFormats(formatsAt(doc, element));
     };
     const paste = (event: ClipboardEvent) => {
       event.preventDefault();
@@ -117,11 +131,20 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     };
     const initial = element.innerHTML;
     adoptWordStyles(element);
-    const unregister = registerWriter({ canvas: true, exec: command => commandRef.current(command) });
+    const unregister = copy.formatted ? registerWriter({ canvas: true, exec: command => commandRef.current(command) }) : undefined;
+    const observer = quiet ? new MutationObserver(records => {
+      setInvalid(false);
+      if (session.current !== writing) return;
+      // Return ends a one-line text, as it does where keys can be heard.
+      if (!writing.formatted && (element.querySelector("br, div, p") || /\n/.test(element.textContent ?? ""))) finishRef.current();
+      else cleanPasted(records);
+    }) : undefined;
     const writing: Session = {
-      element, path, initial, original: serialize(element), required: kind === "heading" || kind === "list-item", composing: false,
+      element, path, field, formatted: copy.formatted, initial, original: serialize(element),
+      required: copy.required, composing: false, remember,
       dispose: () => {
-        unregister();
+        unregister?.();
+        observer?.disconnect();
         doc.removeEventListener("selectionchange", remember);
         element.removeEventListener("paste", paste);
         element.removeEventListener("input", input);
@@ -146,6 +169,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     doc.getSelection()?.removeAllRanges();
     doc.getSelection()?.addRange(range);
     remember();
+    observer?.observe(element, { childList: true, characterData: true, subtree: true });
     doc.addEventListener("selectionchange", remember);
     element.addEventListener("paste", paste);
     element.addEventListener("input", input);
@@ -153,12 +177,14 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     element.addEventListener("compositionend", compositionEnd);
     win?.parent.document.addEventListener("pointerdown", outside, true);
     win?.parent.document.addEventListener("click", outside, true);
+    setFormatted(copy.formatted);
     setActive(true);
   };
 
   const applyCommand = (command: RichCommand, url?: string) => {
     const writing = session.current;
     if (!writing || writing.composing) return;
+    writing.remember();
     const { element, range } = writing, doc = element.ownerDocument;
     setChoosing(command === "colour" || command === "words" ? command : null);
     if (command === "colour" || command === "words") { setLink(null); return; }
@@ -174,6 +200,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
       else if (url && safeURL(url)) doc.execCommand("createLink", false, url.trim());
       setLink(null);
     } else formatWords(doc, command);
+    writing.remember();
   };
   const commandRef = useRef(applyCommand);
   commandRef.current = applyCommand;
@@ -181,6 +208,7 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
   const applyWords = (tokens: WordTokens, style?: WordStyle & { color?: string }) => {
     const writing = session.current;
     if (!writing) return;
+    writing.remember();
     restore(writing);
     if (style) styleWords(writing.element.ownerDocument, style);
     else clearWordStyle(writing.element);
@@ -188,14 +216,17 @@ export function useCanvasWriting(onCommit: (path: string, value: WritingValue) =
     setChoosing(null);
   };
 
-  return { session, begin, finish, active, invalid, link, setLink, choosing, setChoosing, applyCommand, applyWords };
+  return { session, begin, finish, active, formatted, formats, invalid, link, setLink, choosing, setChoosing, applyCommand, applyWords };
 }
 
-export function CanvasWritingTools({ editor, tokens }: { editor: ReturnType<typeof useCanvasWriting>; tokens: WordTokens }) {
+export function CanvasWritingTools({ editor, tokens, dock, onExpand }: {
+  editor: ReturnType<typeof useCanvasWriting>; tokens: WordTokens;
+  dock: MutableRefObject<HTMLDivElement | null>; onExpand?: () => void;
+}) {
   const { text } = useText();
   if (!editor.active) return null;
   return (
-    <div className="canvas-writing" role="group" aria-label={text("writing.editing")}
+    <div ref={dock} className="canvas-writing" role="group" aria-label={text("writing.editing")}
       onKeyDown={event => {
         if (event.key === "Escape" && !event.nativeEvent.isComposing) {
           event.preventDefault();
@@ -207,7 +238,7 @@ export function CanvasWritingTools({ editor, tokens }: { editor: ReturnType<type
           } else editor.finish(true, true);
         }
       }}>
-      <WritingTools onCommand={editor.applyCommand} onColour={() => editor.applyCommand("colour")} onWords={() => editor.applyCommand("words")} />
+      {editor.formatted && <WritingTools formats={editor.formats} onCommand={editor.applyCommand} onExpand={onExpand} />}
       {editor.choosing === "colour" && <div className="rich-link" role="group" aria-label={text("rich.colours")}>
         {tokens.colours.map(({ slug, name, value }) => <button key={slug} type="button" className="swatch-btn"
           aria-label={text("rich.useColour", { name })} onClick={() => editor.applyWords(tokens, { color: slug })}>
@@ -224,7 +255,7 @@ export function CanvasWritingTools({ editor, tokens }: { editor: ReturnType<type
         <button type="submit" disabled={!safeURL(editor.link)}>{text("rich.apply")}</button>
         <button type="button" onClick={() => editor.applyCommand("link", "")}>{text("rich.remove")}</button>
       </form>}
-      {editor.invalid && <small role="alert">{text("writing.headingRequired")}</small>}
+      {editor.invalid && <small role="alert">{text(editor.formatted ? "writing.headingRequired" : "writing.textRequired")}</small>}
       <button type="button" onClick={() => editor.finish(false, true)}>{text("common.cancel")}</button>
       <button type="button" className="primary" onClick={() => editor.finish(true, true)}>{text("writing.done")}</button>
     </div>

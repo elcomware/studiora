@@ -29,7 +29,7 @@ test("launcher, wizard, Studio, inspector and editor windows have no axe violati
   await audit(page, "launcher");
   await newProject.click();
   await page.getByLabel("Project name", { exact: true }).fill("Accessible Studio");
-  await page.getByRole("radio", { name: "Simple business", exact: true }).check();
+  await page.getByRole("radio", { name: "Basic site", exact: true }).check();
   await audit(page, "new project");
   await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
   await page.getByRole("button", { name: "Create and open editor", exact: true }).click();

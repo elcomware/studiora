@@ -16,9 +16,9 @@ const labelIconCSS = `
 .studiora-label-icon.is-edge { flex: none; }
 `
 
-func (r *renderer) labelWithIcon(n design.Node, label string) string {
+func (r *renderer) labelArtwork(n design.Node) string {
 	if !n.HasLabelIcon() {
-		return label
+		return ""
 	}
 	name := n.Prop("labelIcon")
 	artwork := design.IconSVG(name, "")
@@ -27,10 +27,17 @@ func (r *renderer) labelWithIcon(n design.Node, label string) string {
 			artwork = fmt.Sprintf(`<img src="%s" alt="">`, esc(r.assetSrc(name)))
 		}
 	}
+	return artwork
+}
+
+func (r *renderer) hasLabelArtwork(n design.Node) bool { return r.labelArtwork(n) != "" }
+
+func (r *renderer) labelWithIcon(n design.Node, label string) string {
+	artwork := r.labelArtwork(n)
 	if artwork == "" {
 		return label
 	}
-	if r.src.Preview && n.Type != design.NodeButton {
+	if r.src.Preview {
 		label = `<span data-studiora-label-copy>` + label + "</span>"
 	}
 	switch n.Prop("labelIconPosition") {

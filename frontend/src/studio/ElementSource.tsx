@@ -40,6 +40,14 @@ export function ElementSource({ projectId, design, pageId, view, path, onClose, 
       if (!element) return "unavailable";
       element.removeAttribute("data-studiora");
       element.querySelectorAll("[data-studiora]").forEach((node) => node.removeAttribute("data-studiora"));
+      // So do the marks for writing on the page, and the spans made only for them.
+      for (const mark of ["data-studiora-text", "data-studiora-label-copy", "data-studiora-list-copy"]) {
+        element.removeAttribute(mark);
+        element.querySelectorAll(`[${mark}]`).forEach((node) => {
+          node.removeAttribute(mark);
+          if (node.localName === "span" && !node.attributes.length) node.replaceWith(...node.childNodes);
+        });
+      }
       return { html: element.outerHTML, css: markup.css, custom: markup.customCss };
     }
     inspect().then(

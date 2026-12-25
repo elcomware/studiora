@@ -134,6 +134,30 @@ slugs that WordPress reads as one are reported before export.
 Not changed here: Static HTML ignores an image width set for one device, and
 an uncaptioned image wider than the screen can overflow a phone there.
 
+## Built-in starters rebuilt (25 December 2026)
+
+- Four complete websites: Business (8 pages), Agency (8), Portfolio (7) and
+  Restaurant (6), with photographs, a project or menu structure, and their own
+  fonts. Their designs were laid out first, then entered control by control in
+  the Studio editor by a script that drove the open window. Page addresses of
+  two pages, layout names, token slugs, the noindex flag on Privacy pages and
+  Restaurant's page text colour were set in the saved files afterwards.
+- Four starters marked `"bare": true` in `starter.json`: Blank, Basic site
+  (`simple`, the former Simple business), One page and Side menu. The Starters
+  page lists them under their own heading. Basic site was edited in its file.
+- The block plugin starter is a notice block with a message, a tone and any
+  blocks inside, instead of a line of text.
+- Photographs and fonts, with their sources: [THIRD-PARTY.md](THIRD-PARTY.md).
+- The new designs showed small differences between the canvas and WordPress,
+  now fixed: the space under a question, the gap below a photo without a
+  caption, social icon height, the size of the menu button,
+  and an open phone menu that marked a parent as the current page. The
+  fidelity check compares menu links at rest and leaves out the group that
+  WordPress adds around a sticky header.
+- Static pages were checked at 360, 768, 1024 and 1440 px: no sideways
+  scrolling, one main heading a page, no missing picture. Contact pages use
+  email links, because a static site cannot deliver a form.
+
 ## Launcher and starter gallery (24 December 2026)
 
 Follow-up to [#146](https://github.com/elcomware/studiora/pull/146), after the
@@ -478,12 +502,17 @@ report remain separate checks; this is not a force-quit workaround.
 
 ## Canvas writing in the authoring draft
 
-Double-click a heading or paragraph, or choose **Inspector → Content → Edit on canvas**.
+Click a text to select its element, then click the words again (or press Enter or
+F2) to write where they stand. This covers every authored text: headings,
+paragraphs, lists, quotes, buttons, menus, captions, table cells, the site title
+and tagline. **Inspector → Content → Edit on canvas** does the same.
 Esc or Done finishes the edit; Cancel restores the previous text. For longer passages,
-**Expand editor** opens a writing dialog with Apply and Cancel. Labels stay plain.
+**Expand editor** opens a large writing window with Apply and Cancel. Labels stay plain.
+On Linux the canvas reports no input events, so Studio places the caret and
+handles its keys from the host; the text is still written in the page.
 Both paths use the existing rich-text format and saved design; they do not change
 the preview iframe sandbox or export formats. The Go-backed
-`e2e/canvas-writing.spec.ts` covers selection vs. editing, a delayed render on the
+`e2e/canvas-writing.spec.ts`, `canvas-copy.spec.ts` and `webkit-canvas-input.spec.ts` cover selection vs. editing, a delayed render on the
 mobile canvas, caret retention, local and project undo, links, plain-text paste,
 heading validation, and save/reopen. This is browser evidence, not a native
 Windows installer test.

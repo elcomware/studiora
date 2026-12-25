@@ -13,7 +13,7 @@ async function openBrowserProject(page: Page, name: string) {
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).first().click();
   await page.getByLabel("Project name", { exact: true }).fill(name);
-  await page.getByRole("radio", { name: "Simple business", exact: true }).check();
+  await page.getByRole("radio", { name: "Basic site", exact: true }).check();
   await page.getByLabel("Server project folder", { exact: true }).fill(parent);
   await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
   await expect(page).toHaveURL(/\/\?studio=/);

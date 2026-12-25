@@ -344,7 +344,9 @@ describe("tokens", () => {
   });
 
   it("setStyleToken drops empty maps", () => {
-    let d = setStyleToken(simple(), "element:link:hover", "color", "x");
+    const plain = simple();
+    delete plain.tokens.elements;
+    let d = setStyleToken(plain, "element:link:hover", "color", "x");
     expect(d.tokens.elements).toEqual({ "link:hover": { color: "x" } });
     d = setStyleToken(d, "element:link:hover", "color", "");
     expect(d.tokens.elements).toBeUndefined();

@@ -1,159 +1,4506 @@
 {
-  "schema": 1,
+  "schema": 28,
   "revision": 0,
   "meta": {
-    "name": "Fieldwork Strategy",
+    "name": "Fieldwork",
     "version": "0.1.0",
-    "description": "An agency landing page with services, a working process and a contact sidebar.",
+    "description": "Strategy and design for public places",
     "author": ""
   },
   "tokens": {
     "colors": [
-      { "slug": "paper", "name": "Paper", "value": "#f7faf5" },
-      { "slug": "ink", "name": "Ink", "value": "#142c2c" },
-      { "slug": "deep", "name": "Deep teal", "value": "#113b39" },
-      { "slug": "mist", "name": "Mint mist", "value": "#e3f1e8" },
-      { "slug": "accent", "name": "Chartreuse", "value": "#d9ef89" },
-      { "slug": "accent-hover", "name": "Bright chartreuse", "value": "#c4e66a" },
-      { "slug": "muted", "name": "Muted teal", "value": "#435b54" }
+      {
+        "slug": "paper",
+        "name": "Paper",
+        "value": "#ffffff"
+      },
+      {
+        "slug": "ink",
+        "name": "Ink",
+        "value": "#101715"
+      },
+      {
+        "slug": "mist",
+        "name": "Mist",
+        "value": "#eef1ec"
+      },
+      {
+        "slug": "line",
+        "name": "Line",
+        "value": "#c9cfc8"
+      },
+      {
+        "slug": "muted",
+        "name": "Grey",
+        "value": "#54605a"
+      },
+      {
+        "slug": "soft",
+        "name": "Soft grey",
+        "value": "#b9c3bd"
+      },
+      {
+        "slug": "lime",
+        "name": "Lime",
+        "value": "#d6ee5c"
+      },
+      {
+        "slug": "lime-dark",
+        "name": "Dark lime",
+        "value": "#c3de3c"
+      }
     ],
     "fonts": [
-      { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" }
+      {
+        "slug": "body",
+        "name": "Schibsted Grotesk",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/schibsted-grotesk-regular.woff2"
+      },
+      {
+        "slug": "strong",
+        "name": "Schibsted Grotesk Medium",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/schibsted-grotesk-medium.woff2"
+      }
     ],
     "fontSizes": [
-      { "slug": "small", "name": "Small", "value": "0.9375rem" },
-      { "slug": "medium", "name": "Medium", "value": "1rem" },
-      { "slug": "large", "name": "Large", "value": "1.75rem" },
-      { "slug": "huge", "name": "Huge", "value": "2.75rem" },
-      { "slug": "display", "name": "Display", "value": "4.25rem" }
+      {
+        "slug": "small",
+        "name": "Small",
+        "value": "0.9375rem"
+      },
+      {
+        "slug": "medium",
+        "name": "Text",
+        "value": "1.0625rem"
+      },
+      {
+        "slug": "lead",
+        "name": "Lead text",
+        "value": "1.375rem"
+      },
+      {
+        "slug": "large",
+        "name": "Card heading",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "huge",
+        "name": "Section heading",
+        "value": "1.75rem"
+      },
+      {
+        "slug": "display",
+        "name": "Page heading",
+        "value": "2.75rem"
+      }
     ],
+    "contentWidth": "44rem",
+    "wideWidth": "86rem",
+    "base": {
+      "background": "paper",
+      "text": "ink",
+      "font": "body",
+      "headingFont": "strong",
+      "lineHeight": "1.55"
+    },
+    "regionGap": "0px",
     "spacing": [
-      { "slug": "gutter", "name": "Gutter", "value": "1.25rem" },
-      { "slug": "gutter-wide", "name": "Wide gutter", "value": "2.5rem" },
-      { "slug": "card", "name": "Card", "value": "1.5rem" },
-      { "slug": "section", "name": "Section", "value": "3.5rem" },
-      { "slug": "section-wide", "name": "Wide section", "value": "5rem" }
+      {
+        "slug": "gutter",
+        "name": "Page margin",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "gutter-wide",
+        "name": "Page margin, large screens",
+        "value": "2.5rem"
+      },
+      {
+        "slug": "section",
+        "name": "Section",
+        "value": "4rem"
+      },
+      {
+        "slug": "section-wide",
+        "name": "Section, large screens",
+        "value": "7rem"
+      },
+      {
+        "slug": "hero",
+        "name": "Top of page",
+        "value": "3rem"
+      },
+      {
+        "slug": "hero-wide",
+        "name": "Top of page, large screens",
+        "value": "5rem"
+      },
+      {
+        "slug": "half",
+        "name": "Small section",
+        "value": "2rem"
+      },
+      {
+        "slug": "half-wide",
+        "name": "Small section, large screens",
+        "value": "3.5rem"
+      }
     ],
-    "contentWidth": "68rem",
-    "wideWidth": "76rem",
-    "base": { "background": "paper", "text": "ink", "font": "body", "lineHeight": "1.6" },
     "elements": {
-      "h1": { "fontSize": "huge", "lineHeight": "1.08", "letterSpacing": "-0.035em", "fontSize@tablet": "display" },
-      "h2": { "fontSize": "large", "lineHeight": "1.2", "letterSpacing": "-0.025em" },
-      "h3": { "fontSize": "1.25rem", "lineHeight": "1.3" },
-      "link": { "color": "deep" },
-      "link:hover": { "color": "ink" },
-      "button": { "background": "accent", "color": "ink", "borderColor": "ink", "borderStyle": "solid", "borderWidth": "1px", "borderRadius": "0.375rem", "padding": "0.75rem 1.125rem", "fontWeight": "700" },
-      "button:hover": { "background": "accent-hover", "color": "ink" },
-      "site-title": { "fontSize": "1.25rem", "letterSpacing": "-0.025em" },
-      "menu": { "fontSize": "small", "fontWeight": "600" }
+      "button": {
+        "background": "lime",
+        "borderRadius": "999px",
+        "borderWidth": "0px",
+        "color": "ink",
+        "fontFamily": "strong",
+        "padding": "0.8125rem 1.5rem"
+      },
+      "button-text": {
+        "color": "ink",
+        "fontFamily": "strong"
+      },
+      "button-text:hover": {
+        "color": "muted"
+      },
+      "button:hover": {
+        "background": "lime-dark",
+        "color": "ink"
+      },
+      "h1": {
+        "fontSize": "display",
+        "fontSize@desktop": "6.25rem",
+        "fontSize@tablet": "4.25rem",
+        "letterSpacing": "-0.045em",
+        "lineHeight": "0.98"
+      },
+      "h2": {
+        "fontSize": "huge",
+        "fontSize@tablet": "2.5rem",
+        "letterSpacing": "-0.03em",
+        "lineHeight": "1.1"
+      },
+      "h3": {
+        "fontSize": "large",
+        "letterSpacing": "-0.015em",
+        "lineHeight": "1.25"
+      },
+      "heading": {
+        "fontWeight": "400"
+      },
+      "menu": {
+        "fontSize": "medium"
+      },
+      "site-title": {
+        "fontFamily": "strong",
+        "fontSize": "large",
+        "fontWeight": "400",
+        "letterSpacing": "-0.03em"
+      }
     }
   },
   "parts": [
-    { "id": "header", "name": "Header", "area": "header", "nodes": [
-      { "type": "group", "props": { "tag": "header", "layout": "constrained", "padding": "1rem gutter", "padding@tablet": "1.25rem gutter-wide" }, "children": [
-        { "type": "group", "props": { "layout": "row", "justify": "space-between", "gap": "0.75rem" }, "children": [
-          { "type": "site-title", "props": { "level": "0" } },
-          { "type": "menu", "props": { "menu": "main" } }
-        ] }
-      ] }
-    ] },
-    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
-      { "type": "group", "props": { "tag": "footer", "layout": "constrained", "background": "mist", "color": "ink", "padding": "card gutter", "padding@tablet": "card gutter-wide" }, "children": [
-        { "type": "group", "props": { "layout": "row", "justify": "space-between", "gap": "1rem" }, "children": [
-          { "type": "site-title", "props": { "level": "0" } },
-          { "type": "social-links", "props": { "justify": "start", "size": "normal" }, "children": [
-            { "type": "social-link", "props": { "service": "mail", "url": "mailto:hello@example.com", "label": "Email Fieldwork Strategy" } }
-          ] }
-        ] }
-      ] }
-    ] },
-    { "id": "project-notes", "name": "Project notes", "area": "sidebar", "nodes": [
-      { "type": "group", "props": { "layout": "stack", "gap": "0.875rem", "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "What to include" } },
-        { "type": "paragraph", "props": { "text": "Tell us who you need to reach, what you want them to do, and what is getting in the way.", "color": "muted" } },
-        { "type": "paragraph", "props": { "text": "If you have a launch date, a budget range or an existing site, share those too.", "color": "muted" } }
-      ] }
-    ] }
+    {
+      "id": "header",
+      "name": "Header",
+      "area": "header",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "paper",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "1.375rem",
+            "tag": "header"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "0.625rem",
+                    "justify": "start",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "site-logo",
+                      "props": {
+                        "src": "assets/mark.svg",
+                        "width": "26px"
+                      }
+                    },
+                    {
+                      "type": "site-title",
+                      "props": {
+                        "level": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "menu",
+                  "props": {
+                    "activeStyle": "line",
+                    "itemGap": "2rem",
+                    "menu": "main"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "area": "footer",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "ink",
+            "color": "soft",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingBottom": "1.5rem",
+            "paddingTop": "section",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "footer"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "4rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "2.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "paper",
+                            "fontFamily": "strong",
+                            "fontSize": "display",
+                            "fontSize@desktop": "4.5rem",
+                            "letterSpacing": "-0.045em",
+                            "lineHeight": "1",
+                            "text": "Fieldwork"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "22%"
+                      },
+                      "children": [
+                        {
+                          "type": "menu",
+                          "props": {
+                            "itemGap": "0.5rem",
+                            "menu": "footer",
+                            "orientation": "vertical",
+                            "overlay": "never"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "28%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "rich": "4 Example Yard<br>London SE1 0AA",
+                            "text": "4 Example Yard\nLondon SE1 0AA"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "0.75rem",
+                            "text": "hello@example.com"
+                          }
+                        },
+                        {
+                          "type": "social-links",
+                          "props": {
+                            "justify": "start",
+                            "marginTop": "1rem",
+                            "size": "small"
+                          },
+                          "children": [
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "LinkedIn",
+                                "service": "linkedin",
+                                "url": "#"
+                              }
+                            },
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Instagram",
+                                "service": "instagram",
+                                "url": "#"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "fontSize": "small",
+                    "gap": "1rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "copyright"
+                    },
+                    {
+                      "type": "menu",
+                      "props": {
+                        "menu": "legal",
+                        "overlay": "never"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   ],
   "templates": [
-    { "id": "index", "name": "Index", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
-        { "type": "page-title" }, { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "page", "name": "Page", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
-        { "type": "page-title" }, { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "front-page", "name": "Front page", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "stack", "gap": "0" }, "children": [
-        { "type": "group", "props": { "tag": "section", "layout": "constrained", "background": "deep", "color": "paper", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
-          { "type": "group", "props": { "layout": "stack", "gap": "1.25rem", "maxWidth": "46rem" }, "children": [
-            { "type": "heading", "props": { "level": "1", "text": "Make it easier to choose you." } },
-            { "type": "paragraph", "props": { "text": "Fieldwork Strategy helps small teams explain what they do, build a brand around it, and launch a website they can keep current.", "fontSize": "1.125rem", "maxWidth": "36rem" } },
-            { "type": "button", "props": { "text": "Tell us about your project", "page": "contact" } }
-          ] }
-        ] },
-        { "type": "group", "props": { "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
-          { "type": "content" }
-        ] }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "contact-with-sidebar", "name": "Contact with project notes", "sidebar": { "part": "project-notes", "side": "right", "width": "18rem" }, "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "section gutter", "padding@tablet": "section-wide gutter-wide" }, "children": [
-        { "type": "page-title" }, { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] }
+    {
+      "id": "index",
+      "name": "Any other page",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page with a title",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sections",
+      "name": "Page built from sections",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "0px",
+            "layout": "stack",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    }
   ],
   "pages": [
-    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
-      { "type": "heading", "props": { "level": "2", "text": "What we do" } },
-      { "type": "columns", "props": { "gap": "1.5rem" }, "children": [
-        { "type": "column", "props": { "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
-          { "type": "heading", "props": { "level": "3", "text": "Strategy" } },
-          { "type": "paragraph", "props": { "text": "Work out who you serve, what makes your offer useful, and how to explain it.", "color": "muted" } }
-        ] },
-        { "type": "column", "props": { "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
-          { "type": "heading", "props": { "level": "3", "text": "Brand identity" } },
-          { "type": "paragraph", "props": { "text": "Turn that direction into a visual identity and practical rules for using it.", "color": "muted" } }
-        ] },
-        { "type": "column", "props": { "background": "mist", "color": "ink", "padding": "card", "borderRadius": "0.75rem" }, "children": [
-          { "type": "heading", "props": { "level": "3", "text": "Web design" } },
-          { "type": "paragraph", "props": { "text": "Give visitors a clear path from the first page they see to the next useful action.", "color": "muted" } }
-        ] }
-      ] },
-      { "type": "group", "props": { "tag": "section", "layout": "stack", "gap": "0.875rem", "margin": "section 0 0" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "How we work" } },
-        { "type": "paragraph", "props": { "text": "We begin with one focused conversation about your goals. We agree on a direction together, show work in short rounds, and finish with files and guidance your team can use." } },
-        { "type": "button", "props": { "text": "Get to know Fieldwork", "page": "about" } }
-      ] }
-    ] },
-    { "id": "about", "slug": "about", "title": "About", "status": "publish", "nodes": [
-      { "type": "paragraph", "props": { "text": "Fieldwork Strategy is an independent practice for teams that need a clearer story and a practical way to tell it.", "fontSize": "1.125rem" } },
-      { "type": "heading", "props": { "level": "2", "text": "What you take away" } },
-      { "type": "paragraph", "props": { "text": "You get the decisions behind the design, working files, and guidance for making the next change yourself." } },
-      { "type": "button", "props": { "text": "Talk through a project", "page": "contact" } }
-    ] },
-    { "id": "contact", "slug": "contact", "title": "Contact", "status": "publish", "template": "contact-with-sidebar", "nodes": [
-      { "type": "paragraph", "props": { "text": "Tell us what you are building and where you could use help. We’ll figure out together whether a conversation makes sense.", "fontSize": "1.125rem" } },
-      { "type": "button", "props": { "text": "Email Fieldwork Strategy", "url": "mailto:hello@example.com" } }
-    ] }
+    {
+      "id": "home",
+      "slug": "home",
+      "title": "Home",
+      "status": "publish",
+      "template": "sections",
+      "home": true,
+      "seo": {
+        "description": "Fieldwork is a strategy and design studio for museums, councils, charities and public buildings."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "maxWidth": "64rem",
+                    "text": "We help public places say what they are for."
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "alignItems": "end",
+                    "gap": "2rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "color": "muted",
+                        "fontSize": "lead",
+                        "lineHeight": "1.45",
+                        "maxWidth": "34rem",
+                        "text": "Fieldwork is a strategy and design studio for museums, councils, charities and the people who look after buildings."
+                      }
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "gap": "1.5rem",
+                        "layout": "row"
+                      },
+                      "children": [
+                        {
+                          "type": "button",
+                          "props": {
+                            "page": "work",
+                            "text": "See our work"
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "page": "services",
+                            "style": "text",
+                            "text": "How we work"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Person walking down a curving timber staircase in a gallery",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/gallery-stair.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Selected work"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Places people use every day"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "start",
+                    "gap": "2rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Sharp timber-clad roof against a clear sky",
+                                "boxWidth": "100%",
+                                "imageFit": "cover",
+                                "imageRatio": "4:3",
+                                "src": "assets/civic-hall.webp"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "marginTop": "1.125rem",
+                                "text": "Civic trust"
+                              }
+                            },
+                            {
+                              "type": "heading",
+                              "props": {
+                                "fontSize": "huge",
+                                "level": "3",
+                                "marginTop": "0.25rem",
+                                "text": "Riverside Hall"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "marginTop": "0.625rem",
+                                "maxWidth": "32rem",
+                                "text": "A new name, signs and a website for a public hall that had been called four different things."
+                              }
+                            },
+                            {
+                              "type": "button",
+                              "props": {
+                                "marginTop": "1rem",
+                                "page": "riverside-hall",
+                                "style": "text",
+                                "text": "Read the case study"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Tall white museum hall lit from above",
+                                "boxWidth": "100%",
+                                "imageFit": "cover",
+                                "imageRatio": "4:3",
+                                "src": "assets/museum-hall.webp"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "marginTop": "1.125rem",
+                                "text": "Museum"
+                              }
+                            },
+                            {
+                              "type": "heading",
+                              "props": {
+                                "fontSize": "huge",
+                                "level": "3",
+                                "marginTop": "0.25rem",
+                                "text": "Foundry Museum"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "marginTop": "0.625rem",
+                                "maxWidth": "32rem",
+                                "text": "One story for five buildings, told in plain words from the ticket desk to the last room."
+                              }
+                            },
+                            {
+                              "type": "button",
+                              "props": {
+                                "marginTop": "1rem",
+                                "page": "foundry-museum",
+                                "style": "text",
+                                "text": "Read the case study"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "page": "work",
+                    "style": "text",
+                    "text": "See all work"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "mist",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "What we do"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Three kinds of help, one small team"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "0px",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingY": "1.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "columns",
+                          "props": {
+                            "alignItems": "stretch",
+                            "alignItems@tablet": "start",
+                            "gap": "1.5rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "42%"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "fontSize": "huge",
+                                    "level": "3",
+                                    "text": "Strategy"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "40%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "text": "Interviews, visits and a short written plan that everyone can agree to."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "18%"
+                              },
+                              "children": [
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "page": "services",
+                                    "pageAnchor": "strategy",
+                                    "style": "text",
+                                    "text": "Read more"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingY": "1.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "columns",
+                          "props": {
+                            "alignItems": "stretch",
+                            "alignItems@tablet": "start",
+                            "gap": "1.5rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "42%"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "fontSize": "huge",
+                                    "level": "3",
+                                    "text": "Identity"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "40%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "text": "Names, words, type and signs that work on a door as well as on a screen."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "18%"
+                              },
+                              "children": [
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "page": "services",
+                                    "pageAnchor": "identity",
+                                    "style": "text",
+                                    "text": "Read more"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingY": "1.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "columns",
+                          "props": {
+                            "alignItems": "stretch",
+                            "alignItems@tablet": "start",
+                            "gap": "1.5rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "42%"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "fontSize": "huge",
+                                    "level": "3",
+                                    "text": "Websites"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "40%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "text": "Clear sites your own team can keep up to date after we leave."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "18%"
+                              },
+                              "children": [
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "page": "services",
+                                    "pageAnchor": "websites",
+                                    "style": "text",
+                                    "text": "Read more"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "ink",
+            "color": "paper",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Wall of folded white panels",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "3:4",
+                            "src": "assets/relief.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "color": "paper",
+                            "level": "2",
+                            "text": "We go and stand in the building."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.5rem",
+                            "maxWidth": "40rem",
+                            "text": "Before we write anything we spend three days on site: at the desk, in the café, in the car park. The questions visitors ask there are usually the brief."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "1.25rem",
+                            "text": "You get our notes, unedited, at the end of the first week. Most clients say that is the most useful thing we make."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "color": "lime",
+                            "marginTop": "1.75rem",
+                            "page": "about",
+                            "style": "text",
+                            "text": "About the studio"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lime",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "display",
+                    "fontSize@desktop": "5rem",
+                    "fontSize@tablet": "3.5rem",
+                    "letterSpacing": "-0.04em",
+                    "level": "2",
+                    "lineHeight": "1",
+                    "maxWidth": "58rem",
+                    "text": "Bring us the thing that is hard to explain."
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "alignItems": "end",
+                    "gap": "2rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "fontSize": "lead",
+                        "lineHeight": "1.45",
+                        "maxWidth": "32rem",
+                        "text": "We start with a free one-hour call and send you written notes afterwards, whether or not we work together."
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "props": {
+                        "background": "ink",
+                        "color": "paper",
+                        "page": "contact",
+                        "text": "Tell us about it"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "services",
+      "slug": "services",
+      "title": "Services",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Strategy, identity and websites for public places and the organisations that run them."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Services"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.75rem",
+                            "level": "1",
+                            "maxWidth": "64rem",
+                            "text": "Fewer meetings, more site visits."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.75rem",
+                            "maxWidth": "40rem",
+                            "text": "Every project is led by the two people you met first. We bring in specialists by name when we need them."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "strategy",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "borderColor": "line",
+                    "borderSides": "top",
+                    "borderStyle": "solid",
+                    "borderWidth": "1px",
+                    "gap": "1.5rem",
+                    "paddingTop": "2rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Strategy"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "maxWidth": "44rem",
+                            "text": "We find out what your place is for, who it is missing and what is getting in the way."
+                          }
+                        },
+                        {
+                          "type": "columns",
+                          "props": {
+                            "gap": "2.5rem",
+                            "marginTop": "2rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "55%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "text": "Three days on site, ten to fifteen interviews and a close read of what you already publish."
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "marginTop": "1rem",
+                                    "text": "Then one workshop, and a plan of no more than twelve pages."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "45%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "fontFamily": "strong",
+                                    "text": "You get"
+                                  }
+                                },
+                                {
+                                  "type": "list",
+                                  "props": {
+                                    "marginTop": "0.5rem",
+                                    "marker": "dash"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Site notes"
+                                      }
+                                    },
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "A one-sentence purpose"
+                                      }
+                                    },
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "A plan for the next year"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "identity",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "borderColor": "line",
+                    "borderSides": "top",
+                    "borderStyle": "solid",
+                    "borderWidth": "1px",
+                    "gap": "1.5rem",
+                    "paddingTop": "2rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Identity"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "maxWidth": "44rem",
+                            "text": "A name and a look that a volunteer can use correctly on a Tuesday morning."
+                          }
+                        },
+                        {
+                          "type": "columns",
+                          "props": {
+                            "gap": "2.5rem",
+                            "marginTop": "2rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "55%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "text": "We test names out loud and signs at full size, in the rain if possible."
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "marginTop": "1rem",
+                                    "text": "Files come in the programs your team already has."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "45%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "fontFamily": "strong",
+                                    "text": "You get"
+                                  }
+                                },
+                                {
+                                  "type": "list",
+                                  "props": {
+                                    "marginTop": "0.5rem",
+                                    "marker": "dash"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Name and words"
+                                      }
+                                    },
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Type, colour and signs"
+                                      }
+                                    },
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Templates that open"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "anchor": "websites",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "borderColor": "line",
+                    "borderSides": "top",
+                    "borderStyle": "solid",
+                    "borderWidth": "1px",
+                    "gap": "1.5rem",
+                    "paddingTop": "2rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Websites"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "maxWidth": "44rem",
+                            "text": "The three things visitors want, on the first screen. Everything else in the right order after that."
+                          }
+                        },
+                        {
+                          "type": "columns",
+                          "props": {
+                            "gap": "2.5rem",
+                            "marginTop": "2rem"
+                          },
+                          "children": [
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "55%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "text": "We write the pages with your team rather than sending a blank document."
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "marginTop": "1rem",
+                                    "text": "You can change every page yourself from the first day."
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "column",
+                              "props": {
+                                "width": "45%"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "fontFamily": "strong",
+                                    "text": "You get"
+                                  }
+                                },
+                                {
+                                  "type": "list",
+                                  "props": {
+                                    "marginTop": "0.5rem",
+                                    "marker": "dash"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Content plan"
+                                      }
+                                    },
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Design and build"
+                                      }
+                                    },
+                                    {
+                                      "type": "list-item",
+                                      "props": {
+                                        "text": "Two training sessions"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lime",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "display",
+                    "fontSize@desktop": "5rem",
+                    "fontSize@tablet": "3.5rem",
+                    "letterSpacing": "-0.04em",
+                    "level": "2",
+                    "lineHeight": "1",
+                    "maxWidth": "58rem",
+                    "text": "Bring us the thing that is hard to explain."
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "alignItems": "end",
+                    "gap": "2rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "fontSize": "lead",
+                        "lineHeight": "1.45",
+                        "maxWidth": "32rem",
+                        "text": "We start with a free one-hour call and send you written notes afterwards, whether or not we work together."
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "props": {
+                        "background": "ink",
+                        "color": "paper",
+                        "page": "contact",
+                        "text": "Tell us about it"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "slug": "work",
+      "title": "Work",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Recent strategy, identity and website projects by Fieldwork."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Work"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.75rem",
+                            "level": "1",
+                            "maxWidth": "64rem",
+                            "text": "Halls, museums, homes and one very good map."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.75rem",
+                            "maxWidth": "40rem",
+                            "text": "A few recent projects. Ask us for others that are closer to yours."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "start",
+                    "gap": "2.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "image",
+                              "props": {
+                                "alt": "Sharp timber-clad roof against a clear sky",
+                                "boxWidth": "100%",
+                                "imageFit": "cover",
+                                "imageRatio": "4:3",
+                                "src": "assets/civic-hall.webp"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "fontSize": "small",
+                                "marginTop": "1.125rem",
+                                "text": "Civic trust"
+                              }
+                            },
+                            {
+                              "type": "heading",
+                              "props": {
+                                "fontSize": "huge",
+                                "level": "3",
+                                "marginTop": "0.25rem",
+                                "text": "Riverside Hall"
+                              }
+                            },
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "marginTop": "0.625rem",
+                                "maxWidth": "32rem",
+                                "text": "A new name, signs and a website for a public hall that had been called four different things."
+                              }
+                            },
+                            {
+                              "type": "button",
+                              "props": {
+                                "marginTop": "1rem",
+                                "page": "riverside-hall",
+                                "style": "text",
+                                "text": "Read the case study"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop": "4rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0px",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "image",
+                                  "props": {
+                                    "alt": "White facade with a regular grid of windows",
+                                    "boxWidth": "100%",
+                                    "imageFit": "cover",
+                                    "imageRatio": "4:3",
+                                    "src": "assets/facade.webp"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "marginTop": "1.125rem",
+                                    "text": "Housing"
+                                  }
+                                },
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "fontSize": "huge",
+                                    "level": "3",
+                                    "marginTop": "0.25rem",
+                                    "text": "Common Ground Homes"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "marginTop": "0.625rem",
+                                    "maxWidth": "32rem",
+                                    "text": "Letters, leaflets and an online account that tenants can follow without calling for help."
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop@tablet": "6rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0px",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "image",
+                                  "props": {
+                                    "alt": "Tall white museum hall lit from above",
+                                    "boxWidth": "100%",
+                                    "imageFit": "cover",
+                                    "imageRatio": "4:3",
+                                    "src": "assets/museum-hall.webp"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "marginTop": "1.125rem",
+                                    "text": "Museum"
+                                  }
+                                },
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "fontSize": "huge",
+                                    "level": "3",
+                                    "marginTop": "0.25rem",
+                                    "text": "Foundry Museum"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "marginTop": "0.625rem",
+                                    "maxWidth": "32rem",
+                                    "text": "One story for five buildings, told in plain words from the ticket desk to the last room."
+                                  }
+                                },
+                                {
+                                  "type": "button",
+                                  "props": {
+                                    "marginTop": "1rem",
+                                    "page": "foundry-museum",
+                                    "style": "text",
+                                    "text": "Read the case study"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop": "4rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0px",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "image",
+                                  "props": {
+                                    "alt": "Visitor photographing a stone building",
+                                    "boxWidth": "100%",
+                                    "imageFit": "cover",
+                                    "imageRatio": "4:3",
+                                    "src": "assets/visitor.webp"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "fontSize": "small",
+                                    "marginTop": "1.125rem",
+                                    "text": "Tourism"
+                                  }
+                                },
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "fontSize": "huge",
+                                    "level": "3",
+                                    "marginTop": "0.25rem",
+                                    "text": "Old Town Walks"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "muted",
+                                    "marginTop": "0.625rem",
+                                    "maxWidth": "32rem",
+                                    "text": "A walking guide in six languages that fits on one folded sheet."
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lime",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "display",
+                    "fontSize@desktop": "5rem",
+                    "fontSize@tablet": "3.5rem",
+                    "letterSpacing": "-0.04em",
+                    "level": "2",
+                    "lineHeight": "1",
+                    "maxWidth": "58rem",
+                    "text": "Bring us the thing that is hard to explain."
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "alignItems": "end",
+                    "gap": "2rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "fontSize": "lead",
+                        "lineHeight": "1.45",
+                        "maxWidth": "32rem",
+                        "text": "We start with a free one-hour call and send you written notes afterwards, whether or not we work together."
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "props": {
+                        "background": "ink",
+                        "color": "paper",
+                        "page": "contact",
+                        "text": "Tell us about it"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "riverside-hall",
+      "slug": "riverside-hall",
+      "title": "Riverside Hall",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "A new name, signs and a website for a public hall that had been called four different things."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Case study"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.75rem",
+                            "level": "1",
+                            "maxWidth": "64rem",
+                            "text": "Riverside Hall"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.75rem",
+                            "maxWidth": "40rem",
+                            "text": "A new name, signs and a website for a public hall that had been called four different things."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Timber-clad roof of the hall against the sky",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "16:9",
+                    "src": "assets/civic-hall.webp"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "200",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Client"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Riverside Civic Trust"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Work"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Strategy, identity, website"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Time"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Seven months"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Team"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Three people"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "3.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "The problem"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "maxWidth": "44rem",
+                            "text": "The bus stop, the council website, the front door and the staff each used a different name. New visitors walked past twice."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "What we did"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "40rem",
+                            "text": "We asked sixty people outside the building what it was called. The most common answer became the name."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "40rem",
+                            "text": "The signs use one typeface at three sizes. The website opens with what is on tonight, how to get in and where the lift is."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "mist",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Visitor looking up at a stone building",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/visitor.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "What changed"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "text": "The desk now answers fewer questions about the entrance and more about the programme."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "text": "The trust makes its own posters from four templates, and they still look like the same place."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "0.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small",
+                    "text": "Next case study"
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "fontSize": "huge",
+                    "page": "foundry-museum",
+                    "style": "text",
+                    "text": "Foundry Museum"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "foundry-museum",
+      "slug": "foundry-museum",
+      "title": "Foundry Museum",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "One story for five buildings, told in plain words from the ticket desk to the last room."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Case study"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.75rem",
+                            "level": "1",
+                            "maxWidth": "64rem",
+                            "text": "Foundry Museum"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.75rem",
+                            "maxWidth": "40rem",
+                            "text": "One story for five buildings, told in plain words from the ticket desk to the last room."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Tall white hall of the museum lit from above",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "16:9",
+                    "src": "assets/museum-hall.webp"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "200",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Client"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Foundry Museum"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Work"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Strategy, words, signs"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Time"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Five months"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "0.75rem"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Team"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontFamily": "strong",
+                            "marginTop": "0.125rem",
+                            "text": "Two people"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "0px",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "3.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "The problem"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "maxWidth": "44rem",
+                            "text": "Five buildings, five eras, five styles of label. Visitors left after the second building because they thought they had seen it all."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "What we did"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "40rem",
+                            "text": "We walked the route with families, school groups and a retired foundry worker who corrected most of the labels."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "40rem",
+                            "text": "Then we rewrote 140 of them, cut half the words and numbered the route on the floor."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "mist",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Folded white wall panels",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/relief.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "What changed"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "text": "Visitors now reach the last building, which is the one with the furnace."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "text": "The label guide fits on two pages, and curators use it for every new show."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "0.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "muted",
+                    "fontSize": "small",
+                    "text": "Next case study"
+                  }
+                },
+                {
+                  "type": "button",
+                  "props": {
+                    "fontSize": "huge",
+                    "page": "riverside-hall",
+                    "style": "text",
+                    "text": "Riverside Hall"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "about",
+      "slug": "about",
+      "title": "About",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "The people and principles behind Fieldwork, a small strategy and design studio."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "About"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.75rem",
+                            "level": "1",
+                            "maxWidth": "64rem",
+                            "text": "Six people who like a good sign."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.75rem",
+                            "maxWidth": "40rem",
+                            "text": "Fieldwork started in 2014 at a kitchen table with a badly signposted hospital and the wish to fix it."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Visitor photographing a stone facade",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/visitor.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "What we believe"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "maxWidth": "44rem",
+                            "text": "Public places belong to everybody, so the words on them should too."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "marginTop": "1.25rem",
+                            "maxWidth": "40rem",
+                            "text": "We keep the studio small on purpose. We do not pitch free designs, we do not work on more than five projects at once, and we say so when somebody else would be a better fit."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "mist",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "The team"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "0px",
+                    "layout": "stack"
+                  },
+                  "children": [
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1.5rem",
+                        "paddingY": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "34%"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Amara Osei"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "26%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Strategy director"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "40%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Runs the site visits. Previously ran a theatre box office."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1.5rem",
+                        "paddingY": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "34%"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Jonas Lind"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "26%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Design director"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "40%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Draws letters and argues about arrows."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1.5rem",
+                        "paddingY": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "34%"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Priya Raman"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "26%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Writer"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "40%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Cuts everything by half, then by half again."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1.5rem",
+                        "paddingY": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "34%"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Callum Reid"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "26%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Developer"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "40%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Builds sites that load on the train."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1.5rem",
+                        "paddingY": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "34%"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Lena Fischer"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "26%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Producer"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "40%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "The reason projects end when we said they would."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "columns",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "1.5rem",
+                        "paddingY": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "34%"
+                          },
+                          "children": [
+                            {
+                              "type": "heading",
+                              "props": {
+                                "level": "3",
+                                "text": "Sam Whitlock"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "26%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "text": "Designer"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "column",
+                          "props": {
+                            "width": "40%"
+                          },
+                          "children": [
+                            {
+                              "type": "paragraph",
+                              "props": {
+                                "color": "muted",
+                                "text": "Makes the full-size mock-ups and carries them up the ladder."
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "lime",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "fontSize": "display",
+                    "fontSize@desktop": "5rem",
+                    "fontSize@tablet": "3.5rem",
+                    "letterSpacing": "-0.04em",
+                    "level": "2",
+                    "lineHeight": "1",
+                    "maxWidth": "58rem",
+                    "text": "Bring us the thing that is hard to explain."
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "alignItems": "end",
+                    "gap": "2rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "paragraph",
+                      "props": {
+                        "fontSize": "lead",
+                        "lineHeight": "1.45",
+                        "maxWidth": "32rem",
+                        "text": "We start with a free one-hour call and send you written notes afterwards, whether or not we work together."
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "props": {
+                        "background": "ink",
+                        "color": "paper",
+                        "page": "contact",
+                        "text": "Tell us about it"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "contact",
+      "slug": "contact",
+      "title": "Contact",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "How to reach the Fieldwork studio."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Contact"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize@desktop": "4.75rem",
+                            "level": "1",
+                            "maxWidth": "64rem",
+                            "text": "Tell us what is not working."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "lead",
+                            "lineHeight": "1.45",
+                            "marginTop": "1.75rem",
+                            "maxWidth": "40rem",
+                            "text": "A few lines are enough. Amara or Jonas will reply within two working days."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "25%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "muted",
+                            "fontSize": "small",
+                            "text": "Start here"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "75%"
+                      },
+                      "children": [
+                        {
+                          "type": "button",
+                          "props": {
+                            "fontSize": "huge",
+                            "style": "text",
+                            "text": "hello@example.com",
+                            "url": "mailto:hello@example.com"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "2rem",
+                            "gridMinCardWidth": "220",
+                            "layout": "adaptive-grid",
+                            "marginTop": "3.5rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingTop": "1rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Studio"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "marginTop": "0.5rem",
+                                    "rich": "4 Example Yard<br>London SE1 0AA",
+                                    "text": "4 Example Yard\nLondon SE1 0AA"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingTop": "1rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Phone"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "marginTop": "0.5rem",
+                                    "text": "020 7946 0160"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingTop": "1rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "heading",
+                                  "props": {
+                                    "level": "3",
+                                    "text": "Work with us"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "marginTop": "0.5rem",
+                                    "text": "We take one paid trainee every spring."
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "mist",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "3",
+                    "text": "Helpful things to include"
+                  }
+                },
+                {
+                  "type": "list",
+                  "props": {
+                    "marker": "check"
+                  },
+                  "children": [
+                    {
+                      "type": "list-item",
+                      "props": {
+                        "text": "What the place is and who runs it"
+                      }
+                    },
+                    {
+                      "type": "list-item",
+                      "props": {
+                        "text": "What you have tried already"
+                      }
+                    },
+                    {
+                      "type": "list-item",
+                      "props": {
+                        "text": "Any date that cannot move"
+                      }
+                    },
+                    {
+                      "type": "list-item",
+                      "props": {
+                        "text": "A budget range, even a wide one"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "slug": "privacy",
+      "title": "Privacy",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "This page is a starting point. Replace it with a notice that matches how your organisation really uses personal information, and have it checked."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "What we keep"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "When you write to us we keep your name, your contact details and your message so that we can reply."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "How long we keep it"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "We delete enquiries that do not become projects after twelve months."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Your choices"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "You can ask to see, correct or delete what we hold. Write to hello@example.com."
+          }
+        }
+      ],
+      "seo": {
+        "noIndex": true
+      }
+    }
   ],
   "menus": [
-    { "id": "main", "name": "Main navigation", "items": [
-      { "label": "Home", "page": "home" },
-      { "label": "About", "page": "about" },
-      { "label": "Contact", "page": "contact" }
-    ] }
-  ]
+    {
+      "id": "main",
+      "name": "Main menu",
+      "items": [
+        {
+          "label": "Work",
+          "page": "work"
+        },
+        {
+          "label": "Services",
+          "page": "services"
+        },
+        {
+          "label": "About",
+          "page": "about"
+        },
+        {
+          "label": "Contact",
+          "page": "contact"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer menu",
+      "items": [
+        {
+          "label": "Work",
+          "page": "work"
+        },
+        {
+          "label": "Services",
+          "page": "services"
+        },
+        {
+          "label": "About",
+          "page": "about"
+        },
+        {
+          "label": "Contact",
+          "page": "contact"
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "name": "Legal",
+      "items": [
+        {
+          "label": "Privacy",
+          "page": "privacy"
+        }
+      ]
+    }
+  ],
+  "site": {
+    "language": "en",
+    "icon": "assets/mark.svg"
+  }
 }

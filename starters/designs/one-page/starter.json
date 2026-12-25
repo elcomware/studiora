@@ -1,0 +1,18 @@
+{
+  "order": 90,
+  "name": "One page",
+  "category": "Bare start",
+  "bare": true,
+  "description": "Plain sections in black, white and grey on one page: offer, about, questions and contact.",
+  "translations": {
+    "fr": {
+      "name": "Page unique",
+      "category": "Base simple",
+      "description": "Des sections sobres en noir, blanc et gris sur une seule page : offre, présentation, questions et contact."
+    }
+  },
+  "pages": 1,
+  "languages": [
+    "en"
+  ]
+}

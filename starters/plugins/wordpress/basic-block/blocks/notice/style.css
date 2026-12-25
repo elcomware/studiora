@@ -1,0 +1,31 @@
+/* The colour of the line comes from the tone. Text and background colours,
+   spacing and font size are set in the block's own settings. */
+.wp-block-studiora-starter-notice {
+	--notice-line: #2f5f8f;
+	box-sizing: border-box;
+	padding: 1rem 1.25rem;
+	border: 1px solid;
+	border-color: color-mix(in srgb, currentcolor 20%, transparent);
+	border-inline-start: 4px solid var(--notice-line);
+}
+
+.wp-block-studiora-starter-notice.is-success {
+	--notice-line: #2f7a4d;
+}
+
+.wp-block-studiora-starter-notice.is-warning {
+	--notice-line: #a65b00;
+}
+
+.wp-block-studiora-starter-notice__heading {
+	margin: 0 0 0.35em;
+	font-weight: 700;
+}
+
+.wp-block-studiora-starter-notice__content > :first-child {
+	margin-block-start: 0;
+}
+
+.wp-block-studiora-starter-notice__content > :last-child {
+	margin-block-end: 0;
+}

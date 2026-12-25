@@ -46,7 +46,7 @@ func (r *renderer) siteLogo(n design.Node, m, sc string) {
 }
 
 func (r *renderer) siteTagline(n design.Node, m, sc string) {
-	r.w("<p%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, esc(r.doc.Meta.Description))
+	r.w("<p%s%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, r.writable("site:tagline"), esc(r.doc.Meta.Description))
 }
 
 func (r *renderer) copyright(n design.Node, m, sc string) {
@@ -109,7 +109,7 @@ func socialGlyph(service string) string {
 		`" fill="currentColor">` + esc(text) + `</text></svg>`
 }
 
-const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`
+const menuGlyph = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg>`
 
 // menu renders a navigation menu. overlay "mobile" (the default) shows the
 // links in a row from 600px and behind a toggle button below; "tablet"
@@ -148,12 +148,12 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.topMenu(menu.Items, "", click, mega)
+		r.topMenu(menu.ID, menu.Items, "", click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
-		r.topMenu(menu.Items, n.Prop("itemGap"), click, mega)
+		r.topMenu(menu.ID, menu.Items, n.Prop("itemGap"), click, mega)
 		r.w("</div>")
 	}
 	r.w("</nav>")

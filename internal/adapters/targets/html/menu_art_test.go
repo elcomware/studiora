@@ -27,7 +27,7 @@ func TestMenuArtworkIsOptionalAndDecorativeInCanvasAndStatic(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			body = canvas.Body
+			body = withoutWritable(canvas.Body)
 		}
 		for _, want := range []string{
 			`aria-hidden="true" focusable="false"`,

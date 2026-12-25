@@ -13,7 +13,7 @@ const copy = {
     starters: "Choose a starter", subtitle: "Complete websites. Every page stays editable.",
     resume: (name: string) => `Continue ${name}`, preview: "Preview", previewHint: "The home page you start from.",
     allStarters: (count: string) => `See all ${count} starters`,
-    bare: "Or build from nothing:", blank: "Blank page", loadError: "Couldn’t load the starters.", opening: "Opening…",
+    bare: "Or start with less:", loadError: "Couldn’t load the starters.", opening: "Opening…",
   },
   fr: {
     desk: "ESPACE DE CRÉATION WEB", title: "Bienvenue dans Studiora",
@@ -21,7 +21,7 @@ const copy = {
     starters: "Choisir un modèle", subtitle: "Des sites complets, modifiables page par page.",
     resume: (name: string) => `Reprendre ${name}`, preview: "Aperçu", previewHint: "La page d’accueil dont vous partez.",
     allStarters: (count: string) => `Voir les ${count} modèles`,
-    bare: "Ou partez de zéro :", blank: "Page vierge", loadError: "Impossible de charger les modèles.", opening: "Ouverture…",
+    bare: "Ou partez de presque rien :", loadError: "Impossible de charger les modèles.", opening: "Ouverture…",
   },
 };
 
@@ -33,7 +33,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
 }) {
   const { locale, text, number } = useText();
   const words = copy[locale];
-  const { starters, failed, retry } = useStarters();
+  const { starters, bare, failed, retry } = useStarters();
   const [selected, setSelected] = useState("");
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
@@ -68,7 +68,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
       <section className="launcher-starters" aria-labelledby="launcher-starters-title">
         <div className="desk-section-title">
           <div><h2 id="launcher-starters-title">{words.starters}</h2><p>{words.subtitle}</p></div>
-          {!!starters?.length && <button type="button" className="link" onClick={onStarters}>{words.allStarters(number.format(starters.length))}</button>}
+          {!!starters?.length && <button type="button" className="link" onClick={onStarters}>{words.allStarters(number.format(starters.length + (bare?.length ?? 0)))}</button>}
         </div>
         {failed ? <p><span role="alert">{words.loadError}</span>{" "}
           <button type="button" className="link" onClick={retry}>{text("wizard.retry")}</button></p>
@@ -80,8 +80,8 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
                 <strong>{name}</strong>
               </button>)}
           </div>}
-        <p className="launcher-bare"><span>{words.bare}</span>
-          <button type="button" onClick={() => onStart("blank")}><Icon name="new" size={15} />{words.blank}</button></p>
+        {!!bare?.length && <p className="launcher-bare"><span>{words.bare}</span>
+          {bare.map(({ id, name }) => <button type="button" key={id} onClick={() => onStart(id)}>{name}</button>)}</p>}
       </section>
       {starter && <section className="launcher-preview" aria-labelledby="launcher-preview-title">
         <div className="desk-section-title">

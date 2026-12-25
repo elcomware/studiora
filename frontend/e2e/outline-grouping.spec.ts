@@ -75,7 +75,9 @@ test("groups the exact Structure range, changes layout only by choice and keeps 
   await expect(canvas.locator("#grouping-heading + #grouping-copy + #grouping-neighbor")).toBeVisible();
   await expect(first).toBeFocused();
 
+  // The heading is selected already, so a click writes in it; Escape ends that.
   await canvas.locator("#grouping-heading").click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Control+g");
   await expect(first).toHaveAccessibleName("Group");
   await page.keyboard.press("Control+Shift+g");
