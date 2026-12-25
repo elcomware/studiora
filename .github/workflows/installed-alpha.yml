@@ -234,7 +234,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_COMMIT"
-          go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+          # The hosted Macs drop module downloads now and then.
+          for try in 1 2 3; do
+            go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0 && go mod download && break
+            test "$try" != 3
+          done
           wails3 task darwin:package:dmg:universal
       - name: Install from the disk image, edit, close and reopen
         run: |
@@ -289,6 +293,7 @@ jobs:
       - name: Unit tests of finding and stopping Node.js on this system
         run: go test -count=1 ./internal/adapters/targets/wordpress/playground
       - name: Boot a real WordPress preview with Node.js
+        if: ${{ !cancelled() }}
         shell: bash
         run: |
           set -euo pipefail

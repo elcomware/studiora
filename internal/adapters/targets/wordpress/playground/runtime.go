@@ -241,7 +241,7 @@ func (r *Runtime) Preflight(ctx context.Context, spec ports.SiteSpec) (ports.Liv
 		if forced != EngineDocker {
 			tools = append(tools, fmt.Sprintf("Node.js %d.%d.%d+", MinNode[0], MinNode[1], MinNode[2]))
 		}
-		if forced != EngineNode && thisHost().dockerRuns() {
+		if forced == EngineDocker || forced == "" && thisHost().dockerRuns() {
 			tools = append(tools, "Docker")
 		}
 		return ports.LivePreparation{}, &ports.LiveProblem{Code: ports.LiveRuntimeRequired, Err: err, Tools: tools}
