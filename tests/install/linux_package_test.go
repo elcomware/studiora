@@ -83,3 +83,24 @@ func TestLinuxLauncherMatchesTheWindow(t *testing.T) {
 		}
 	}
 }
+
+// The packages must name the licence of the repository and carry its text.
+func TestLinuxPackagesCarryTheLicence(t *testing.T) {
+	text := read(t, "LICENSE")
+	for _, want := range []string{"GNU AFFERO GENERAL PUBLIC LICENSE", "Version 3, 19 November 2007"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("LICENSE lacks %q", want)
+		}
+	}
+	for _, path := range []string{"build/linux/nfpm/nfpm.yaml", "build/linux/nfpm-older/nfpm.yaml"} {
+		config := read(t, path)
+		for _, want := range []string{
+			"\nlicense: \"AGPL-3.0-only\"\n",
+			"  - src: \"./LICENSE\"\n    dst: \"/usr/share/doc/studiora/LICENSE\"\n",
+		} {
+			if !strings.Contains(config, want) {
+				t.Errorf("%s lacks:\n%s", path, want)
+			}
+		}
+	}
+}
