@@ -14,13 +14,31 @@ export function updateCanvas(doc: Document, markup: CanvasMarkup, editing = fals
   template.innerHTML = markup.body;
   // Keep children selectable while authoring. The saved markup and
   // read-only canvas still honor the disclosure’s authored default.
-  if (editing) template.content.querySelectorAll("details[data-studiora]").forEach(el => el.setAttribute("open", ""));
+  if (editing) template.content.querySelectorAll("details[data-studiora]:not([open])").forEach(el => {
+    el.setAttribute("open", "");
+    el.setAttribute("data-studiora-shut", "");
+  });
   const retainMedia = !!doc.body.querySelector(mediaSelector) && !!template.content.querySelector(mediaSelector);
   syncChildren(doc.body, template.content, retainMedia);
   if (doc.body.className !== markup.class) doc.body.className = markup.class;
   if (doc.documentElement.lang !== markup.language) doc.documentElement.lang = markup.language;
   setStyle(doc, "canvas-style", markup.css);
   setStyle(doc, "canvas-custom", markup.customCss);
+}
+
+/** An expandable section that starts closed and floats over the page would hide
+ * what is under it, so it opens only while it, or something in it, is selected. */
+export function settleDisclosures(doc: Document, selected: string) {
+  const chosen = selected ? doc.querySelector(`[data-studiora="${CSS.escape(selected)}"]`) : null;
+  doc.querySelectorAll("details[data-studiora-shut]").forEach((el) => {
+    el.toggleAttribute("open", el.contains(chosen) || !floats(el));
+  });
+}
+
+function floats(el: Element | null): boolean {
+  for (; el; el = el.parentElement)
+    if (/^(absolute|fixed)$/.test(el.ownerDocument.defaultView?.getComputedStyle(el).position ?? "")) return true;
+  return false;
 }
 
 function setStyle(doc: Document, id: string, text: string) {

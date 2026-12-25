@@ -28,6 +28,27 @@ test("edits expandable content in the canvas but preserves the native published 
   await page.reload();
   await expect(details.getByText("Ships in two days.")).toBeVisible();
   await details.locator("summary").click();
+
+  // Floating over the page, it covers other content only while it is edited.
+  const body = details.getByText("Ships in two days.");
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByText("Positioning", { exact: true }).click();
+  await inspector.getByLabel("Position", { exact: true }).selectOption("absolute");
+  await expect(details).toHaveCSS("position", "absolute");
+  await expect(body).toBeVisible();
+  await canvas.locator("h1").first().click();
+  await expect(body).toBeHidden();
+  await details.locator("summary").click();
+  await body.click();
+  await expect(body).toHaveAttribute("data-studiora-selected", "");
+  await expect(body).toBeVisible();
+  await details.locator("summary").click();
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByLabel("Position", { exact: true }).selectOption("");
+  await canvas.locator("h1").first().click();
+  await expect(body).toBeVisible();
+  await details.locator("summary").click();
+  await inspector.getByRole("tab", { name: "Content", exact: true }).click();
   await inspector.getByRole("combobox", { name: "Default state on the site" }).selectOption("true");
   await source.click();
   await expect(page.getByRole("textbox", { name: "Element HTML" })).toHaveValue(/<details[^>]*\sopen=/);
