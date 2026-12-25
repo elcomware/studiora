@@ -72,24 +72,32 @@ test("draws only the project pictures near the view", async ({ page }) => {
   await expect(page.locator(".desk-project-card").first().locator("iframe")).toHaveCount(0);
 });
 
-test("lays Home out as a full-width banner, the layouts beside a preview, then recent work", async ({ page }) => {
+const hidden = (page: Page) => page.locator("main").evaluate((main) => [main.scrollWidth - main.clientWidth, main.scrollHeight - main.clientHeight]);
+
+test("fits Home in the window: a full-width banner, then the starters beside a preview", async ({ page }) => {
   await create(page, "Layout proof", "Portfolio");
   await page.getByRole("button", { name: "← Projects" }).click();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   const box = async (name: string) => (await page.getByRole("region", { name, exact: true }).boundingBox())!;
-  for (const [width, height] of [[1920, 1080], [1440, 900], [1024, 640]]) {
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 700], [1280, 720], [1024, 640]]) {
     await page.setViewportSize({ width, height });
     const main = (await page.locator("main").boundingBox())!;
-    const inner = await page.locator("main").evaluate((element) => element.clientWidth);
     const hero = (await page.locator(".launcher-hero").boundingBox())!;
-    expect([hero.x, hero.y, hero.width], `banner at ${width}`).toEqual([main.x, main.y, inner]);
-    const [layouts, preview, recent] = [await box("Choose a starter"), await box("Preview"), await box("Recently opened")];
+    expect([hero.x, hero.y, hero.width], `banner at ${width}`).toEqual([main.x, main.y, main.width]);
+    const [layouts, preview] = [await box("Choose a starter"), await box("Preview")];
     expect(layouts.y).toBeGreaterThan(hero.y + hero.height);
     expect(Math.abs(layouts.y - preview.y)).toBeLessThan(1);
     expect(layouts.x + layouts.width).toBeLessThan(preview.x);
-    expect(recent.y).toBeGreaterThan(Math.max(layouts.y + layouts.height, preview.y + preview.height));
     const rows = await page.locator(".launcher-starter").evaluateAll((cards) => new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top))).size);
     expect(rows, `layout rows at ${width}`).toBe(2);
+    expect(await hidden(page), `nothing to scroll at ${width}x${height}`).toEqual([0, 0]);
+  }
+  await page.getByRole("button", { name: "Blank page", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Blank", exact: true })).toBeChecked();
+  for (const [width, height] of [[1920, 1080], [1440, 900], [1366, 700], [1024, 640]]) {
+    await page.setViewportSize({ width, height });
+    expect(await hidden(page), `New project at ${width}x${height}`).toEqual([0, 0]);
+    await expect(page.getByRole("button", { name: "Create and open editor", exact: true })).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -107,7 +115,7 @@ test("finds and uses a starter from the sidebar", async ({ page }) => {
   await expect(details.getByRole("heading", { name: "Restaurant" })).toBeVisible();
   await expect(details.getByText("4 pages · English")).toBeVisible();
   await details.getByRole("button", { name: "Use this starter" }).press("Enter");
-  await expect(page.getByLabel("Starting point", { exact: true })).toHaveValue("restaurant");
+  await expect(page.getByRole("radio", { name: "Restaurant", exact: true })).toBeChecked();
 });
 
 test("keeps Home and the gallery in shape with many large starters", async ({ page }) => {
@@ -131,7 +139,7 @@ test("keeps Home and the gallery in shape with many large starters", async ({ pa
       const [grid, preview] = [(await page.locator(".launcher-starter-grid").boundingBox())!, (await page.locator(".starter-preview").boundingBox())!];
       expect(Math.abs(grid.y - preview.y), `level at ${width}`).toBeLessThan(2);
     }
-    expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth), `Home at ${width}`).toBe(0);
+    expect((await hidden(page)).slice(0, width > 760 ? 2 : 1), `Home at ${width}`).toEqual(width > 760 ? [0, 0] : [0]);
     await all.click();
     await expect(page.locator(".desk-starter-card")).toHaveCount(13);
     await page.locator(".desk-starter-card").nth(8).click();
@@ -174,9 +182,9 @@ test("changes language and preferences without opening a project", async ({ page
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const view of ["Accueil", "Mes projets", "Modèles"]) {
+  for (const view of ["Accueil", "Mes projets", "Modèles", "Nouveau projet"]) {
     await page.getByRole("button", { name: view, exact: true }).click();
-    await expect(page.locator(".project-cover[data-drawn], .desk-starter-details img").first()).toBeVisible();
+    await expect(page.locator(".project-cover[data-drawn], .desk-starter-details img, .launcher-preview img, .setup-window").first()).toBeVisible();
     await page.evaluate(axe.source);
     const problems = await page.evaluate(async () => {
       const { axe } = window as typeof window & { axe: { run: (context: unknown, options: unknown) => Promise<{ violations: { id: string }[] }> } };

@@ -38,3 +38,9 @@ export function canCreateProject(draft: WizardState): boolean {
   const name = draft.name.trim();
   return name.length > 0 && name.length <= 80 && !!(draft.parentDir.trim() && draft.target && draft.starterId);
 }
+
+// Most people keep their projects together, so the folder that holds the last
+// one is the first suggestion. Empty when there is nothing above it.
+export function folderOf(dir = ""): string {
+  return /^(.*[^\\/:])[\\/]+[^\\/]+[\\/]*$/.exec(dir)?.[1] ?? "";
+}
