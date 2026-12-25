@@ -46,6 +46,11 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - **Pages** can be duplicated, also as the version in another site language. A
   page can take its own copy of the layout, header and footer, and the Structure
   panel shows the header and footer of the open page.
+- **The page outline** names each row (page, shop page, article layout, header,
+  footer or shared area) and its languages, and filters by both. **Add page** asks
+  for the type and language and can start as the version of another page.
+  Articles themselves are still written in the CMS
+  (`frontend/e2e/outline-types.spec.ts`, Chromium).
 - **Number fields** keep a value a design cannot store, say what to type instead
   and take typed degree signs, so one slip no longer stops saving.
 - **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip

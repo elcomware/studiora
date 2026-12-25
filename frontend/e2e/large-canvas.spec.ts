@@ -38,6 +38,8 @@ for (const size of [300, 1000]) {
     } else {
       const rows = page.locator(".editor-outline-pages").getByRole("listitem");
       expect(await rows.count(), "only the visible outline window should have DOM rows").toBeLessThan(40);
+      // The header and footer follow the pages; this checks the page rows.
+      await page.getByRole("combobox", { name: "Filter by type" }).selectOption("page");
       const list = page.locator(".editor-outline-pages").getByRole("list");
       const current = list.getByRole("button", { name: "Home", exact: true });
       await current.focus();

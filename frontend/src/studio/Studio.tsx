@@ -4,7 +4,7 @@ import type { PairPlan } from "./columnPairResize";
 import type { ColumnWidthMode, ColumnWidthRequest } from "./ColumnDistributionDialog";
 import { changeListLevel, nudgeListItem } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { askConfirm, askText } from "../dialogs";
+import { askConfirm } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
@@ -21,7 +21,8 @@ import { moveWorkspaceFocus } from "./workspaceFocus";
 import { useRovingButtons } from "./rovingButtons";
 import { sameMeasurement, type RenderedElement } from "./measurements";
 import {
-  addPage,
+  alternateLanguage,
+  primaryLanguage,
   duplicate,
   getNode,
   insert,
@@ -50,7 +51,8 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Icon, type IconName } from "./icons";
 import { ready } from "./ready";
-import { OutlineSearch, PageOutline } from "./Outline";
+import { noOutlineFilter, OutlineSearch, PageOutline, type OutlineFilter } from "./Outline";
+import { isPageItem, openItemKey, outlineItems, outlineLanguages, pageShowing, type OutlineItem } from "./outlineItems";
 import { useLive, type LiveProblem } from "./live";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
 import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
@@ -68,6 +70,7 @@ import { containerPlacement } from "./containerPlacement";
 import { studioTabs, type Panel } from "./tabs";
 import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSelection, setImageTextContinuation } from "./imageTextModel";
 
+const AddPageDialog = lazy(() => import("./AddPageDialog"));
 const NodeOutline = lazy(() => import("./NodeOutline"));
 const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
 const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineHelp })));
@@ -241,7 +244,8 @@ export function Studio(props: StudioProps) {
     setShowInspector(true);
   }, []);
 
-  const [pageFilter, setPageFilter] = useState("");
+  const [pageFilter, setPageFilter] = useState<OutlineFilter>(noOutlineFilter);
+  const [addingPage, setAddingPage] = useState(false);
   const [elementSearch, setElementSearch] = useState({ pageId: "", value: "" });
   // Rulers, guides and grid: switched on and off from the bottom bar, kept per
   // project on this computer (they are a working aid, not part of the design).
@@ -1206,25 +1210,38 @@ export function Studio(props: StudioProps) {
     ] },
   ], [canvasFocus, device, page, showPages, showInspector, previousPanels, view, rtlPreview, text, showOutline, showProperties, toggleCanvasView, toggleCanvasFocus, toggleCanvasRTL, clearCanvasGuides, toggleLayoutGuide]);
 
-  const selectOutlinePage = useCallback((id: string) => {
-    setPageId(id);
+  const outlineRowsShown = useMemo(() => doc ? outlineItems(doc) : [], [doc]);
+  const outlineLanguagesShown = useMemo(() => doc ? outlineLanguages(doc, locale) : [], [doc, locale]);
+  const openPageId = page?.id;
+  const openOutlineItem = useCallback((item: OutlineItem) => {
+    if (isPageItem(item)) {
+      setPageId(item.id);
+      setPostViewState("");
+      setSelected("");
+      return;
+    }
+    if (item.kind === "article") {
+      setPostViewState(item.id as PostView);
+      setSelected("");
+      return;
+    }
+    // A shared part is designed on a page that shows it.
+    const shown = docRef.current && pageShowing(docRef.current, item.id, openPageId);
+    if (shown) setPageId(shown);
     setPostViewState("");
-    setSelected("");
-  }, [setSelected]);
+    setSelected(`part:${item.id}/0`);
+  }, [openPageId, setSelected]);
 
   const openPage = useCallback((next: { doc: Doc; id: string }) => {
     edit(next.doc, "");
-    setPageFilter("");
+    // Keep a language filter that still shows the new page.
+    const added = next.doc.pages?.find((item) => item.id === next.id);
+    setPageFilter((filter) => ({ ...noOutlineFilter,
+      language: added && filter.language === (alternateLanguage(next.doc, added) || primaryLanguage(next.doc)) ? filter.language : "" }));
     setPageId(next.id);
     setPostViewState("");
   }, [edit]);
-  const createPage = useCallback(async () => {
-    if (!docRef.current) return;
-    const title = await askText(text("studio.pageTitle"), "", text("studio.addPage"));
-    const latest = docRef.current;
-    if (!title || !latest) return;
-    openPage(addPage(latest, title));
-  }, [openPage, text]);
+  const createPage = useCallback(() => { if (docRef.current) setAddingPage(true); }, []);
 
   const [listStyleRequest, setListStyleRequest] = useState<{ path: string; original: DNode; selected: string } | null>(null);
   const openListStyles = useCallback((path: string) => {
@@ -1578,11 +1595,12 @@ export function Studio(props: StudioProps) {
               </button>
             </div>
             <PageOutline
-              pages={doc.pages}
-              activeId={page?.id}
+              items={outlineRowsShown}
+              languages={outlineLanguagesShown}
+              activeKey={openItemKey(doc, page?.id, postView)}
               filter={pageFilter}
-              onFind={setPageFilter}
-              onPage={selectOutlinePage}
+              onFilter={setPageFilter}
+              onOpen={openOutlineItem}
               onAdd={createPage}
             />
             {page && !postView && !canvasFocus && showPages && <Suspense fallback={null}><OutlineSplitter /></Suspense>}
@@ -2171,6 +2189,12 @@ export function Studio(props: StudioProps) {
         </Suspense>}
         {prefsOpen && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <PrefsDialog onClose={() => setPrefsOpen(false)} />
+        </Suspense>}
+        {addingPage && doc && <Suspense fallback={null}>
+          <AddPageDialog doc={doc} latest={() => docRef.current} language={pageFilter.language}
+            onPage={openPage} onArticles={(next) => { edit(next, ""); setPageFilter(noOutlineFilter); setPostViewState("archive"); }}
+            onLanguages={() => { setAddingPage(false); setTool({ panel: "site", focusId: "content-language-tag" }); }}
+            onClose={() => setAddingPage(false)} />
         </Suspense>}
         {libraryOpen && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>

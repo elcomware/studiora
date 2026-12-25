@@ -290,3 +290,17 @@
 .outline-regions { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 2px 4px; flex: none; }
 .outline-regions button { padding: 2px 8px; font-size: 12px; }
 .outline-regions button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+/* The outline says what each row is, so the list can be narrowed by it. */
+.outline-page-toolbar { flex-wrap: wrap; }
+.outline-page-toolbar > .page-find { flex: 1 1 0; inline-size: 0; }
+.outline-page-filters { display: flex; flex: 1 0 100%; gap: 4px; min-inline-size: 0; }
+.outline-page-filters select { flex: 1 1 0; min-inline-size: 0; font: inherit; font-size: 11px; padding: 2px 4px; text-overflow: ellipsis; }
+.outline-row-card > .outline-page-meta { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; column-gap: 5px; }
+.outline-page-meta > span { flex: none; }
+.outline-page-meta > span + span { padding-inline-start: 5px; }
+.outline-page-meta > .outline-page-language { flex: 0 1 auto; min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; }
+
+.add-page-dialog h2 { margin: 0 0 12px; font-size: 15px; }
+.add-page-dialog .field { display: grid; gap: 4px; margin: 0 0 12px; }
+.add-page-dialog select { font: inherit; inline-size: 100%; padding: 4px 6px; }
