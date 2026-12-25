@@ -256,7 +256,6 @@ export const english = {
   "studio.redo": "Redo",
   "studio.undoTip": "Undo (Ctrl+Z)",
   "studio.redoTip": "Redo (Ctrl+Y)",
-  "studio.homeCMSHint": "Home CMS: live preview and default export",
   "studio.nameSection": "Name this section",
   "studio.section": "Section",
   "studio.saveLibrary": "Save to library",

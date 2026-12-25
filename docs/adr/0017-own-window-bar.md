@@ -17,7 +17,8 @@ The desktop still owns the window. The bar only asks for what a title bar asks:
   to the desktop with the pointer's real position, because Wails' own drag
   remembers an old one on X11 and the window jumps.
 - Windows: `Frameless` keeps the shadow and snapping, and `app-region` makes
-  the bar a real title bar.
+  the bar a real title bar. A window larger than its screen starts maximised, so
+  the bar is never off the screen.
 - Closing goes through the same close gate as before, so unsaved work is saved.
 
 A modal dialog makes the rest of the page inert, so each dialog carries a strip

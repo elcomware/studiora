@@ -63,12 +63,15 @@ test("in Studio the project bar is the window bar, also under an open dialog", a
   await expect(page.locator(".studio-project-bar")).toBeVisible();
   expect(await strip(page)).toEqual({ top: 0, left: 0, width: 1024, height: 36 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(640);
-  // The saved status and the CMS never slide under the window buttons.
+  // The saved status never slides under the window buttons.
   const overlap = () => page.evaluate(() => {
     const buttons = document.querySelector("#root > .window-buttons")!.getBoundingClientRect();
     return [...document.querySelectorAll(".project-save-state > *")].filter((part) => part.getBoundingClientRect().right > buttons.left).length;
   });
   expect(await overlap()).toBe(0);
+
+  // A project exports to any CMS, so the bar names none (File > Project info does).
+  await expect(page.locator(".studio-project-bar")).not.toContainText("WordPress");
 
   // A button in the bar is a button, not a handle.
   const undo = (await page.locator(".project-editing-actions button").last().boundingBox())!;

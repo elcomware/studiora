@@ -51,6 +51,13 @@
 .modal .window-buttons button.window-close:active, .window-buttons .window-close:active { background: #a42317; color: #fff; }
 [data-window-inactive] :is(.window-bar img, .window-mark, .window-button, .project-identity) { opacity: .55; }
 
+/* Windows sizes the window from its top edge only where no title bar is. */
+.window-edge { display: none; }
+[data-window-bar="windows"]:not([data-window-maximised]) .window-edge {
+  display: block; position: fixed; inset: 0 0 auto; z-index: 61; block-size: 5px;
+  app-region: no-drag; --window-area: none; --wails-draggable: no-drag;
+}
+
 /* Over a dialog's shade: the same strip, still able to move the window. */
 .window-bar-modal { position: fixed; inset: 0 0 auto; block-size: var(--window-bar); }
 [data-window-bar] .modal.managed-dialog { inset-block-start: var(--window-bar); }

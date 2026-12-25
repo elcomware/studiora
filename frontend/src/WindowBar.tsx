@@ -42,6 +42,7 @@ function useMaximised() {
 function WindowButtons() {
   const { text } = useText();
   const maximised = useMaximised();
+  useEffect(() => { document.documentElement.toggleAttribute("data-window-maximised", maximised); }, [maximised]);
   const size = text(maximised ? "window.restore" : "window.maximise");
   const button = (name: string, label: string, run: () => Promise<unknown>, path: string) =>
     <button type="button" className={`window-button window-${name}`} tabIndex={-1} aria-label={label} title={label}
@@ -106,11 +107,13 @@ export function WindowBar() {
       window.removeEventListener("blur", focus);
     };
   }, [own]);
-  if (!own) return null;
-  return <>
-    <div className="window-bar"><img src={brandLogo} alt="Studiora" height={18} /></div>
-    <WindowButtons />
-  </>;
+  return own ? <div className="window-bar"><img src={brandLogo} alt="Studiora" height={18} /></div> : null;
+}
+
+// After the app in the page: WebView2 adds up the title-bar areas in page
+// order, so the buttons and the top resize edge must come after Studio's bar.
+export function WindowControls() {
+  return useWindowBar() ? <><WindowButtons /><div className="window-edge" /></> : null;
 }
 
 // An open dialog makes everything outside it inert, but the window must still

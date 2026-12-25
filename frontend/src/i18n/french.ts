@@ -262,7 +262,6 @@ export const french: Record<Message, string> = {
   "studio.redo": "Rétablir",
   "studio.undoTip": "Annuler (Ctrl+Z)",
   "studio.redoTip": "Rétablir (Ctrl+Y)",
-  "studio.homeCMSHint": "CMS principal : aperçu en direct et export par défaut",
   "studio.nameSection": "Nommer cette section",
   "studio.section": "Section",
   "studio.saveLibrary": "Enregistrer dans la bibliothèque",
