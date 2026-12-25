@@ -11,7 +11,7 @@
     ],
     "fonts": [
       { "slug": "body", "name": "System", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" },
-      { "slug": "heading", "name": "Headings", "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif" }
+      { "slug": "heading", "name": "Serif", "stack": "Georgia, 'Times New Roman', serif" }
     ],
     "fontSizes": [
       { "slug": "small", "name": "Small", "value": "0.9375rem" },
@@ -23,9 +23,8 @@
     "wideWidth": "1200px",
     "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" },
     "elements": {
-      "heading": { "fontWeight": "600" },
-      "h1": { "fontSize": "huge", "fontSize@tablet": "3.5rem", "lineHeight": "1.08", "letterSpacing": "-0.03em" },
-      "h2": { "fontSize": "large", "lineHeight": "1.25", "letterSpacing": "-0.015em" },
+      "h1": { "fontWeight": "400", "fontSize": "huge", "fontSize@tablet": "3.5rem", "lineHeight": "1.08", "letterSpacing": "-0.02em" },
+      "h2": { "fontWeight": "400", "fontSize": "large", "lineHeight": "1.25", "letterSpacing": "-0.015em" },
       "button": { "background": "contrast", "color": "base", "borderWidth": "0px", "borderRadius": "4px", "padding": "0.75rem 1.25rem", "fontWeight": "600" },
       "button:hover": { "background": "accent", "color": "base" },
       "button-outline": { "color": "contrast", "borderColor": "contrast", "borderRadius": "4px", "padding": "0.75rem 1.25rem", "fontWeight": "600" },
@@ -50,12 +49,12 @@
   "templates": [
     { "id": "index", "name": "Index", "nodes": [
       { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "3rem 1.5rem 5rem" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "paddingTop": "3rem", "paddingBottom": "5rem" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
       { "type": "part", "props": { "ref": "footer" } }
     ] },
     { "id": "page", "name": "Page", "nodes": [
       { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "3rem 1.5rem 5rem" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "paddingTop": "3rem", "paddingBottom": "5rem" }, "children": [ { "type": "page-title" }, { "type": "content" } ] },
       { "type": "part", "props": { "ref": "footer" } }
     ] },
     { "id": "front-page", "name": "Front page", "nodes": [
@@ -64,7 +63,7 @@
         { "type": "heading", "props": { "level": "1", "text": "Say what you do in one line" } },
         { "type": "button", "props": { "text": "Get in touch", "page": "contact", "style": "outline" } }
       ] },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "4rem 1.5rem 5rem" }, "children": [ { "type": "content" } ] },
+      { "type": "group", "props": { "tag": "main", "layout": "constrained", "paddingTop": "4rem", "paddingBottom": "5rem" }, "children": [ { "type": "content" } ] },
       { "type": "part", "props": { "ref": "footer" } }
     ] }
   ],
