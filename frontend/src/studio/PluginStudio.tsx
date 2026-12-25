@@ -37,7 +37,7 @@ export default function PluginStudio(props: { ws: Workspace; onBack: () => void 
         <p className="muted">{text("studio.pluginRoadmap")}</p>
       </main>
       {exporting && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-        <ExportDialog dir={ws.dir} targets={ws.targets ?? []} dirty={false} onClose={() => setExporting(false)} />
+        <ExportDialog dir={ws.dir} targets={ws.targets ?? []} kind={ws.manifest.kind} dirty={false} onClose={() => setExporting(false)} />
       </Suspense>}
     </div>
   );
