@@ -2016,10 +2016,10 @@ export function Studio(props: StudioProps) {
             // Preserve the native modal and its original opener through the library handoff.
             key={tool.sectionFlow ? "section-library" : tool.panel}
             refocusClose={tool.sectionFlow}
-            stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel === "menu"}
+            stable={tool.panel === "page-settings" || tool.panel === "site" || tool.panel.startsWith("el-") || tool.panel === "menu"}
             size={["containers", "hero-patterns", "template-gallery", "section-library", "divider-gallery", "structure", "assets", "menu"].includes(tool.panel) ? "gallery" :
-              tool.panel === "page-settings" || tool.panel === "site" ? "settings" :
-              ["widths", "spacing", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
+              tool.panel === "page-settings" || tool.panel === "site" || tool.panel.startsWith("el-") ? "settings" :
+              ["widths", "page-colors", "page-background", "tagline"].includes(tool.panel) ? "compact" : "standard"}
             icon={panelIcons[tool.panel]}
             title={tool.panel === "containers" ? text(tool.columnsOnly ? "containers.titleColumns" : "containers.title") :
               tool.panel === "hero-patterns" ? text("heroes.title") :

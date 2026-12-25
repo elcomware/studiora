@@ -149,7 +149,7 @@ export function StyleFields(props: {
         <PropertySection key={sec.label}
           title={sec.message ? text(sec.message) : caption(sec.label)}
           icon={sec.icon}
-          gist={inspector && sec.props.flatMap((p) => {
+          gist={sec.props.flatMap((p) => {
             const value = values[styleKey(p.key, device)];
             return value && !["image", "video", "declarations"].includes(p.kind) ? [siteName(doc, p, value) ?? wordFor(value, locale, caption)] : [];
           }).slice(0, 3).join(", ")}
