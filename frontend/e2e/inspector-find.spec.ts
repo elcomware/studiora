@@ -9,7 +9,7 @@ test("a setting is found by name across the tabs, and changed settings can be sh
   await canvas.getByRole("heading", { name: "What we do" }).click();
   const inspector = page.locator(".inspector");
   const find = inspector.getByRole("searchbox", { name: "Find a setting" });
-  const status = inspector.getByRole("search").locator("+ [role=status]");
+  const status = inspector.locator(".inspector-body > [role=status]");
   const changed = inspector.getByRole("button", { name: "Only what is changed" });
   await inspector.getByRole("tab", { name: "Content", exact: true }).click();
 

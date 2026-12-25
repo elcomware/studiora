@@ -70,7 +70,7 @@ import {
 import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 import { backgroundMode } from "./backgroundChoice";
-import { FindSetting, Finding, FoundIn } from "./InspectorFind";
+import { Found, Finding, FoundIn } from "./InspectorFind";
 import { BackgroundChoiceFields } from "./BackgroundChoiceFields";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
@@ -466,8 +466,6 @@ export default function NodeInspector(props: {
           {i.message}
         </p>
       ))}
-      {ready.boxStyles && <FindSetting body={body} query={find} changedOnly={changedOnly}
-        onFind={({ query, changedOnly: only }) => props.onView({ ...(query === undefined ? {} : { find: query }), ...(only === undefined ? {} : { changedOnly: only }) })} />}
       {ready.boxStyles && (
         <div className="inspector-tabs" role="tablist" aria-label={text("inspector.propertyTabs")}>
           {inspectorTabs.map((item, index) => (
@@ -498,6 +496,7 @@ export default function NodeInspector(props: {
           ))}
         </div>
       )}
+      {ready.boxStyles && <Found body={body} query={find} changedOnly={changedOnly} />}
       <div
         className="inspector-pane"
         id={ready.boxStyles ? `${id}-content` : undefined}

@@ -106,6 +106,7 @@ const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog")
 const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
 const DesktopProjectHeader = lazy(() => import("./DesktopProjectHeader"));
 const PluginStudio = lazy(() => import("./PluginStudio"));
+const FindSetting = lazy(() => import("./InspectorFind"));
 const NodeInspector = lazy(() => import("./Inspector"));
 const SitePanel = lazy(() => import("./panels"));
 const PageSettings = lazy(() => import("./PageSettings"));
@@ -1851,6 +1852,9 @@ export function Studio(props: StudioProps) {
             {!canvasFocus && showInspector && <Suspense fallback={null}><InspectorResizer /></Suspense>}
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
+              {ready.boxStyles && selected && getNode(doc, selected) && <Suspense fallback={null}>
+                <FindSetting query={inspectorView.find ?? ""} changedOnly={!!inspectorView.changedOnly} onFind={updateInspectorView} />
+              </Suspense>}
               <div className="inspector-panel-actions">
                 {page && selected && getNode(canvasDesign ?? doc, selected) && (
                   <button type="button" className="rail-toggle" data-command="view-element-source"
@@ -1860,7 +1864,8 @@ export function Studio(props: StudioProps) {
                   </button>
                 )}
                 {selected && getNode(doc, selected) && (
-                  <button type="button" className="link small" onClick={() => { setSelected(""); if (["format", "editor", "table-design", "table"].includes(tab)) setTab("general"); }}>{text("inspector.clearSelection")}</button>
+                  <button type="button" className="rail-toggle" title={text("inspector.clearSelection")} aria-label={text("inspector.clearSelection")}
+                    onClick={() => { setSelected(""); if (["format", "editor", "table-design", "table"].includes(tab)) setTab("general"); }}><Icon name="deselect" size={16} /></button>
                 )}
                 <button
                   className="rail-toggle"

@@ -58,13 +58,33 @@ export function sift(root: Element, query: string, changedOnly: boolean): number
   return found;
 }
 
-/** The search line of the inspector, kept while the selection changes. */
-export function FindSetting({ body, query, changedOnly, onFind }: {
-  body: RefObject<HTMLElement>; query: string; changedOnly: boolean;
-  onFind: (next: { query?: string; changedOnly?: boolean }) => void;
+/** The search in the inspector's own bar, so that settings lose no room to it.
+ * It stays while the selection changes. */
+export default function FindSetting({ query, changedOnly, onFind }: {
+  query: string; changedOnly: boolean; onFind: (next: { find?: string; changedOnly?: boolean }) => void;
 }) {
   const copy = labels[useText().locale];
   const input = useRef<HTMLInputElement>(null);
+  return <div className="inspector-find" role="search">
+    <Icon name="search" size={14} />
+    <input ref={input} type="search" value={query} placeholder={copy.find} aria-label={copy.find} title={copy.find} autoComplete="off" spellCheck={false}
+      onChange={(event) => onFind({ find: event.target.value })}
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !query) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onFind({ find: "" });
+      }} />
+    {query && <button type="button" className="inspector-find-clear" aria-label={copy.clear} title={copy.clear}
+      onClick={() => { onFind({ find: "" }); input.current?.focus(); }}><span aria-hidden="true">×</span></button>}
+    <button type="button" className="inspector-find-changed" aria-pressed={changedOnly} title={copy.only} aria-label={copy.only}
+      onClick={() => onFind({ changedOnly: !changedOnly })}><i aria-hidden="true" /><span>{copy.changed}</span></button>
+  </div>;
+}
+
+/** Shows what was found, and says how much that is. */
+export function Found({ body, query, changedOnly }: { body: RefObject<HTMLElement>; query: string; changedOnly: boolean }) {
+  const copy = labels[useText().locale];
   const [found, setFound] = useState<number | null>(null);
   const active = query.trim() !== "" || changedOnly;
   useEffect(() => {
@@ -81,25 +101,8 @@ export function FindSetting({ body, query, changedOnly, onFind }: {
     watch.observe(root, { childList: true, subtree: true });
     return () => watch.disconnect();
   }, [body, query, changedOnly, active]);
-  return <>
-    <div className="inspector-find" role="search">
-      <Icon name="search" size={14} />
-      <input ref={input} type="search" value={query} placeholder={copy.find} aria-label={copy.find} autoComplete="off" spellCheck={false}
-        onChange={(event) => onFind({ query: event.target.value })}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape" || !query) return;
-          event.preventDefault();
-          event.stopPropagation();
-          onFind({ query: "" });
-        }} />
-      {query && <button type="button" className="inspector-find-clear" aria-label={copy.clear} title={copy.clear}
-        onClick={() => { onFind({ query: "" }); input.current?.focus(); }}><span aria-hidden="true">×</span></button>}
-      <button type="button" className="inspector-find-changed" aria-pressed={changedOnly} title={copy.only} aria-label={copy.only}
-        onClick={() => onFind({ changedOnly: !changedOnly })}><i aria-hidden="true" />{copy.changed}</button>
-    </div>
-    <p className={found === 0 ? "muted small inspector-find-none" : "inspector-find-count"} role="status">
-      {found === null ? "" : found ? copy.count(found) : changedOnly && !query.trim() ? copy.untouched : copy.none}</p>
-  </>;
+  return <p className={found === 0 ? "muted small inspector-find-none" : "inspector-find-count"} role="status">
+    {found === null ? "" : found ? copy.count(found) : changedOnly && !query.trim() ? copy.untouched : copy.none}</p>;
 }
 
 /** The name of a tab above what was found in it. */

@@ -131,8 +131,8 @@
 
 /* A setting left alone reads quieter than one that was chosen. */
 .inspector :is(.field, .grid-structure-fields) select:not(.measurement-unit):has(> option[value=""]:checked) { color: var(--muted); }
-.inspector .rich-text:not(:focus) { border-color: transparent; border-radius: 4px; background: var(--field); }
-.inspector .rich-text:hover:not(:focus) { border-color: var(--field-edge); }
+/* Words keep a white sheet, so their own colours read true. */
+.inspector .rich-text { border-color: var(--field-edge); border-radius: 4px; }
 /* The other folds open the way the sections do. */
 .inspector :is(.inspector-rendered, .inspector-icons) > summary { display: flex; align-items: center; min-block-size: 30px; padding-inline: 4px 8px; list-style: none; font-size: 12px; font-weight: 600; cursor: pointer; }
 .inspector :is(.inspector-rendered, .inspector-icons) > summary::-webkit-details-marker { display: none; }
