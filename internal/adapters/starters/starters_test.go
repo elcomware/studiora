@@ -123,6 +123,18 @@ func TestPluginStarterIsWordPressOnly(t *testing.T) {
 }
 
 // starter.json is what people choose from, so it has to match the design.
+func TestBlankAndPlainStartersAreMarkedBare(t *testing.T) {
+	var bare []string
+	for _, s := range New(starters.Designs, starters.Plugins).List() {
+		if s.Bare {
+			bare = append(bare, s.ID)
+		}
+	}
+	if want := []string{BlankID, "simple", "one-page", "side-menu"}; !slices.Equal(bare, want) {
+		t.Errorf("bare starters = %v, want %v", bare, want)
+	}
+}
+
 func TestStarterCardsDescribeTheirDesigns(t *testing.T) {
 	c := New(starters.Designs, starters.Plugins)
 	listed := map[string]bool{}

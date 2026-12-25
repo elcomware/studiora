@@ -55,8 +55,12 @@ export function serialize(root: Node): {
   const walk = (node: Node, inLink: boolean, first: { v: boolean }) => {
     for (const child of Array.from(node.childNodes)) {
       if (child.nodeType === Node.TEXT_NODE) {
-        const t = (child.textContent ?? "").replace(/ /g, " ");
-        rich += esc(t);
+        let t = (child.textContent ?? "").replace(/\u00a0/g, " ");
+        // Shift+Enter writes a line feed here instead of a <br>, because the
+        // field keeps white space. The last one only holds an empty line open.
+        if (child === root.lastChild && t.endsWith("\n")) t = t.slice(0, -1);
+        if (t.includes("\n")) formatted = true;
+        rich += esc(t).replace(/\n/g, "<br>");
         text += t;
         first.v = false;
         continue;

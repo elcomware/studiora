@@ -1,0 +1,17 @@
+{
+  "order": 40,
+  "name": "Business",
+  "category": "Business",
+  "description": "A design and build company: services, projects with a full case study, the team, common questions and contact.",
+  "translations": {
+    "fr": {
+      "name": "Entreprise",
+      "category": "Entreprise",
+      "description": "Une entreprise de conception et de construction : services, projets avec étude de cas, équipe, questions fréquentes et contact."
+    }
+  },
+  "pages": 8,
+  "languages": [
+    "en"
+  ]
+}

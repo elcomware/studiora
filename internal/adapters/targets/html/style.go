@@ -129,6 +129,8 @@ body > :not(.skip-link) + *,
 /* Columns line up across a row, so not once they stack. */
 .columns { --columns-align: stretch; display: flex; flex-direction: column; gap: 2rem; }
 .column { flex: 1 1 0; min-width: 0; }
+/* A photo without a caption leaves no gap for letters below it. */
+.column > img, .column > a > img { vertical-align: bottom; }
 .has-text-align-left { text-align: left; }
 .has-text-align-center { text-align: center; }
 .has-text-align-right { text-align: right; }
@@ -209,7 +211,7 @@ body > :not(.skip-link) + *,
 .social-links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .75rem; font-size: 1.5rem; }
 .social-links.is-size-small { font-size: 1rem; }
 .social-links.is-size-large { font-size: 2.25rem; }
-.social-link { display: inline-flex; color: inherit; text-decoration: none; }
+.social-link { display: flex; color: inherit; text-decoration: none; }
 .site-logo { display: inline-block; line-height: 0; }
 .site-logo img { display: block; height: auto; }
 /* Element resets sit in :where() (specificity 0) so the flow spacing above

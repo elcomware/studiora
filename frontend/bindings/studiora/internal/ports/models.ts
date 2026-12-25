@@ -127,6 +127,12 @@ export interface StarterInfo {
     "languages"?: string[] | null;
 
     /**
+     * Bare marks a starter with little or no design of its own, listed
+     * apart from the complete websites.
+     */
+    "bare"?: boolean;
+
+    /**
      * Translations holds the catalogue text by interface language.
      */
     "translations"?: { [_ in string]?: StarterText } | null;

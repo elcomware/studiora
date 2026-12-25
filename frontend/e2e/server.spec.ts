@@ -22,7 +22,7 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   await page.goto("/");
   await page.getByRole("button", { name: "New project" }).first().click();
   await page.getByLabel("Project name", { exact: true }).fill("Corner Bakery");
-  await page.getByRole("radio", { name: "Simple business", exact: true }).check();
+  await page.getByRole("radio", { name: "Basic site", exact: true }).check();
 
   // Server paths refer to a folder on the server, not the browser device.
   const location = page.getByLabel("Server project folder", { exact: true });

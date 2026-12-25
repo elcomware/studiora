@@ -117,7 +117,7 @@ test("starts from a real starter preview and keeps the create action next to the
   await expect(choice).toBeChecked();
   const stage = page.getByRole("region", { name: "Starter preview", exact: true });
   await expect(stage.locator(".setup-caption")).toContainText("Restaurant");
-  await expect(stage.getByText("5 of 5", { exact: true })).toBeVisible();
+  await expect(stage.getByText("5 of 8", { exact: true })).toBeVisible();
   await expect.poll(() => stage.locator(".setup-window img").evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([1280]);
   const create = page.getByRole("button", { name: "Create and open editor", exact: true });
   await expect(create).toBeDisabled();
@@ -127,7 +127,11 @@ test("starts from a real starter preview and keeps the create action next to the
   await expect(page.getByRole("radio", { name: "Portfolio", exact: true })).toBeChecked();
   await page.getByRole("radio", { name: "Portfolio", exact: true }).press("ArrowRight");
   await expect(choice).toBeChecked();
-  await expect(stage.getByRole("button", { name: "Next starter", exact: true })).toBeDisabled();
+  const next = stage.getByRole("button", { name: "Next starter", exact: true });
+  for (let step = 0; step < 3; step++) await next.click();
+  await expect(page.getByRole("radio", { name: "Side menu", exact: true })).toBeChecked();
+  await expect(next).toBeDisabled();
+  await choice.check();
 
   await page.setViewportSize({ width: 390, height: 760 });
   await expect(page.getByLabel("Project name", { exact: true })).toBeVisible();
@@ -137,7 +141,7 @@ test("starts from a real starter preview and keeps the create action next to the
   await expect(page.getByText(/restaurant-from-the-launcher/)).toBeVisible();
   await create.click();
   await expect(page).toHaveURL(/studio=.*restaurant-from-the-launcher/);
-  await expect(page.frameLocator("iframe.canvas").getByText("Juniper Table", { exact: true }).first()).toBeVisible();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { level: 1, name: "A long table by the fire." })).toBeVisible();
 });
 
 test("resumes a real project from Home and finds it in My projects", async ({ page }) => {

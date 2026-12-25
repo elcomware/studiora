@@ -1,148 +1,3367 @@
 {
-  "schema": 1,
+  "schema": 28,
   "revision": 0,
-  "meta": { "name": "Juniper Table", "version": "0.1.0", "description": "A neighbourhood restaurant with a seasonal menu, dinner hours and a contact page.", "author": "" },
+  "meta": {
+    "name": "Juniper Table",
+    "version": "0.1.0",
+    "description": "Wood fire, short menu, long table",
+    "author": ""
+  },
   "tokens": {
     "colors": [
-      { "slug": "base", "name": "Parchment", "value": "#fbf5e8" },
-      { "slug": "contrast", "name": "Juniper", "value": "#23392f" },
-      { "slug": "accent", "name": "Terracotta", "value": "#873e2c" },
-      { "slug": "accent-dark", "name": "Burnt terracotta", "value": "#6e2d21" },
-      { "slug": "muted", "name": "Oat", "value": "#f2e3cc" },
-      { "slug": "gold", "name": "Wheat", "value": "#eacd9f" }
+      {
+        "slug": "night",
+        "name": "Night green",
+        "value": "#121b17"
+      },
+      {
+        "slug": "pine",
+        "name": "Pine",
+        "value": "#1b2822"
+      },
+      {
+        "slug": "cream",
+        "name": "Cream",
+        "value": "#f3ecdf"
+      },
+      {
+        "slug": "soft",
+        "name": "Soft cream",
+        "value": "#b9beb2"
+      },
+      {
+        "slug": "line",
+        "name": "Line",
+        "value": "#3b4a42"
+      },
+      {
+        "slug": "brass",
+        "name": "Brass",
+        "value": "#d9a85b"
+      },
+      {
+        "slug": "brass-light",
+        "name": "Light brass",
+        "value": "#e8bf7c"
+      }
     ],
     "fonts": [
-      { "slug": "body", "name": "Humanist sans", "stack": "'Trebuchet MS', system-ui, sans-serif" },
-      { "slug": "heading", "name": "Editorial serif", "stack": "Georgia, 'Times New Roman', serif" }
+      {
+        "slug": "body",
+        "name": "Mulish",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/mulish-regular.woff2"
+      },
+      {
+        "slug": "strong",
+        "name": "Mulish SemiBold",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+        "source": "assets/mulish-semibold.woff2"
+      },
+      {
+        "slug": "heading",
+        "name": "Cormorant Garamond",
+        "stack": "Georgia, 'Times New Roman', serif",
+        "source": "assets/cormorant-garamond-medium.woff2"
+      }
     ],
     "fontSizes": [
-      { "slug": "small", "name": "Small", "value": "0.875rem" },
-      { "slug": "medium", "name": "Body", "value": "1rem" },
-      { "slug": "large", "name": "Section heading", "value": "1.875rem" },
-      { "slug": "huge", "name": "Page heading", "value": "2.75rem" },
-      { "slug": "display", "name": "Display", "value": "4.25rem" }
+      {
+        "slug": "small",
+        "name": "Small",
+        "value": "0.9375rem"
+      },
+      {
+        "slug": "medium",
+        "name": "Text",
+        "value": "1.0625rem"
+      },
+      {
+        "slug": "lead",
+        "name": "Lead text",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "large",
+        "name": "Card heading",
+        "value": "1.625rem"
+      },
+      {
+        "slug": "huge",
+        "name": "Section heading",
+        "value": "2.375rem"
+      },
+      {
+        "slug": "display",
+        "name": "Page heading",
+        "value": "3.25rem"
+      }
     ],
+    "contentWidth": "42rem",
+    "wideWidth": "78rem",
+    "base": {
+      "background": "night",
+      "text": "cream",
+      "font": "body",
+      "headingFont": "heading",
+      "lineHeight": "1.65"
+    },
+    "regionGap": "0px",
     "spacing": [
-      { "slug": "gutter", "name": "Page gutter", "value": "1.5rem" },
-      { "slug": "service", "name": "Section spacing", "value": "2.5rem" },
-      { "slug": "feature", "name": "Feature spacing", "value": "4.75rem" }
+      {
+        "slug": "gutter",
+        "name": "Page margin",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "gutter-wide",
+        "name": "Page margin, large screens",
+        "value": "3rem"
+      },
+      {
+        "slug": "section",
+        "name": "Section",
+        "value": "4rem"
+      },
+      {
+        "slug": "section-wide",
+        "name": "Section, large screens",
+        "value": "7rem"
+      },
+      {
+        "slug": "hero",
+        "name": "Top of page",
+        "value": "3rem"
+      },
+      {
+        "slug": "hero-wide",
+        "name": "Top of page, large screens",
+        "value": "5rem"
+      },
+      {
+        "slug": "half",
+        "name": "Small section",
+        "value": "2rem"
+      },
+      {
+        "slug": "half-wide",
+        "name": "Small section, large screens",
+        "value": "3.5rem"
+      }
     ],
     "elements": {
-      "heading": { "fontWeight": "400", "lineHeight": "1.15" },
-      "site-title": { "fontFamily": "heading", "fontSize": "large", "fontWeight": "400" },
-      "menu": { "fontSize": "small" },
-      "button": { "background": "accent", "color": "base", "borderColor": "accent", "borderRadius": "2px", "fontWeight": "700" },
-      "button:hover": { "background": "accent-dark", "color": "base", "borderColor": "accent-dark" }
-    },
-    "contentWidth": "830px",
-    "wideWidth": "1120px",
-    "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" }
+      "button": {
+        "background": "brass",
+        "borderRadius": "2px",
+        "borderWidth": "0px",
+        "color": "night",
+        "fontFamily": "strong",
+        "padding": "0.875rem 1.5rem"
+      },
+      "button-text": {
+        "color": "brass",
+        "fontFamily": "strong"
+      },
+      "button-text:hover": {
+        "color": "brass-light"
+      },
+      "button:hover": {
+        "background": "brass-light",
+        "color": "night"
+      },
+      "h1": {
+        "fontSize": "display",
+        "fontSize@desktop": "7rem",
+        "fontSize@tablet": "5rem",
+        "letterSpacing": "-0.025em",
+        "lineHeight": "0.95"
+      },
+      "h2": {
+        "fontSize": "huge",
+        "fontSize@tablet": "3.25rem",
+        "letterSpacing": "-0.015em",
+        "lineHeight": "1.05"
+      },
+      "h3": {
+        "fontSize": "large",
+        "lineHeight": "1.2"
+      },
+      "heading": {
+        "fontWeight": "400"
+      },
+      "link:hover": {
+        "color": "brass"
+      },
+      "menu": {
+        "fontSize": "medium"
+      },
+      "site-title": {
+        "fontFamily": "heading",
+        "fontSize": "large",
+        "fontWeight": "400"
+      }
+    }
   },
   "parts": [
-    { "id": "header", "name": "Header", "area": "header", "nodes": [
-      { "type": "group", "props": { "layout": "stack", "layout@tablet": "row", "justify@tablet": "space-between", "gap": "0.75rem", "padding": "1rem gutter", "maxWidth": "1120px", "margin": "0 auto" }, "children": [
-        { "type": "group", "props": { "layout": "row", "gap": "0.7rem" }, "children": [
-          { "type": "site-logo", "props": { "src": "assets/juniper-mark.svg", "alt": "Juniper Table home", "width": "40px" } },
-          { "type": "site-title", "props": { "level": "0" } }
-        ] },
-        { "type": "menu", "props": { "menu": "main" } }
-      ] }
-    ] },
-    { "id": "footer", "name": "Footer", "area": "footer", "nodes": [
-      { "type": "group", "props": { "layout": "constrained", "padding": "service gutter", "background": "contrast", "color": "base", "gap": "0.75rem" }, "children": [
-        { "type": "paragraph", "props": { "text": "Juniper Table", "fontFamily": "heading", "fontSize": "large" } },
-        { "type": "paragraph", "props": { "text": "Dinner Tuesday to Saturday from 5 pm. Sunday lunch from noon.", "color": "gold" } }
-      ] }
-    ] }
+    {
+      "id": "header",
+      "name": "Header",
+      "area": "header",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "night",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "1.25rem",
+            "tag": "header"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "0.625rem",
+                    "justify": "start",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "site-logo",
+                      "props": {
+                        "src": "assets/juniper-mark.svg",
+                        "width": "34px"
+                      }
+                    },
+                    {
+                      "type": "site-title",
+                      "props": {
+                        "level": "0"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "menu",
+                  "props": {
+                    "activeColor": "brass",
+                    "activeStyle": "line",
+                    "itemGap": "2rem",
+                    "menu": "main",
+                    "overlay": "tablet"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "area": "footer",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "night",
+            "color": "cream",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingBottom": "1.5rem",
+            "paddingTop": "section",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "footer"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "3rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "site-title",
+                          "props": {
+                            "fontSize": "huge",
+                            "level": "0"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.5rem",
+                            "text": "Wood fire, short menu, long table."
+                          }
+                        },
+                        {
+                          "type": "social-links",
+                          "props": {
+                            "justify": "start",
+                            "marginTop": "1.25rem",
+                            "size": "small"
+                          },
+                          "children": [
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Instagram",
+                                "service": "instagram",
+                                "url": "#"
+                              }
+                            },
+                            {
+                              "type": "social-link",
+                              "props": {
+                                "label": "Email",
+                                "service": "mail",
+                                "url": "mailto:hello@example.com"
+                              }
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "26%"
+                      },
+                      "children": [
+                        {
+                          "type": "menu",
+                          "props": {
+                            "itemGap": "0.5rem",
+                            "menu": "footer",
+                            "orientation": "vertical",
+                            "overlay": "never"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "40%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0.5rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "paddingY": "0.75rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "text": "Tuesday to Thursday"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "text": "5 pm to 10 pm"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0.5rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "paddingY": "0.75rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "text": "Friday and Saturday"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "text": "5 pm to 11 pm"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0.5rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "paddingY": "0.75rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "text": "Sunday lunch"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "text": "Noon to 3 pm"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0.5rem",
+                                "justify": "space-between",
+                                "layout": "row",
+                                "paddingY": "0.75rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "text": "Monday"
+                                  }
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "text": "Closed"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "color": "soft",
+                    "fontSize": "small",
+                    "gap": "1rem",
+                    "justify": "space-between",
+                    "layout": "row"
+                  },
+                  "children": [
+                    {
+                      "type": "copyright"
+                    },
+                    {
+                      "type": "menu",
+                      "props": {
+                        "menu": "legal",
+                        "overlay": "never"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
   ],
   "templates": [
-    { "id": "index", "name": "Index", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "service gutter" }, "children": [
-        { "type": "page-title" },
-        { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "page", "name": "Page", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "layout": "constrained", "padding": "service gutter" }, "children": [
-        { "type": "page-title" },
-        { "type": "content" }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] },
-    { "id": "front-page", "name": "Front page", "nodes": [
-      { "type": "part", "props": { "ref": "header" } },
-      { "type": "group", "props": { "tag": "main", "gap": "0" }, "children": [
-        { "type": "group", "props": { "tag": "section", "layout": "constrained", "padding": "service gutter", "padding@desktop": "feature gutter", "background": "contrast", "color": "base", "gap": "1.5rem" }, "children": [
-          { "type": "heading", "props": { "level": "1", "text": "Good food for long evenings", "fontSize": "huge", "fontSize@desktop": "display", "color": "base" } },
-          { "type": "paragraph", "props": { "text": "Join us for seasonal plates from the wood-fired oven, a short wine list and something sweet at the end.", "fontSize": "1.125rem", "color": "gold" } },
-          { "type": "button", "props": { "text": "Request a table", "page": "contact", "style": "outline", "color": "base", "borderColor": "base" } }
-        ] },
-        { "type": "content", "props": { "padding": "service gutter" } }
-      ] },
-      { "type": "part", "props": { "ref": "footer" } }
-    ] }
+    {
+      "id": "index",
+      "name": "Any other page",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page with a title",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "sections",
+      "name": "Page built from sections",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "0px",
+            "layout": "stack",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    }
   ],
   "pages": [
-    { "id": "home", "slug": "home", "title": "Home", "status": "publish", "home": true, "nodes": [
-      { "type": "group", "props": { "tag": "section", "layout": "stack", "gap": "0.75rem" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "On the table this week" } },
-        { "type": "paragraph", "props": { "text": "Start with warm flatbread and whipped ricotta, share the ember-roasted squash and finish with a slice of pear and almond tart." } },
-        { "type": "button", "props": { "text": "Explore the menu", "page": "menu" } }
-      ] },
-      { "type": "group", "props": { "tag": "section", "background": "muted", "padding": "gutter", "layout": "stack", "gap": "0.75rem" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "Plan your visit" } },
-        { "type": "paragraph", "props": { "text": "The dining room opens at 5 pm from Tuesday to Saturday. On Sundays we serve lunch from noon to 3 pm. Walk-ins can take a seat at the bar when space is available." } },
-        { "type": "button", "props": { "text": "See hours and booking details", "page": "contact" } }
-      ] }
-    ] },
-    { "id": "menu", "slug": "menu", "title": "Seasonal menu", "status": "publish", "nodes": [
-      { "type": "paragraph", "props": { "text": "Order a few plates for the middle of the table, then choose something from the oven. The kitchen adjusts the menu as the produce changes." } },
-      { "type": "columns", "children": [
-        { "type": "column", "props": { "background": "muted", "padding": "gutter" }, "children": [
-          { "type": "heading", "props": { "level": "2", "text": "Begin with" } },
-          { "type": "list", "children": [
-            { "type": "list-item", "props": { "text": "Warm flatbread, whipped ricotta and rosemary oil" } },
-            { "type": "list-item", "props": { "text": "Roast beetroot, toasted hazelnuts and sharp apple" } },
-            { "type": "list-item", "props": { "text": "Bitter leaves, mustard vinaigrette and aged cheddar" } }
-          ] }
-        ] },
-        { "type": "column", "props": { "background": "muted", "padding": "gutter" }, "children": [
-          { "type": "heading", "props": { "level": "2", "text": "From the oven" } },
-          { "type": "list", "children": [
-            { "type": "list-item", "props": { "text": "Ember-roasted squash, brown butter and sage" } },
-            { "type": "list-item", "props": { "text": "Roast chicken, white beans and winter greens" } },
-            { "type": "list-item", "props": { "text": "Pear and almond tart with cultured cream" } }
-          ] }
-        ] }
-      ] },
-      { "type": "paragraph", "props": { "text": "Tell us about any allergies or dietary requirements when you request a table." } },
-      { "type": "button", "props": { "text": "Ask us about the menu", "page": "contact" } }
-    ] },
-    { "id": "about", "slug": "about", "title": "About", "status": "publish", "nodes": [
-      { "type": "paragraph", "props": { "text": "Juniper Table is a neighbourhood dining room built around a wood-fired oven. We write the menu around what comes into the kitchen and change it when the next crop arrives.", "fontSize": "1.125rem" } },
-      { "type": "heading", "props": { "level": "2", "text": "A meal to share" } },
-      { "type": "paragraph", "props": { "text": "We bring the smaller plates as they are ready, then leave a little time before dessert. Come for a quick supper at the bar or settle in with friends for the evening." } },
-      { "type": "button", "props": { "text": "See what’s cooking", "page": "menu" } }
-    ] },
-    { "id": "contact", "slug": "contact", "title": "Contact", "status": "publish", "nodes": [
-      { "type": "group", "props": { "tag": "section", "background": "muted", "padding": "gutter", "layout": "stack", "gap": "0.75rem" }, "children": [
-        { "type": "heading", "props": { "level": "2", "text": "Request a table" } },
-        { "type": "paragraph", "props": { "text": "Email your preferred date and time, the size of your party and any access or dietary needs. We’ll reply with availability." } },
-        { "type": "button", "props": { "text": "Email the restaurant", "url": "mailto:tables@example.com?subject=Table%20request" } }
-      ] },
-      { "type": "heading", "props": { "level": "2", "text": "Opening hours" } },
-      { "type": "paragraph", "props": { "text": "Tuesday to Thursday: 5–9 pm. Friday and Saturday: 5–10 pm. Sunday: noon–3 pm. Closed Monday." } }
-    ] }
+    {
+      "id": "home",
+      "slug": "home",
+      "title": "Home",
+      "status": "publish",
+      "template": "sections",
+      "home": true,
+      "seo": {
+        "description": "A neighbourhood restaurant with a wood fire, a short seasonal menu and a long table."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "backgroundImage": "assets/dining-room.webp",
+            "backgroundOverlay": "night",
+            "backgroundOverlayOpacity": "62",
+            "backgroundPosition": "center",
+            "backgroundSize": "cover",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "3rem",
+            "paddingBottom@desktop": "4.5rem",
+            "paddingTop": "9rem",
+            "paddingTop@desktop": "22rem",
+            "paddingTop@tablet": "16rem",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "maxWidth": "46rem",
+                    "text": "A long table by the fire."
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "fontSize": "lead",
+                    "lineHeight": "1.55",
+                    "maxWidth": "36rem",
+                    "text": "Juniper Table cooks over wood, changes the menu with the market and never hurries anybody."
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "1.75rem",
+                    "layout": "row",
+                    "marginTop": "0.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "button",
+                      "props": {
+                        "page": "visit",
+                        "text": "Book a table"
+                      }
+                    },
+                    {
+                      "type": "button",
+                      "props": {
+                        "page": "menu",
+                        "style": "text",
+                        "text": "Read the menu"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Four plates, one fire"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.55",
+                            "maxWidth": "36rem",
+                            "text": "There are four starters, four mains and three puddings each night. When something runs out we wipe it off the board and start on tomorrow."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "menu",
+                            "style": "text",
+                            "text": "See this week’s menu"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "stretch",
+                    "gap": "1.5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "62%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Chef finishing a plate of grilled fish by hand",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "3:2",
+                            "src": "assets/plating.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "38%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Bowl of ribbon pasta with greens and grated cheese",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "3:4",
+                            "src": "assets/pasta.webp"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "pine",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Table by the window with folded napkins and orchids",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/window-table.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "This week"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop": "1.5rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Ember-roasted squash"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£11"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Whipped ricotta, sage, toasted seeds"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Hand-cut pappardelle"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£19"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Slow beef shin, greens, aged cheese"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Whole lemon sole"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£26"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Brown butter, capers, new potatoes"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Pear and almond tart"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£9"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Crème fraîche"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Parties of eight to thirty"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "fontSize": "lead",
+                            "lineHeight": "1.55",
+                            "maxWidth": "36rem",
+                            "text": "The long table seats eighteen. The whole room holds thirty, with your own menu and nobody else’s music."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "page": "private-dining",
+                            "style": "text",
+                            "text": "Private dining"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Long table laid with plates and glasses in evening light",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/long-table.webp"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "brass",
+            "color": "night",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize": "display",
+                            "fontSize@desktop": "4.5rem",
+                            "level": "2",
+                            "lineHeight": "1",
+                            "text": "Come hungry, stay late."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "night",
+                            "text": "Tables open four weeks ahead. The bar is always kept for people who walk in."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "background": "night",
+                            "color": "cream",
+                            "marginTop": "1.5rem",
+                            "page": "visit",
+                            "text": "Book a table"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "menu",
+      "slug": "menu",
+      "title": "Menu",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "A sample menu from Juniper Table: starters, dishes from the fire, puddings and drinks."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "text": "Menu"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "soft",
+                    "fontSize": "lead",
+                    "lineHeight": "1.55",
+                    "maxWidth": "36rem",
+                    "text": "A sample week in autumn. Everything can change by six o’clock."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "4rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "To start"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Warm flatbread"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£5"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Cultured butter, smoked salt"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Ember-roasted squash"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£11"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Whipped ricotta, sage, toasted seeds"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Mussels in cider"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£12"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Leeks, tarragon, grilled bread"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Raw beetroot"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£9"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Horseradish, dill, rye crumbs"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "From the fire"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Hand-cut pappardelle"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£19"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Slow beef shin, greens, aged cheese"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Whole lemon sole"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£26"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Brown butter, capers, new potatoes"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Half chicken"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£22"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Burnt lemon, garlic, bitter leaves"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Hispi cabbage"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£17"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "White beans, anchovy or miso, breadcrumbs"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "To finish"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Pear and almond tart"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£9"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Crème fraîche"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Baked chocolate"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£9"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Olive oil, sea salt"
+                                  }
+                                }
+                              ]
+                            },
+                            {
+                              "type": "group",
+                              "props": {
+                                "borderColor": "line",
+                                "borderSides": "top",
+                                "borderStyle": "solid",
+                                "borderWidth": "1px",
+                                "gap": "0px",
+                                "layout": "stack",
+                                "paddingY": "1.125rem"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "gap": "0.75rem",
+                                    "justify": "space-between",
+                                    "layout": "row"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "heading",
+                                      "props": {
+                                        "level": "3",
+                                        "text": "Two cheeses"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "brass",
+                                        "text": "£11"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "paragraph",
+                                  "props": {
+                                    "color": "soft",
+                                    "marginTop": "0.25rem",
+                                    "text": "Oat biscuits, quince"
+                                  }
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "pine",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Drinks"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "36rem",
+                            "text": "Twelve wines by the glass, from growers small enough to answer the phone. Two ciders, one stout and a list of things without alcohol that is longer than the beer list."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "1rem",
+                            "text": "Corkage is £15 on weekdays."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem",
+                    "marginTop": "1rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Allergies"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "maxWidth": "36rem",
+                            "text": "Tell us when you book and again when you sit down. Our kitchen uses nuts, wheat, milk, eggs, fish and shellfish every day, so we cannot promise that any dish is free from traces."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "brass",
+            "color": "night",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize": "display",
+                            "fontSize@desktop": "4.5rem",
+                            "level": "2",
+                            "lineHeight": "1",
+                            "text": "Come hungry, stay late."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "night",
+                            "text": "Tables open four weeks ahead. The bar is always kept for people who walk in."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "background": "night",
+                            "color": "cream",
+                            "marginTop": "1.5rem",
+                            "page": "visit",
+                            "text": "Book a table"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "private-dining",
+      "slug": "private-dining",
+      "title": "Private dining",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Private dining at Juniper Table for parties of six to thirty."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "text": "Private dining"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "soft",
+                    "fontSize": "lead",
+                    "lineHeight": "1.55",
+                    "maxWidth": "36rem",
+                    "text": "Birthdays, small weddings and dinners that needed a bigger table."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "image",
+                  "props": {
+                    "alt": "Long table laid for a party in warm evening light",
+                    "boxWidth": "100%",
+                    "imageFit": "cover",
+                    "imageRatio": "21:9",
+                    "src": "assets/long-table.webp"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "270",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "The long table"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "brass",
+                            "marginTop": "0.25rem",
+                            "text": "Up to 18 people, beside the fire"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.75rem",
+                            "text": "One shared menu, three courses, from £48 each. Available every evening."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "The whole room"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "brass",
+                            "marginTop": "0.25rem",
+                            "text": "Up to 30 people"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.75rem",
+                            "text": "Your own menu, your own music and the bar to yourselves. Sundays from 5 pm and any Monday."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "The kitchen counter"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "brass",
+                            "marginTop": "0.25rem",
+                            "text": "Up to 6 people"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.75rem",
+                            "text": "Eight small plates, served by whoever cooked them. Tuesdays only."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "pine",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "34%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "How it works"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "66%"
+                      },
+                      "children": [
+                        {
+                          "type": "list",
+                          "props": {
+                            "ordered": "true"
+                          },
+                          "children": [
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Write to us with a date, a number and anything people cannot eat"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "We send a menu and a price within two days"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "A deposit of £10 a person holds the date"
+                              }
+                            },
+                            {
+                              "type": "list-item",
+                              "props": {
+                                "text": "Final numbers one week before"
+                              }
+                            }
+                          ]
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.75rem",
+                            "text": "Ask about a date",
+                            "url": "mailto:parties@example.com"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "our-story",
+      "slug": "our-story",
+      "title": "Our story",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "How Nell and Tomas started Juniper Table."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "text": "Our story"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "soft",
+                    "fontSize": "lead",
+                    "lineHeight": "1.55",
+                    "maxWidth": "36rem",
+                    "text": "A closed-down print shop, a borrowed oven and a very patient bank."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "44%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Cook in a dark apron plating food in black and white",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "3:4",
+                            "src": "assets/kitchen.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "56%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "lineHeight": "1.55",
+                            "maxWidth": "36rem",
+                            "text": "Nell and Tomas opened Juniper Table in 2016 with eleven chairs that did not match."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.5rem",
+                            "maxWidth": "36rem",
+                            "text": "Nell cooks. Tomas looks after the room and the wine. The oven came from a bakery that was closing, and it took nine people and a removable wall to get it in."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "36rem",
+                            "text": "We buy from eleven farms and two boats, most of them within an hour of here. Their names are on the board by the door, next to what they brought that morning."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1.125rem",
+                            "maxWidth": "36rem",
+                            "text": "The chairs still do not match."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "pine",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "2",
+                    "text": "What we care about"
+                  }
+                },
+                {
+                  "type": "group",
+                  "props": {
+                    "gap": "2rem",
+                    "gridMinCardWidth": "250",
+                    "layout": "adaptive-grid"
+                  },
+                  "children": [
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Wood, not gas"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.5rem",
+                            "text": "Ash and apple from a tree surgeon two miles away."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Fair hours"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.5rem",
+                            "text": "Four-day weeks, and the kitchen closes for staff supper at half past four."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "group",
+                      "props": {
+                        "borderColor": "line",
+                        "borderSides": "top",
+                        "borderStyle": "solid",
+                        "borderWidth": "1px",
+                        "gap": "0px",
+                        "layout": "stack",
+                        "paddingTop": "1.25rem"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "3",
+                            "text": "Nothing wasted"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "0.5rem",
+                            "text": "Peelings go to the pigs. The pigs come back as Sunday lunch."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "brass",
+            "color": "night",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "end",
+                    "gap": "3rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "58%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "fontSize": "display",
+                            "fontSize@desktop": "4.5rem",
+                            "level": "2",
+                            "lineHeight": "1",
+                            "text": "Come hungry, stay late."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "42%"
+                      },
+                      "children": [
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "night",
+                            "text": "Tables open four weeks ahead. The bar is always kept for people who walk in."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "background": "night",
+                            "color": "cream",
+                            "marginTop": "1.5rem",
+                            "page": "visit",
+                            "text": "Book a table"
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "visit",
+      "slug": "visit",
+      "title": "Visit and book",
+      "status": "publish",
+      "template": "sections",
+      "seo": {
+        "description": "Opening hours, bookings, address and access for Juniper Table."
+      },
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "half",
+            "paddingBottom@desktop": "half-wide",
+            "paddingTop": "hero",
+            "paddingTop@desktop": "hero-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1.25rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "heading",
+                  "props": {
+                    "level": "1",
+                    "text": "Visit and book"
+                  }
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "color": "soft",
+                    "fontSize": "lead",
+                    "lineHeight": "1.55",
+                    "maxWidth": "36rem",
+                    "text": "Call, write or put your head round the door."
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "half",
+            "paddingTop@desktop": "half-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "gap": "5rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Book a table"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "1rem",
+                            "maxWidth": "30rem",
+                            "text": "Tables open four weeks ahead at nine in the morning. For more than eight people, see private dining."
+                          }
+                        },
+                        {
+                          "type": "button",
+                          "props": {
+                            "marginTop": "1.75rem",
+                            "text": "Email the restaurant",
+                            "url": "mailto:tables@example.com"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "marginTop": "1rem",
+                            "text": "Or call 020 7946 0184 after 3 pm."
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Opening hours"
+                          }
+                        },
+                        {
+                          "type": "group",
+                          "props": {
+                            "gap": "0px",
+                            "layout": "stack",
+                            "marginTop": "1rem"
+                          },
+                          "children": [
+                            {
+                              "type": "group",
+                              "props": {
+                                "gap": "0px",
+                                "layout": "stack"
+                              },
+                              "children": [
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "borderColor": "line",
+                                    "borderSides": "top",
+                                    "borderStyle": "solid",
+                                    "borderWidth": "1px",
+                                    "gap": "0.5rem",
+                                    "justify": "space-between",
+                                    "layout": "row",
+                                    "paddingY": "0.75rem"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "text": "Tuesday to Thursday"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "soft",
+                                        "text": "5 pm to 10 pm"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "borderColor": "line",
+                                    "borderSides": "top",
+                                    "borderStyle": "solid",
+                                    "borderWidth": "1px",
+                                    "gap": "0.5rem",
+                                    "justify": "space-between",
+                                    "layout": "row",
+                                    "paddingY": "0.75rem"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "text": "Friday and Saturday"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "soft",
+                                        "text": "5 pm to 11 pm"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "borderColor": "line",
+                                    "borderSides": "top",
+                                    "borderStyle": "solid",
+                                    "borderWidth": "1px",
+                                    "gap": "0.5rem",
+                                    "justify": "space-between",
+                                    "layout": "row",
+                                    "paddingY": "0.75rem"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "text": "Sunday lunch"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "soft",
+                                        "text": "Noon to 3 pm"
+                                      }
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "group",
+                                  "props": {
+                                    "borderColor": "line",
+                                    "borderSides": "top",
+                                    "borderStyle": "solid",
+                                    "borderWidth": "1px",
+                                    "gap": "0.5rem",
+                                    "justify": "space-between",
+                                    "layout": "row",
+                                    "paddingY": "0.75rem"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "text": "Monday"
+                                      }
+                                    },
+                                    {
+                                      "type": "paragraph",
+                                      "props": {
+                                        "color": "soft",
+                                        "text": "Closed"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "group",
+          "props": {
+            "background": "pine",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "marginTop": "0px",
+            "paddingBottom": "section",
+            "paddingBottom@desktop": "section-wide",
+            "paddingTop": "section",
+            "paddingTop@desktop": "section-wide",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "section"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "2.5rem",
+                "layout": "stack"
+              },
+              "children": [
+                {
+                  "type": "columns",
+                  "props": {
+                    "alignItems": "stretch",
+                    "alignItems@tablet": "center",
+                    "gap": "4rem"
+                  },
+                  "children": [
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "image",
+                          "props": {
+                            "alt": "Quiet table by the window",
+                            "boxWidth": "100%",
+                            "imageFit": "cover",
+                            "imageRatio": "4:3",
+                            "src": "assets/window-table.webp"
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "column",
+                      "props": {
+                        "width": "50%"
+                      },
+                      "children": [
+                        {
+                          "type": "heading",
+                          "props": {
+                            "level": "2",
+                            "text": "Find us"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "fontSize": "lead",
+                            "marginTop": "1rem",
+                            "rich": "27 Example Row<br>Bristol BS1 0AA",
+                            "text": "27 Example Row\nBristol BS1 0AA"
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "1rem",
+                            "text": "Six minutes on foot from the station. There is no parking on the street, but the bicycle racks are generous."
+                          }
+                        },
+                        {
+                          "type": "paragraph",
+                          "props": {
+                            "color": "soft",
+                            "marginTop": "1rem",
+                            "text": "The door is wide and level, and there is an accessible toilet on the ground floor. Tell us if you need a particular table."
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "privacy",
+      "slug": "privacy",
+      "title": "Privacy",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "This page is a starting point. Replace it with a notice that matches how your restaurant really uses personal information, and have it checked."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Bookings"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "We keep your name, your contact details and any notes about allergies so that we can look after your table. We delete them three months after your visit."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Your choices"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "You can ask to see, correct or delete what we hold. Write to hello@example.com."
+          }
+        }
+      ],
+      "seo": {
+        "noIndex": true
+      }
+    }
   ],
   "menus": [
-    { "id": "main", "name": "Main navigation", "items": [
-      { "label": "Home", "page": "home" },
-      { "label": "Menu", "page": "menu" },
-      { "label": "About", "page": "about" },
-      { "label": "Contact", "page": "contact" }
-    ] }
-  ]
+    {
+      "id": "main",
+      "name": "Main menu",
+      "items": [
+        {
+          "label": "Menu",
+          "page": "menu"
+        },
+        {
+          "label": "Private dining",
+          "page": "private-dining"
+        },
+        {
+          "label": "Our story",
+          "page": "our-story"
+        },
+        {
+          "label": "Visit and book",
+          "page": "visit"
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer menu",
+      "items": [
+        {
+          "label": "Menu",
+          "page": "menu"
+        },
+        {
+          "label": "Private dining",
+          "page": "private-dining"
+        },
+        {
+          "label": "Our story",
+          "page": "our-story"
+        },
+        {
+          "label": "Visit and book",
+          "page": "visit"
+        }
+      ]
+    },
+    {
+      "id": "legal",
+      "name": "Legal",
+      "items": [
+        {
+          "label": "Privacy",
+          "page": "privacy"
+        }
+      ]
+    }
+  ],
+  "site": {
+    "language": "en",
+    "icon": "assets/juniper-mark.svg"
+  }
 }

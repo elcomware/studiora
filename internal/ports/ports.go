@@ -396,6 +396,9 @@ type StarterInfo struct {
 	// design, so choosing a starter does not mean opening every one.
 	Pages     int      `json:"pages,omitempty"`
 	Languages []string `json:"languages,omitempty"`
+	// Bare marks a starter with little or no design of its own, listed
+	// apart from the complete websites.
+	Bare bool `json:"bare,omitempty"`
 	// Translations holds the catalogue text by interface language.
 	Translations map[string]StarterText `json:"translations,omitempty"`
 }

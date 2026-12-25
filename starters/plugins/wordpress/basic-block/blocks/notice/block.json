@@ -1,0 +1,30 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "studiora-starter/notice",
+	"version": "0.1.0",
+	"title": "Notice (Studiora Starter)",
+	"category": "design",
+	"icon": "megaphone",
+	"description": "Opening changes, delivery dates or anything else visitors should not miss.",
+	"keywords": [ "notice", "alert", "callout" ],
+	"attributes": {
+		"message": { "type": "string", "default": "" },
+		"tone": { "type": "string", "enum": [ "info", "success", "warning" ], "default": "info" }
+	},
+	"supports": {
+		"anchor": true,
+		"html": false,
+		"color": { "background": true, "text": true },
+		"spacing": { "margin": true, "padding": true },
+		"typography": { "fontSize": true }
+	},
+	"example": {
+		"attributes": { "message": "Closed on Monday", "tone": "info" },
+		"innerBlocks": [ { "name": "core/paragraph", "attributes": { "content": "We are back on Tuesday at 9:00." } } ]
+	},
+	"textdomain": "studiora-starter",
+	"editorScript": "file:./editor.js",
+	"style": "file:./style.css",
+	"render": "file:./render.php"
+}

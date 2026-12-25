@@ -316,3 +316,20 @@ func TestMobileScrollKeepsNativeMarkupAndOnlyLabelsPublicRows(t *testing.T) {
 		}
 	}
 }
+
+// WordPress differs from the canvas by default in these places.
+func TestStylesheetMatchesCanvasDefaults(t *testing.T) {
+	d := &design.Document{Pages: []design.Page{{Nodes: []design.Node{
+		{Type: design.NodeDetails}, {Type: design.NodeMenu, Props: map[string]string{"activeStyle": "line"}},
+	}}}}
+	css := customCSS(d)
+	for _, want := range []string{
+		":root .wp-block-details > :where(summary + *) { margin-block-start: .75rem; }",
+		":root .wp-block-navigation__responsive-container-open { padding: .25rem; }",
+		`:has(> [aria-expanded="true"]):not(.is-menu-open *)`,
+	} {
+		if !strings.Contains(css, want) {
+			t.Errorf("stylesheet lacks %q", want)
+		}
+	}
+}

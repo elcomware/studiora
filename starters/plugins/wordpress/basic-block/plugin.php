@@ -19,6 +19,7 @@ defined( 'ABSPATH' ) || exit;
 add_action(
 	'init',
 	static function () {
+		// Every folder in blocks/ that has a block.json becomes a block.
 		foreach ( glob( __DIR__ . '/blocks/*/block.json' ) as $block_json ) {
 			register_block_type( dirname( $block_json ) );
 		}

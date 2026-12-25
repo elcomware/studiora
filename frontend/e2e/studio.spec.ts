@@ -30,12 +30,12 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(platform).toHaveValue("wordpress");
   await expect(platform.getByRole("option", { name: /Coming in M9/ })).toBeDisabled();
   const starter = page.getByRole("radiogroup", { name: "Starting point", exact: true });
-  for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
+  for (const name of ["Blank", "Basic site", "One page", "Side menu", "Business", "Agency", "Portfolio", "Restaurant"])
     await expect(starter.getByRole("radio", { name, exact: true })).toHaveCount(1);
   await starter.getByRole("radio", { name: "Restaurant", exact: true }).check();
   const starterCover = page.locator(".setup-window img");
   await expect.poll(() => starterCover.evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([1280]);
-  await starter.getByRole("radio", { name: "Simple business", exact: true }).check();
+  await starter.getByRole("radio", { name: "Basic site", exact: true }).check();
   const create = page.getByRole("button", { name: "Create and open editor", exact: true });
   await expect(create).toBeDisabled();
   await page.getByLabel("Project name", { exact: true }).fill("E2E Bakery");
