@@ -76,6 +76,7 @@ function Read-Text($Control) {
 function Open-Studiora($App) {
   $root = Window $App
   if ($App.Path -ne $absolute) { throw "Unexpected Studio process path: $($App.Path)" }
+  Invoke-Control (Find-Control $root 'My projects' 'Button')
   Invoke-Control (Find-Control $root 'Studiora Native Bakery' 'Button' -Prefix)
   Invoke-Control (Find-Control $root 'Open Studio' 'Button')
   $null = Find-Control $root 'Find an element' 'Edit'
