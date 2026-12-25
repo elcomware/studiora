@@ -325,7 +325,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	site := shipSiteFiles(put, src)
 	f := themeFeatures{
-		CSS: css != "", Scrollbar: scrollbar != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
+		CSS: css != "", Scrollbar: scrollbar != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d), MenuActive: d.MarksActiveMenuItems(),
 		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
 		Locales:     usesType(d, design.NodeLanguageSwitcher),
 		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),

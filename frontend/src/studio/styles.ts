@@ -9,7 +9,7 @@ import { inheritedSpacing, spacingFacets, spacingOverrides } from "./spacingMode
 // and "<prop>@desktop" override the base value from 600px and 1024px up.
 // "<prop>@mobile" applies only below 600px.
 
-export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "percent" | "spacing" | "offset" | "stack" | "declarations";
+export type StyleKind = "color" | "image" | "video" | "enum" | "box" | "length" | "fontSize" | "font" | "number" | "angle" | "turn" | "percent" | "spacing" | "offset" | "stack" | "declarations";
 export type StyleProp = { key: string; label: string; kind: StyleKind; values?: string[] };
 
 const spacingLabels = {
@@ -36,6 +36,10 @@ export function previewStyleDevice(width: number): PreviewDevice {
   return width >= 1024 ? "desktop" : width >= 600 ? "tablet" : "mobile";
 }
 
+// Mirrors of the values in design.StyleProps.
+export const imageRatios = ["natural", "1:1", "4:3", "3:2", "16:9", "21:9", "3:4", "2:3", "9:16"];
+export const imagePositions = ["center", "top", "bottom", "left", "right", "top left", "top right", "bottom left", "bottom right"];
+
 // A section with pending set is in the schema but not offered yet: the
 // targets do not compile it (ready.ts).
 export const styleSections: {
@@ -60,6 +64,15 @@ export const styleSections: {
       { key: "maxWidth", label: "Max width", kind: "length" },
       { key: "minHeight", label: "Min height", kind: "length" },
       { key: "maxHeight", label: "Max height", kind: "length" },
+    ],
+  },
+  {
+    // Schema 28: how a photo fills its box (design.ImageFrameProp).
+    label: "Photo shape and fit", icon: "image", tab: "layout",
+    props: [
+      { key: "imageRatio", label: "Shape", kind: "enum", values: imageRatios },
+      { key: "imageFit", label: "Fit in the shape", kind: "enum", values: ["cover", "contain", "fill"] },
+      { key: "imagePosition", label: "Part to keep in view", kind: "enum", values: imagePositions },
     ],
   },
   {
@@ -132,14 +145,14 @@ export const styleSections: {
     props: [
       { key: "backgroundOverlay", label: "Overlay colour", kind: "color" },
       { key: "backgroundOverlayOpacity", label: "Overlay opacity (%)", kind: "percent" },
+      { key: "gradientType", label: "Gradient shape", kind: "enum", values: ["linear", "radial"] },
       { key: "gradientFrom", label: "Gradient from", kind: "color" },
+      { key: "gradientFromStop", label: "First colour position (%)", kind: "percent" },
+      { key: "gradientVia", label: "Gradient middle colour", kind: "color" },
+      { key: "gradientViaStop", label: "Middle colour position (%)", kind: "percent" },
       { key: "gradientTo", label: "Gradient to", kind: "color" },
-      {
-        key: "gradientAngle",
-        label: "Gradient angle",
-        kind: "enum",
-        values: ["0", "45", "90", "135", "180", "225", "270", "315"],
-      },
+      { key: "gradientToStop", label: "Last colour position (%)", kind: "percent" },
+      { key: "gradientAngle", label: "Gradient angle", kind: "turn" },
       { key: "texture", label: "Texture", kind: "enum", values: ["dots", "grid", "lines", "diagonal", "cross"] },
       { key: "textureOpacity", label: "Pattern opacity (%)", kind: "percent" },
       { key: "textureTone", label: "Texture tone", kind: "enum", values: ["dark", "light"] },

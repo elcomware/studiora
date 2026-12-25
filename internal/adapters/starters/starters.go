@@ -4,11 +4,13 @@
 package starters
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 
 	"studiora/internal/domain/design"
@@ -36,25 +38,63 @@ var _ ports.Starters = (*Catalog)(nil)
 
 var designKinds = []project.Kind{project.KindSite, project.KindTheme}
 
-// New returns the built-in catalogue. Adding a starter means adding its
-// file and a row here; the tests check every row opens and is valid.
+// New returns the built-in catalogue: the blank starter, every design with
+// a designs/<id>/starter.json, then the plugin starters. Adding a design
+// starter means adding its files; the tests check every one opens and is
+// what its starter.json says.
 func New(designs, plugins fs.FS) *Catalog {
-	return &Catalog{designs: designs, plugins: plugins, entries: []entry{
-		{ports.StarterInfo{ID: BlankID, Kind: project.StarterBlank, Name: "Blank", Kinds: designKinds,
-			Description: "A header, a footer and an empty home page. You design the rest."}, "designs/blank.json"},
-		{ports.StarterInfo{ID: "simple", Kind: project.StarterTemplate, Name: "Simple business", Kinds: designKinds,
-			Description: "Navigation, a hero front page, About and Contact pages and a footer."}, "designs/simple.json"},
-		{ports.StarterInfo{ID: "agency", Kind: project.StarterTemplate, Name: "Agency", Kinds: designKinds,
-			Description: "A strategy agency: services, a working process, and a contact page with a sidebar."}, "designs/agency.json"},
-		{ports.StarterInfo{ID: "portfolio", Kind: project.StarterTemplate, Name: "Portfolio", Kinds: designKinds,
-			Description: "A design studio: a slideshow of selected projects, a profile and a contact page."}, "designs/portfolio.json"},
-		{ports.StarterInfo{ID: "restaurant", Kind: project.StarterTemplate, Name: "Restaurant", Kinds: designKinds,
-			Description: "A neighbourhood restaurant: its logo, a seasonal menu, opening hours and a contact page."}, "designs/restaurant.json"},
+	entries := []entry{{ports.StarterInfo{ID: BlankID, Kind: project.StarterBlank, Name: "Blank", Kinds: designKinds,
+		Description: "A header, a footer and an empty home page. You design the rest.",
+		Translations: map[string]ports.StarterText{"fr": {Name: "Page vierge",
+			Description: "Un en-tête, un pied de page et une page d’accueil vide. Le reste est à vous."}}}, "designs/blank.json"}}
+	entries = append(entries, designEntries(designs)...)
+	entries = append(entries, entry{ports.StarterInfo{ID: "wp-block-plugin", Kind: project.StarterBlank, Name: "Block plugin",
+		Kinds: []project.Kind{project.KindPlugin}, Targets: []string{"wordpress"},
+		Description: "A WordPress plugin with one server-rendered block, ready to change. No build step.",
+		Translations: map[string]ports.StarterText{"fr": {Name: "Extension de bloc",
+			Description: "Une extension WordPress avec un bloc rendu côté serveur, prête à modifier. Aucune compilation."}}}, "plugins/wordpress/basic-block"})
+	return &Catalog{designs: designs, plugins: plugins, entries: entries}
+}
 
-		{ports.StarterInfo{ID: "wp-block-plugin", Kind: project.StarterBlank, Name: "Block plugin",
-			Kinds: []project.Kind{project.KindPlugin}, Targets: []string{"wordpress"},
-			Description: "A WordPress plugin with one server-rendered block, ready to change. No build step."}, "plugins/wordpress/basic-block"},
-	}}
+// card is designs/<id>/starter.json.
+type card struct {
+	// Order places the starter in the gallery, lowest first.
+	Order        int                          `json:"order"`
+	Name         string                       `json:"name"`
+	Category     string                       `json:"category"`
+	Description  string                       `json:"description"`
+	Pages        int                          `json:"pages"`
+	Languages    []string                     `json:"languages"`
+	Translations map[string]ports.StarterText `json:"translations"`
+}
+
+// designEntries lists the design starters in gallery order. The files are
+// part of the build, so one that cannot be read is left out here and
+// reported by the tests, rather than keeping Studiora from starting.
+func designEntries(designs fs.FS) []entry {
+	type placed struct {
+		order int
+		entry
+	}
+	files, _ := fs.Glob(designs, "designs/*/starter.json")
+	var found []placed
+	for _, file := range files {
+		var c card
+		raw, err := fs.ReadFile(designs, file)
+		if err != nil || json.Unmarshal(raw, &c) != nil || c.Name == "" {
+			continue
+		}
+		dir := path.Dir(file)
+		found = append(found, placed{c.Order, entry{ports.StarterInfo{ID: path.Base(dir), Kind: project.StarterTemplate,
+			Name: c.Name, Description: c.Description, Kinds: designKinds, Category: c.Category,
+			Pages: c.Pages, Languages: c.Languages, Translations: c.Translations}, dir + ".json"}})
+	}
+	slices.SortStableFunc(found, func(a, b placed) int { return cmp.Compare(a.order, b.order) })
+	out := make([]entry, len(found))
+	for i, p := range found {
+		out[i] = p.entry
+	}
+	return out
 }
 
 func (c *Catalog) List() []ports.StarterInfo {

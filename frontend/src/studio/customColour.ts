@@ -9,6 +9,27 @@ export function normalHex(value: string): string | undefined {
   return undefined;
 }
 
+/** A palette colour may also carry opacity as #rrggbbaa. */
+export function normalColour(value: string): string | undefined {
+  const hex = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{8}$/.test(hex)) return withOpacity(hex.slice(0, 7), opacityOf(hex));
+  return normalHex(value);
+}
+
+/** Whole percentage; an opaque colour is 100. */
+export function opacityOf(value: string): number {
+  return /^#[0-9a-f]{8}$/i.test(value) ? Math.round(parseInt(value.slice(7), 16) / 2.55) : 100;
+}
+
+/** Fully opaque colours keep the plain six digits every project understands. */
+export function withOpacity(hex: string, percent: number): string {
+  if (percent >= 100) return hex;
+  return hex + Math.round(Math.max(0, percent) * 255 / 100).toString(16).padStart(2, "0");
+}
+
+/** The part <input type="color"> can show. */
+export const opaquePart = (value: string) => normalColour(value)?.slice(0, 7) ?? value;
+
 const hexOf = (values: readonly number[]) => "#" + values.map(n => Math.round(n).toString(16).padStart(2, "0")).join("");
 
 export function rgbToHex(values: ColourChannels): string | undefined {
@@ -43,14 +64,14 @@ export function hexToHsl(hex: string): [number, number, number] {
 /** The persisted style remains a regular palette reference. Selecting a
  * custom colour does not edit any existing token, or require a new schema. */
 export function precisePaletteEntry(colors: Readonly<NonNullable<Doc["tokens"]["colors"]>>, value: string) {
-  const hex = normalHex(value);
+  const hex = normalColour(value);
   if (!hex) return undefined;
   const existing = colors.find(c => c.value.toLowerCase() === hex);
   if (existing) return { entry: existing, added: false };
   const base = "custom-" + hex.slice(1);
   let slug = base;
   for (let i = 2; colors.some(c => c.slug === slug); i++) slug = base + "-" + i;
-  return { entry: { slug, name: hex, value: hex }, added: true };
+  return { entry: { slug, name: hex.length > 7 ? `${hex.slice(0, 7)} · ${opacityOf(hex)}%` : hex, value: hex }, added: true };
 }
 
 export function colourToken(doc: Doc, value: string): { doc: Doc; slug: string } | undefined {

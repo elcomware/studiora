@@ -110,6 +110,9 @@ body > :not(.skip-link) + *,
 .is-row, .is-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--gap); }
 .is-wrap { align-items: start; }
 .is-constrained > * { max-width: var(--content-width); margin-left: auto; margin-right: auto; }
+/* An uncaptioned photo is inline, so automatic margins would leave it at the
+   page edge. Start it on the text column, and never wider than the screen. */
+.is-constrained > img { max-width: min(100%, var(--content-width)); margin-inline: max(0px, (100% - var(--content-width)) / 2); vertical-align: bottom; }
 .justify-start { justify-content: flex-start; }
 .justify-center { justify-content: center; }
 .justify-end { justify-content: flex-end; }
@@ -172,6 +175,8 @@ body > :not(.skip-link) + *,
 }
 .menu .studiora-mega-disclosure > summary::-webkit-details-marker { display: none; }
 .menu .studiora-mega-disclosure > summary:is(:hover, :focus-visible) { border-color: currentColor; }
+.menu .studiora-mega-disclosure[open] > summary > span, .menu .has-submenu > details[open] > summary::after { display: inline-block; }
+.menu .has-submenu > details[open] > summary::after { transform: rotate(180deg); }
 .menu .studiora-mega-disclosure[open] > summary > span { transform: rotate(180deg); }
 .menu .menu-overlay .studiora-mega-disclosure:not([open]) > ul { display: none; }
 .menu .menu-overlay .studiora-mega-disclosure[open] { display: contents; }
@@ -299,6 +304,9 @@ body > :not(.skip-link) + *,
 	b.WriteString(stylecss.RichListItemCSS(d))
 	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.StepListCSS(d))
+	if d.MarksActiveMenuItems() {
+		b.WriteString(stylecss.MenuActiveCSS(menuActive))
+	}
 	if d.UsesResourceMenus() {
 		b.WriteString(resourceMenuCSS)
 	}
@@ -360,3 +368,17 @@ const adaptiveGridCSS = `.is-adaptive-grid {
 }
 .is-adaptive-grid > * { min-inline-size: 0; overflow-wrap: anywhere; }
 `
+
+// menuActive names the menu markup of target.go: a plain or hover item, a
+// click item whose label is the summary, and a Mega item beside its disclosure.
+var menuActive = stylecss.MenuActiveSelectors{
+	Item: "li",
+	Active: []string{
+		`:has(> a[aria-current="page"])`,
+		`:has(> :is(ul, details) a[aria-current="page"])`,
+		":has(> details[open])",
+		":is(:hover, :focus-within):has(> ul)",
+	},
+	Label: []string{"a", "details:not(.studiora-mega-disclosure) > summary"},
+	Arrow: []string{".studiora-mega-disclosure > summary"},
+}

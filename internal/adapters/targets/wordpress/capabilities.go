@@ -5,7 +5,7 @@ import (
 	"studiora/internal/ports"
 )
 
-const galleryFallbackNote = "Photos and captions stay in editable WordPress Image blocks. Eligible published photo-only sections can use the native Gallery viewer; other sections retain their existing blocks. Studio layouts and crops do not carry over."
+const galleryFallbackNote = "Photos and captions stay in editable WordPress Image blocks. Eligible published photo-only sections can use the native Gallery viewer; other sections retain their existing blocks. Crops carry over, and the native Gallery keeps the number of columns; masonry, mosaic and slider layouts do not carry over."
 
 const gridFallbackNote = "Each grid cell exports as an editable Group in a vertical stack in reading order. Vertical spacing carries over. Horizontal gaps and the grid layout do not carry over."
 

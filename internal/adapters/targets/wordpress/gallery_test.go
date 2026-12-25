@@ -96,3 +96,21 @@ func TestNativeGalleryKeepsPortableMediaAndRejectsUnresolvedOrCustomizedPhotos(t
 		t.Fatal("authored image width must not imply a vanilla photo-only Gallery")
 	}
 }
+
+func TestNativeGalleryKeepsColumnsAndCrops(t *testing.T) {
+	d := loadStarter(t, "simple")
+	gallery := previewGalleryNode("Framed", false)
+	gallery.Props["galleryLayout"], gallery.Props["galleryColumns"] = "grid", "4"
+	d.Schema = design.AuthoringControlsSchemaVersion
+	d.Pages[0].Nodes = []design.Node{gallery}
+	bundles, err := (Target{}).Compile(ports.Source{Kind: project.KindSite, Name: "Gallery theme", Slug: "gallery-theme", Design: d})
+	if err != nil {
+		t.Fatal(err)
+	}
+	content := string(bundles[1].Files[bundles[1].Root+"/content.xml"])
+	for _, want := range []string{`"columns":4`, "columns-4", `"aspectRatio":"1"`, "aspect-ratio:1;object-fit:cover"} {
+		if !strings.Contains(content, want) {
+			t.Errorf("native gallery lost %s", want)
+		}
+	}
+}

@@ -130,7 +130,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 27;
+export const maxReadableDesignSchema = 28;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;
@@ -1682,6 +1682,10 @@ export const specs: Spec[] = [
           ];
         },
       },
+      { key: "activeStyle", label: "Mark the active item", kind: "select", options: [
+        { value: "", label: "Colour only" }, { value: "line", label: "Line underneath" }, { value: "bold", label: "Bold" },
+      ] },
+      { key: "activeColor", label: "Active item colour", kind: "color" },
     ],
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
   },

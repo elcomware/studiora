@@ -1,4 +1,5 @@
 import SlideNavigation from "./SlideNavigation";
+import { PageSectionField } from "./PageSectionField";
 import SlideEditing from "./SlideEditing";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
@@ -159,9 +160,11 @@ export default function NodeInspector(props: {
   const fieldsFor = (item: InspectorTab) => s?.fields.filter((field) =>
     (ready.boxStyles ? inspectorFieldTab(node.type, field.key) : "content") === item &&
     !(ready.boxStyles && node.type === "group" && field.key === "justify") &&
-    !(resourceMenu && ["orientation", "overlay", "submenu"].includes(field.key)) &&
+    !(resourceMenu && ["activeStyle", "activeColor", "orientation", "overlay", "submenu"].includes(field.key)) &&
     !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
     field.key !== "captionFixedBackground" &&
+    // Dimensions sizes a photo per device; an older single width stays editable.
+    !(ready.boxStyles && node.type === "image" && field.key === "width" && !node.props?.width) &&
     !(field.key === "captionTone" && node.props?.captionPlacement !== "overlay") &&
     !(node.type === "list" && node.props?.ordered !== "true" && ["numberStyle", "reversed"].includes(field.key))) ?? [];
   const contentFields = fieldsFor("content");
@@ -189,6 +192,25 @@ export default function NodeInspector(props: {
   const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
     <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
       onCommit={(video, provider) => props.onChange(setProp(setProp(doc, path, "provider", provider), path, "video", video))} />
+  ) : f.kind === "color" ? (() => {
+    const value = node.props?.[f.key] ?? "";
+    const pick = (next: Doc | null | undefined, slug: string) => {
+      if (next && slug !== value && sameNode(getNode(next, path), node)) props.onChange(setProp(next, path, f.key, slug));
+    };
+    return <div key={f.key}>
+      <FieldControl doc={doc} field={f} value={value} onChange={slug => pick(props.latestDoc(), slug)} />
+      <PrecisionColour label={caption(f.label)} usePalette withAlpha value={doc.tokens.colors?.find(c => c.slug === value)?.value}
+        onApply={hex => {
+          const latest = props.latestDoc(), next = latest && colourToken(latest, hex);
+          pick(next?.doc, next?.slug ?? "");
+        }} />
+    </div>;
+  })() : node.type === "button" && f.key === "page" ? (
+    <PageSectionField key={`${path}:page`} doc={doc} node={node} label={caption(f.label)} onChange={(page, anchor) => {
+      const latest = props.latestDoc();
+      if (!latest || !sameNode(getNode(latest, path), node)) return;
+      props.onChange(setProp(setProp(latest, path, "page", page), path, "pageAnchor", anchor));
+    }} />
   ) : f.key === "captionTone" ? (() => {
     const tone = node.props?.captionTone ?? "";
     const fixed = node.props?.captionFixedBackground ?? "";

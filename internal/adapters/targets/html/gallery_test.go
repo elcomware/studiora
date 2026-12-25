@@ -38,3 +38,20 @@ func TestGalleryExportKeepsCaptionAndNativeLinkAndNeverScriptsPreview(t *testing
 		t.Fatal("canvas needs the gallery layout without its viewer script")
 	}
 }
+
+func TestGalleryColumnsAreAnUpperLimitOnTheTrack(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	gallery := design.Node{Type: design.NodeGroup, Props: map[string]string{"sectionCategory": "gallery", "sectionFrame": "stack", "galleryLayout": "grid", "galleryColumns": "4"},
+		Children: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"sectionSlot": "body"}, Children: []design.Node{
+			{Type: design.NodeImage, Props: map[string]string{"src": "assets/harbour.png", "alt": "Harbour"}},
+		}}}}
+	doc.Schema = design.AuthoringControlsSchemaVersion
+	doc.Pages[0].Nodes = []design.Node{gallery}
+	files := compile(t, ports.Source{Design: doc, Assets: map[string][]byte{"harbour.png": []byte("photo")}}).Files
+	if got := string(files["site/index.html"]); !strings.Contains(got, `<div class="gallery-track" style="--gallery-columns:4">`) {
+		t.Errorf("the track does not carry its columns:\n%s", got)
+	}
+	if !strings.Contains(string(files["site/studiora.css"]), `.gallery-track[style*="--gallery-columns"]`) {
+		t.Error("the stylesheet ignores the chosen columns")
+	}
+}

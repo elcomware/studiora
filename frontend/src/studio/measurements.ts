@@ -1,4 +1,4 @@
-export type MeasurementKind = "length" | "box" | "fontSize" | "number" | "angle" | "integer";
+export type MeasurementKind = "length" | "box" | "fontSize" | "number" | "angle" | "turn" | "integer";
 
 type StepOptions = {
   kind: MeasurementKind;
@@ -12,7 +12,7 @@ const plain = /^-?(?:\d+(?:\.\d+)?|\.\d+)$/;
 
 export function normalizeMeasurement(value: string, kind: MeasurementKind): string {
   const trimmed = value.trim();
-  if (kind === "number" || kind === "angle" || kind === "integer" || !trimmed) return trimmed;
+  if (kind === "number" || kind === "angle" || kind === "turn" || kind === "integer" || !trimmed) return trimmed;
   return trimmed.split(/\s+/).map((part) => {
     if (!plain.test(part)) return part;
     const n = Number(part);
@@ -23,7 +23,7 @@ export function normalizeMeasurement(value: string, kind: MeasurementKind): stri
 // Nudge numeric values in their current units. A step on a design token is
 // explicit: use its numeric value; typing a token still keeps its link.
 export function stepMeasurement(value: string, direction: 1 | -1, options: StepOptions): string | null {
-  const unitless = options.kind === "number" || options.kind === "angle" || options.kind === "integer";
+  const unitless = options.kind === "number" || options.kind === "angle" || options.kind === "turn" || options.kind === "integer";
   const step = (input: string): string | null => {
     const resolved = options.resolve?.(input) ?? input;
     const m = scalar.exec(resolved);
@@ -31,10 +31,10 @@ export function stepMeasurement(value: string, direction: 1 | -1, options: StepO
     const n = Number(m[1]);
     if (!Number.isFinite(n) || (unitless && m[2]) || (options.kind === "integer" && !Number.isInteger(n))) return null;
     const unit = unitless ? "" : m[2] ?? "px";
-    const increment = options.kind === "angle" ? 5
+    const increment = options.kind === "angle" || options.kind === "turn" ? 5
       : options.kind === "number" || ["rem", "em", "ch"].includes(unit) ? 0.1 : 1;
     const lower = options.kind === "angle" ? -180 : options.kind === "integer" ? -9999 : options.allowNegative ? -Infinity : 0;
-    const upper = options.kind === "angle" ? 180 : options.kind === "integer" ? 9999 : options.kind === "number" ? 9.9 : Infinity;
+    const upper = options.kind === "angle" ? 180 : options.kind === "turn" ? 359 : options.kind === "integer" ? 9999 : options.kind === "number" ? 9.9 : Infinity;
     const next = Math.max(lower, Math.min(upper, n + direction * increment));
     const rounded = Math.round(next * 1000) / 1000;
     if ((rounded - n) * direction < 0) return null;

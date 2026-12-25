@@ -105,6 +105,14 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"gradientFrom":             {"ink", "linear-gradient(135deg,"},
 		"gradientTo":               {"accent", "linear-gradient(135deg,"},
 		"gradientAngle":            {"135", "linear-gradient(135deg,"},
+		"gradientType":             {"radial", "radial-gradient(circle at center,"},
+		"gradientVia":              {"accent", ""},
+		"gradientFromStop":         {"12", " 12%"},
+		"gradientViaStop":          {"34", " 34%"},
+		"gradientToStop":           {"87", " 87%)"},
+		"imageFit":                 {"contain", "object-fit: contain"},
+		"imageRatio":               {"16:9", "aspect-ratio: 16 / 9"},
+		"imagePosition":            {"top left", "object-position: top left"},
 		"texture":                  {"lines", design.TextureImage("lines", "light")},
 		"textureOpacity":           {"37", design.TextureImageWithOpacity("lines", "light", "37")},
 		"textureTone":              {"light", design.TextureImage("lines", "light")},
@@ -139,6 +147,14 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 						from, to := src.Design.Tokens.Base.Text, src.Design.Tokens.Base.Background
 						props = map[string]string{"gradientFrom": from, "gradientTo": to, "gradientAngle": "135"}
 						s.declaration = design.GradientImage("var(--color-"+from+")", "var(--color-"+to+")", "135")
+					case "gradientType", "gradientVia", "gradientFromStop", "gradientViaStop", "gradientToStop":
+						from, to := src.Design.Tokens.Base.Text, src.Design.Tokens.Base.Background
+						props = map[string]string{"gradientFrom": from, "gradientTo": to, "gradientVia": from}
+						if field == "gradientVia" {
+							s.declaration = design.Gradient{From: "var(--color-" + from + ")", Via: "var(--color-" + from + ")", To: "var(--color-" + to + ")"}.Image()
+						} else {
+							props[field] = s.value
+						}
 					case "backgroundOverlay", "backgroundOverlayOpacity":
 						props = map[string]string{"backgroundOverlay": src.Design.Tokens.Base.Text, "backgroundOverlayOpacity": "45"}
 					case "textureOpacity":
@@ -147,10 +163,14 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 						props = map[string]string{"texture": "lines", "textureTone": "light"}
 					}
 					node := design.Node{Type: design.NodeGroup, Props: props}
+					if design.ImageFrameProp(field) {
+						node.Type = design.NodeImage
+						props["src"], props["alt"] = "https://example.com/kiln.png", "Kiln"
+					}
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
-					if field == "textureOpacity" {
+					if field == "textureOpacity" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
 						*src.Design = src.Design.ForWrite()
 					}
 					out := compile(t, target, src)
