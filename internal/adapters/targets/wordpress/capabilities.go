@@ -40,7 +40,7 @@ func capabilities() []ports.Capability {
 		{Feature: "section.gallery", Support: ports.CapabilityEmulated, Note: galleryFallbackNote},
 		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors see the language set on the live site. Set the language in WordPress Settings → General → Site Language."},
 		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "The live site's language sets the text direction. Choose a language with the intended direction in WordPress Settings → General."},
-		{Feature: "site.locales", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Without linked translations, visitors will not see the authored language switcher. Import the pages, then assign their languages and translations."},
+		{Feature: "site.locales", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Imported pages show their own language and reading direction. Without linked translations, visitors will not see the authored language switcher. Import the pages, then assign their languages and translations."},
 		{Feature: "site.icon", Support: ports.CapabilityNative},
 		{Feature: "site.thumbnail", Support: ports.CapabilityNative},
 		{Feature: "site.customCss", Support: ports.CapabilityNative},

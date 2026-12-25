@@ -44,7 +44,11 @@ language manifest and an opt-in WP-CLI handoff for Polylang. In preview
 mode it never mutates pages; the explicit apply step refuses missing or
 ambiguous records and conflicting memberships before it changes any
 language. It does not activate Polylang, edit menus, change reading
-settings, translate text, or publish drafts. The theme switcher only
+settings, translate text, or publish drafts. Without it, each imported page
+still carries its language, its reading direction and whether it translates
+the home page. The theme then sets `lang`, `dir`, WordPress's own
+right-to-left state and the home layout for that page, and leaves all four to
+Polylang or WPML where one knows the page's language. The theme switcher only
 renders where Polylang has linked visible translations.
 
 ### Optional published-page link preflight

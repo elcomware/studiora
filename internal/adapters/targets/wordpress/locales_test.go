@@ -58,13 +58,49 @@ func TestPortableLocalePlanPreservesIdentitiesAndDrafts(t *testing.T) {
 	}
 }
 
+func TestPagesKeepTheirLanguageWithoutATranslationPlugin(t *testing.T) {
+	src := liveSource(t, project.KindSite, false)
+	src.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "ar", Label: "العربية", Direction: "rtl"}}}
+	src.Design.Pages = append(src.Design.Pages, design.Page{
+		ID: "ar-home", Slug: "ar-home", Title: "الرئيسية", Status: design.PagePublished, TranslationOf: "home", Language: "ar",
+	})
+	out, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	theme, wxr := out[0].Files, string(out[1].Files["acme-content/content.xml"])
+	if !bytes.Contains(theme["acme/functions.php"], []byte("studiora-page-language.php")) || !bytes.Equal(theme["acme/studiora-page-language.php"], localePage) {
+		t.Error("the theme does not set the language of a page")
+	}
+	english, arabic, _ := strings.Cut(wxr, "<wp:post_name><![CDATA[ar-home]]></wp:post_name>")
+	if arabic == "" {
+		t.Fatalf("the Arabic page is missing: %.400s", wxr)
+	}
+	has := func(xml, key, value string) bool {
+		_, after, ok := strings.Cut(xml, "<wp:meta_key>"+key+"</wp:meta_key>")
+		meta, _, _ := strings.Cut(after, "</wp:meta_value>")
+		return ok && strings.Contains(meta, value)
+	}
+	if !has(arabic, pageLanguageMeta, "ar") || !has(arabic, pageDirectionMeta, "rtl") || !has(arabic, pageHomeMeta, "1") {
+		t.Error("the Arabic page does not carry its language, direction and layout")
+	}
+	if !has(english, pageLanguageMeta, "en") || !has(english, pageDirectionMeta, "ltr") || strings.Contains(english, pageHomeMeta) {
+		t.Error("the English pages should be English, left to right, and not a translated home page")
+	}
+	for _, key := range []string{pageLanguageMeta, pageDirectionMeta, pageHomeMeta} {
+		if !bytes.Contains(localePage, []byte("'"+key+"'")) {
+			t.Errorf("the theme does not read %s", key)
+		}
+	}
+}
+
 func TestSingleLocaleExportDoesNotRequireLanguageTools(t *testing.T) {
 	src := liveSource(t, project.KindSite, false)
 	out, err := (Target{}).Compile(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out[0].Files["acme/studiora-locales.php"]) != 0 || len(out[1].Files["acme-content/assign-page-languages.php"]) != 0 {
+	if len(out[0].Files["acme/studiora-locales.php"]) != 0 || len(out[0].Files["acme/studiora-page-language.php"]) != 0 || len(out[1].Files["acme-content/assign-page-languages.php"]) != 0 {
 		t.Fatal("a single language project does not need the handoff")
 	}
 }

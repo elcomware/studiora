@@ -65,12 +65,12 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	}
 	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedContent()...)
 	out = append(out, presetSlugIssues(src.Design.Tokens)...)
-	if site := src.Design.Site; site != nil && len(site.Locales) > 0 {
+	if hasLocales(src.Design) {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
 			message = "The local WordPress preview does not run Polylang. Use the canvas or the Static HTML preview to verify authored languages."
 		} else if src.Kind == project.KindSite {
-			message = "Linked page languages require Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import."
+			message = "Each imported page shows its own language and reading direction. Linked page languages require Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import."
 		}
 		out = append(out, design.Issue{Path: "site.locales", Message: message})
 	}
@@ -354,9 +354,10 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	f := themeFeatures{
 		CSS: css != "", Scrollbar: scrollbar != "", Slideshow: shows, Consent: hasConsent, Anchors: usesDynamicAnchors(d),
-		Breadcrumbs: usesType(d, design.NodeBreadcrumbs),
-		Locales:     usesType(d, design.NodeLanguageSwitcher),
-		ToTop:       d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
+		Breadcrumbs:   usesType(d, design.NodeBreadcrumbs),
+		Locales:       usesType(d, design.NodeLanguageSwitcher),
+		PageLanguages: hasLocales(d),
+		ToTop:         d.Tokens.ScrollToTop, Site: site, Videos: videos, SEO: shipSEO(put, src),
 		MenuActive:  currentMenu,
 		ImageHooks:  themeImageSizesPHP(src.PreparedImages),
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
@@ -393,6 +394,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		put(visitorlist.Style, []byte(visitorlist.CSS))
 		put("studiora-visitor-native.js", visitorNativeBridge)
 		put("studiora-visitor-list.php", visitorListHook)
+	}
+	if f.PageLanguages {
+		put("studiora-page-language.php", localePage)
 	}
 	if f.Locales {
 		put("studiora-locales.php", localeView)

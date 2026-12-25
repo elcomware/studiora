@@ -162,7 +162,7 @@ func layoutCSS(d *design.Document) string {
 	b.WriteString(stylecss.DescriptionListCSS(d))
 	b.WriteString(stylecss.StepListCSS(d))
 	if usesType(d, design.NodeQuote) {
-		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-left: 1.25em; border-left: 4px solid currentColor; }\n" +
+		b.WriteString(":root .wp-block-quote { margin-inline: 0; margin-block-end: 0; padding-inline-start: 1.25em; border-inline-start: 4px solid currentColor; }\n" +
 			":root .wp-block-quote p { font-size: var(--studiora-quote-font-size, var(--wp--preset--font-size--large, 1.5rem)); }\n" +
 			":root .wp-block-quote cite { display: block; margin-top: .5rem; font-size: var(--wp--preset--font-size--small, .875rem); font-style: normal; }\n")
 	}
