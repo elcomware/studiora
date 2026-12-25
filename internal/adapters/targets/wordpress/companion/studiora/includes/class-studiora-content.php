@@ -26,6 +26,7 @@ class Studiora_Content {
 	const META      = '_studiora_page';
 	const HASH      = 'studiora_content_hash';
 	const LOCK      = 'studiora_content_lock';
+	const TITLE     = 'studiora_site_title';
 	const DIR       = 'studiora-content';
 	const FILE      = 'pages.json';
 	const STATUSES  = array( 'publish', 'draft' );
@@ -80,12 +81,27 @@ class Studiora_Content {
 		kses_remove_filters();
 		try {
 			$this->apply( $data['pages'] );
+			$this->title( $data['title'] ?? '' );
 			update_option( self::HASH, $hash, false );
 		} finally {
 			kses_init();
 			delete_option( self::LOCK );
 		}
 		return true;
+	}
+
+	/**
+	 * Give the preview site the design's title. A title typed in WordPress
+	 * stays until the design's own title changes.
+	 *
+	 * @param mixed $title Site title from pages.json.
+	 */
+	private function title( $title ) {
+		if ( ! is_string( $title ) || '' === trim( $title ) || get_option( self::TITLE ) === $title ) {
+			return;
+		}
+		update_option( 'blogname', $title );
+		update_option( self::TITLE, $title, false );
 	}
 
 	/**

@@ -7,13 +7,15 @@ import (
 	"studiora/internal/domain/design"
 )
 
-func (r *renderer) menuItems(items []design.MenuItem, click, mega bool) {
+// menuItems writes the items of the menu or item at a place; first is the
+// index of the first one there, because a panel lists its items in groups.
+func (r *renderer) menuItems(parent string, first int, items []design.MenuItem, click, mega bool) {
 	if len(items) == 0 {
 		return
 	}
 	r.w("<ul>")
-	for _, it := range items {
-		r.menuItem(it, click, mega)
+	for i, it := range items {
+		r.menuItem(menuAt(parent, first+i), it, click, mega)
 	}
 	r.w("</ul>")
 }
@@ -51,26 +53,26 @@ func (r *renderer) menuOwner() string {
 	return primary.BelongsTo
 }
 
-func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
+func (r *renderer) menuItem(at string, it design.MenuItem, click, mega bool) {
 	href, current := r.menuTarget(it)
-	link := r.menuLinkLabel(it.Icon, esc(it.Label)) + menuDescription(it.Description)
+	link := r.menuLinkLabel(it.Icon, r.menuText(at, "label", esc(it.Label))) + r.menuDescription(at, "description", it.Description)
 	described := ""
 	if it.Description != "" {
 		described = stylecss.MenuDescribed
 	}
 	if click && len(it.Items) > 0 {
 		// The label opens the submenu; the link itself is its first entry.
-		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", esc(it.Label))
+		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", r.menuText(at, "label", esc(it.Label)))
 		r.w("<li%s><a href=\"%s\"%s>%s</a></li>", classAttr(described), esc(href), current, link)
-		for _, sub := range it.Items {
-			r.menuItem(sub, click, false)
+		for i, sub := range it.Items {
+			r.menuItem(menuAt(at, i), sub, click, false)
 		}
 		r.w("</ul></details></li>")
 		return
 	}
 	if !mega || len(it.Items) == 0 {
 		r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr(described), esc(href), current, link)
-		r.menuItems(it.Items, click, false)
+		r.menuItems(at, 0, it.Items, click, false)
 		r.w("</li>")
 		return
 	}
@@ -80,7 +82,7 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 	}
 	r.w("<li%s><a href=\"%s\"%s>%s</a>", classAttr("has-studiora-mega", sections, described), esc(href), current, link)
 	if r.src.Preview {
-		r.megaPanel(it, sections != "")
+		r.megaPanel(at, it, sections != "")
 		r.w("</li>")
 		return
 	}
@@ -92,25 +94,25 @@ func (r *renderer) menuItem(it design.MenuItem, click, mega bool) {
 		name = "Sous-menu : " + it.Label
 	}
 	r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true">▾</span></summary>`, esc(name))
-	r.megaPanel(it, sections != "")
+	r.megaPanel(at, it, sections != "")
 	r.w("</details></li>")
 }
 
-func menuDescription(text string) string {
+func (r *renderer) menuDescription(at, field, text string) string {
 	if text == "" {
 		return ""
 	}
-	return `<span class="menu-item-description">` + esc(text) + `</span>`
+	return `<span class="menu-item-description">` + r.menuText(at, field, esc(text)) + `</span>`
 }
 
-func (r *renderer) megaPanel(it design.MenuItem, sections bool) {
+func (r *renderer) megaPanel(at string, it design.MenuItem, sections bool) {
 	r.w(`<ul class="studiora-mega-panel">`)
 	if !sections {
 		if art := r.megaArt(it.PanelImage); art != "" {
 			r.w(`<li class="studiora-mega-art" aria-hidden="true">%s</li>`, art)
 		}
-		for _, sub := range it.Items {
-			r.menuItem(sub, false, false)
+		for i, sub := range it.Items {
+			r.menuItem(menuAt(at, i), sub, false, false)
 		}
 		r.w("</ul>")
 		return
@@ -120,9 +122,9 @@ func (r *renderer) megaPanel(it design.MenuItem, sections bool) {
 		panel = &design.MenuPanel{}
 	}
 	if panel.HasIntro() {
-		title := panel.Title
+		title, titleField := panel.Title, "panel.title"
 		if title == "" {
-			title = it.Label
+			title, titleField = it.Label, "label"
 		}
 		href, _ := r.menuTarget(it)
 		described := ""
@@ -130,19 +132,25 @@ func (r *renderer) megaPanel(it design.MenuItem, sections bool) {
 			described = stylecss.MenuDescribed
 		}
 		r.w(`<li%s><a href="%s"><span class="studiora-mega-title">%s</span>%s</a>`,
-			classAttr(stylecss.MegaIntro, described), esc(href), esc(title), menuDescription(panel.Intro))
+			classAttr(stylecss.MegaIntro, described), esc(href), r.menuText(at, titleField, esc(title)), r.menuDescription(at, "panel.intro", panel.Intro))
 		if panel.Link != "" {
-			r.w(`<ul><li><a href="%s">%s</a></li></ul>`, esc(href), esc(panel.Link))
+			r.w(`<ul><li><a href="%s">%s</a></li></ul>`, esc(href), r.menuText(at, "panel.link", esc(panel.Link)))
 		}
 		r.w("</li>")
 	}
+	first := 0
 	for _, group := range it.PanelGroups() {
 		title, untitled := group.Title, ""
 		if title == "" {
 			title, untitled = it.Label, stylecss.MegaUntitled
 		}
-		r.w(`<li%s><span class="studiora-mega-title">%s</span>`, classAttr(stylecss.MegaGroup, untitled), esc(title))
-		r.menuItems(group.Items, false, false)
+		heading := esc(title)
+		if group.Title != "" {
+			heading = r.menuText(menuAt(at, first), "groupTitle", heading)
+		}
+		r.w(`<li%s><span class="studiora-mega-title">%s</span>`, classAttr(stylecss.MegaGroup, untitled), heading)
+		r.menuItems(at, first, group.Items, false, false)
+		first += len(group.Items)
 		r.w("</li>")
 	}
 	if art := r.megaArt(it.PanelImage); art != "" {
@@ -151,7 +159,7 @@ func (r *renderer) megaPanel(it design.MenuItem, sections bool) {
 		} else {
 			href, _ := r.menuTarget(it.CaptionTarget())
 			r.w(`<li%s><a href="%s">%s<span class="studiora-mega-caption">%s</span></a></li>`,
-				classAttr("studiora-mega-art", stylecss.MegaFeature), esc(href), art, esc(panel.Caption))
+				classAttr("studiora-mega-art", stylecss.MegaFeature), esc(href), art, r.menuText(at, "panel.caption", esc(panel.Caption)))
 		}
 	}
 	r.w("</ul>")

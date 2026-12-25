@@ -592,6 +592,12 @@ version.
 - Responses carry `Content-Security-Policy: … script-src 'none' …`.
 - Every rendered node has `data-studiora="<scope>:<id>/<i>/<j>…"`, the same
   path format as validation issues.
+- Authored text carries `data-studiora-text="<field>"`, which names what the
+  words belong to: a property of the node (`text`, `caption`, `cite`,
+  `summary`…), `site:title`, `site:tagline`, `page:title`, or
+  `menu:<id>/<i>/<j>:<field>`. Only the canvas has it; exports never do.
+- `meta.name` is the site title on every target. The manifest name is used
+  only when it is empty, and stays the project's own name.
 
 ## 5. REST: `studiora/v1`, contract 2 (WordPress companion plugin)
 Requires `edit_theme_options`.
@@ -608,11 +614,13 @@ plugin (0.3.0+, only when `STUDIORA_DESKTOP`) syncs it into pages whenever the
 file changes. Exports never set `Live`; this JSON is not in portable zips.
 
 ```json
-{"version": 1, "pages": [
+{"version": 1, "title": "Corner Bakery", "pages": [
   {"id": "home", "slug": "home", "title": "Home", "status": "publish",
    "front": true, "template": "", "content": "<!-- wp:heading -->…"}
 ]}
 ```
+- `title` (optional) is the design's site title. The plugin sets WordPress's
+  site title from it when the design's title changes, not on every sync.
 - `id` is the design page id; the plugin stores it in the `_studiora_page`
   meta and finds pages by it, so a slug change updates the page.
 - `status` is `publish` or `draft`; `front` marks the home page;
@@ -651,6 +659,7 @@ travels with the export. Existing system-only stacks are unchanged.
 | 2026-12-13 | Design schema 1, batch S3 (additive): `list`, `list-item`, `quote`, `separator`, `video`, `icon`, `table`, `table-row`, `table-cell`; `rich` inline text; nesting rules as data (a stray `column` is now refused). |
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
 | 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |
+| 2026-12-25 | Additive: `data-studiora-text` canvas markers; optional `title` in live content format 1; `meta.name` is the site title on every target. Schemas unchanged. |
 
 ### Box alignment (schema 1, optional)
 

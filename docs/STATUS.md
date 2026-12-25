@@ -443,12 +443,17 @@ report remain separate checks; this is not a force-quit workaround.
 
 ## Canvas writing in the authoring draft
 
-Double-click a heading or paragraph, or choose **Inspector → Content → Edit on canvas**.
+Click a text to select its element, then click the words again (or press Enter or
+F2) to write where they stand. This covers every authored text: headings,
+paragraphs, lists, quotes, buttons, menus, captions, table cells, the site title
+and tagline. **Inspector → Content → Edit on canvas** does the same.
 Esc or Done finishes the edit; Cancel restores the previous text. For longer passages,
-**Expand editor** opens a writing dialog with Apply and Cancel. Labels stay plain.
+**Expand editor** opens a large writing window with Apply and Cancel. Labels stay plain.
+On Linux the canvas reports no input events, so Studio places the caret and
+handles its keys from the host; the text is still written in the page.
 Both paths use the existing rich-text format and saved design; they do not change
 the preview iframe sandbox or export formats. The Go-backed
-`e2e/canvas-writing.spec.ts` covers selection vs. editing, a delayed render on the
+`e2e/canvas-writing.spec.ts`, `canvas-copy.spec.ts` and `webkit-canvas-input.spec.ts` cover selection vs. editing, a delayed render on the
 mobile canvas, caret retention, local and project undo, links, plain-text paste,
 heading validation, and save/reopen. This is browser evidence, not a native
 Windows installer test.

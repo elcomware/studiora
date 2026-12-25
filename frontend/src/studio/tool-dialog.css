@@ -14,6 +14,8 @@
 }
 .modal.studio-tool-compact { --tool-width: 460px; }
 .modal.studio-tool-gallery { --tool-width: 860px; }
+/* Room to write: the text column stays readable on a wide window. */
+.modal.studio-tool-writing { --tool-width: clamp(680px, 66vw, 940px); }
 .modal.studio-tool-dialog[open] { display: flex; flex-direction: column; }
 /* A tabbed form is one workspace; the chosen pane must not resize it. */
 .modal.studio-tool-stable {

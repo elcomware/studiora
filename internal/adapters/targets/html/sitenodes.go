@@ -46,7 +46,7 @@ func (r *renderer) siteLogo(n design.Node, m, sc string) {
 }
 
 func (r *renderer) siteTagline(n design.Node, m, sc string) {
-	r.w("<p%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, esc(r.doc.Meta.Description))
+	r.w("<p%s%s%s>%s</p>", classAttr("site-tagline", alignClass(n), sc), m, r.writable("site:tagline"), esc(r.doc.Meta.Description))
 }
 
 func (r *renderer) copyright(n design.Node, m, sc string) {
@@ -144,19 +144,19 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
 	if overlay != "never" {
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
-		r.menuItems(menu.Items, click, mega)
+		r.menuItems(menu.ID, 0, menu.Items, click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
 		r.w("<div class=\"menu-bar\">")
 		if gap := n.Prop("itemGap"); gap != "" && len(menu.Items) > 0 {
 			r.w("<ul%s>", styleAttr([]string{"gap:" + gap}))
-			for _, it := range menu.Items {
-				r.menuItem(it, click, mega)
+			for i, it := range menu.Items {
+				r.menuItem(menuAt(menu.ID, i), it, click, mega)
 			}
 			r.w("</ul>")
 		} else {
-			r.menuItems(menu.Items, click, mega)
+			r.menuItems(menu.ID, 0, menu.Items, click, mega)
 		}
 		r.w("</div>")
 	}

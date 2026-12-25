@@ -49,7 +49,7 @@ func (r *renderer) galleryBody(np string, body design.Node, layout, columns stri
 		r.w(`<figure%s%s data-gallery-item data-gallery-crop="%s"><a data-gallery-open href="%s" aria-label="%s"><img src="%s" alt="%s"%s></a>`,
 			classAttr("gallery-photo", styleClass(photo), stylecss.ContainerWidthClass(photo)), r.nodeAttrs(child, photo), esc(crop), esc(src), esc(name), esc(src), esc(alt), r.imageAttrs(ref, true))
 		if strings.TrimSpace(caption) != "" {
-			r.w(`<figcaption>%s</figcaption>`, esc(caption))
+			r.w(`<figcaption%s>%s</figcaption>`, r.writable("caption"), esc(caption))
 		}
 		r.w(`</figure>`)
 	}

@@ -19,7 +19,7 @@ export function ToolDraftActions({ children }: { children: ReactNode }) {
 export function ToolDialog(props: {
   title: string;
   hint?: string;
-  size?: "compact" | "standard" | "gallery";
+  size?: "compact" | "standard" | "gallery" | "writing";
   icon?: IconName;
   stable?: boolean;
   focusId?: string;

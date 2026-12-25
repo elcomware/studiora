@@ -68,6 +68,7 @@ import { inlineTextTypes } from "./TextWriting";
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
 const DownloadPicker = lazy(() => import("./DownloadPicker"));
+const SiteIdentity = lazy(() => import("./panels").then((panels) => ({ default: panels.SiteIdentity })));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
 const containerWidthCopy = {
@@ -464,6 +465,7 @@ export default function NodeInspector(props: {
           <SlideEditing show={parentPath} owner={parent} index={index} latest={props.latestDoc} change={props.onChange}
             select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
         )}
+        {node.type === "site-title" && <Suspense fallback={null}><SiteIdentity doc={doc} onChange={props.onChange} /></Suspense>}
         {contentFields.map(renderField)}
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}

@@ -209,6 +209,7 @@ const paths = {
   superscript: <path d="M4 9l8 10M12 9L4 19M15 4h4l-4 4h4" />,
   italic: <path d="M10 4h8M6 20h8M14 4l-4 16" />,
   link: <path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1" />,
+  expandText: <path d="M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7" />,
   code: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5" />,
   lineBreak: <path d="M20 5v6a3 3 0 01-3 3H5M9 10l-4 4 4 4" />,
   padding: (
@@ -576,6 +577,7 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   superscript: { ink: "#262626" },
   italic: { ink: "#262626" },
   link: { ink: blue },
+  expandText: { ink: blue },
   code: { ink: "#8a5cb8" },
   lineBreak: { ink: grey },
   padding: {

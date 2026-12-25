@@ -305,7 +305,7 @@ export enum NodeType {
     NodeParagraph = "paragraph",
 
     /**
-     * props: text, page (+ pageAnchor) | url, style (fill|outline)
+     * props: text, page (+ pageAnchor) | url, style (fill|outline|text)
      */
     NodeButton = "button",
 
@@ -806,6 +806,12 @@ export interface Tokens {
     "contentWidth": string;
     "wideWidth": string;
     "base": Base;
+
+    /**
+     * RegionGap is the space between header, page and footer; the block gap
+     * when empty. Optional (schema 28).
+     */
+    "regionGap"?: string;
 
     /**
      * Spacing is the spacing scale; box props (padding, margin, radius)

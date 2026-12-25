@@ -14,11 +14,7 @@ import (
 // social-link blocks, whose icons WordPress draws.
 
 func newBlockWriter(src ports.Source) *blockWriter {
-	name := src.Name
-	if name == "" {
-		name = src.Design.Meta.Name
-	}
-	return &blockWriter{doc: src.Design, year: src.Year, name: name, slug: src.Slug, live: src.Live, language: src.Design.DefaultContentLanguage()}
+	return &blockWriter{doc: src.Design, year: src.Year, name: src.SiteTitle(), slug: src.Slug, live: src.Live, language: src.Design.DefaultContentLanguage()}
 }
 
 func (w *blockWriter) siteLogo(n design.Node) {
