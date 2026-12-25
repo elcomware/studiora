@@ -1,7 +1,7 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
-import type { Page } from "./doc";
 import { Icon, type IconName } from "./icons";
+import { matchesLanguage, outlineKindLook, outlineKinds, sameOutlineItems, type OutlineItem, type OutlineKind, type OutlineLanguage } from "./outlineItems";
 import "./editor-panels.css";
 
 export function OutlineLabel({ icon, label }: { icon: IconName; label: string }) {
@@ -37,32 +37,38 @@ export function OutlineSearch({ label, value, onChange, className = "page-find" 
 export const normalizeOutlineSearch = (value: string) =>
   value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").trim();
 
-export function samePageRows(before: Page[] | null | undefined, after: Page[] | null | undefined): boolean {
-  if (before === after) return true;
-  const a = before ?? [], b = after ?? [];
-  return a.length === b.length && a.every((p, i) => {
-    const q = b[i];
-    return p === q || (p.id === q.id && p.slug === q.slug && p.title === q.title &&
-      p.home === q.home && p.status === q.status);
-  });
-}
+export interface OutlineFilter { query: string; kind: "" | OutlineKind; language: string }
+export const noOutlineFilter: OutlineFilter = { query: "", kind: "", language: "" };
 
 const PAGE_ROW_HEIGHT = 44;
 const PAGE_OVERSCAN = 4;
 
-export const PageOutline = memo(function PageOutline({ pages, activeId, filter, onFind, onPage, onAdd }: {
-  pages: Page[] | null | undefined;
-  activeId: string | undefined;
-  filter: string;
-  onFind: (filter: string) => void;
-  onPage: (id: string) => void;
+export const PageOutline = memo(function PageOutline({ items, languages, activeKey, filter, onFilter, onOpen, onAdd }: {
+  items: OutlineItem[];
+  /** The site's languages, its own first. */
+  languages: OutlineLanguage[];
+  activeKey: string | undefined;
+  filter: OutlineFilter;
+  onFilter: (filter: OutlineFilter) => void;
+  onOpen: (item: OutlineItem) => void;
   onAdd: () => void;
 }) {
-  const { text } = useText();
+  const { text, number } = useText();
   const metaPrefix = useId();
-  const query = normalizeOutlineSearch(filter);
-  const matches = useMemo(() => (pages ?? []).filter((p) =>
-    !query || normalizeOutlineSearch(`${p.title} / ${p.slug}`).includes(query)), [pages, query]);
+  const query = normalizeOutlineSearch(filter.query);
+  // A type or language that left the site must not keep hiding rows.
+  const kinds = useMemo(() => outlineKinds.flatMap((kind) => {
+    const count = items.filter((item) => item.kind === kind).length;
+    return count ? [{ kind, count }] : [];
+  }), [items]);
+  const kind = kinds.some((option) => option.kind === filter.kind) ? filter.kind : "";
+  const multilingual = languages.length > 1;
+  const language = multilingual && languages.some(({ tag }) => tag === filter.language) ? filter.language : "";
+  const names = useMemo(() => new Map(languages.map(({ tag, label }) => [tag, label])), [languages]);
+  const matches = useMemo(() => items.filter((item) =>
+    (!kind || item.kind === kind) && matchesLanguage(item, language) &&
+    (!query || normalizeOutlineSearch(item.slug === undefined ? item.title : `${item.title} / ${item.slug}`).includes(query))),
+  [items, kind, language, query]);
   const windowed = matches.length > 80;
   const scroller = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
@@ -84,17 +90,17 @@ export const PageOutline = memo(function PageOutline({ pages, activeId, filter, 
     el.scrollTop = 0;
     setTop(0);
     setFocusedId(undefined);
-  }, [query, windowed]);
+  }, [query, kind, language, windowed]);
   const start = windowed ? Math.max(0, Math.floor(top / PAGE_ROW_HEIGHT) - PAGE_OVERSCAN) : 0;
   const end = windowed ? Math.min(matches.length, Math.ceil((top + height) / PAGE_ROW_HEIGHT) + PAGE_OVERSCAN) : matches.length;
-  const focusedIndex = focusedId ? matches.findIndex((page) => page.id === focusedId) : -1;
-  const activeIndex = activeId ? matches.findIndex((page) => page.id === activeId) : -1;
+  const focusedIndex = focusedId ? matches.findIndex((item) => item.key === focusedId) : -1;
+  const activeIndex = activeKey ? matches.findIndex((item) => item.key === activeKey) : -1;
   const tabStop = focusedIndex >= 0 ? focusedIndex :
     activeIndex >= start && activeIndex < end ? activeIndex : Math.min(matches.length - 1, Math.floor(top / PAGE_ROW_HEIGHT));
-  const rows = matches.slice(start, end).map((page, index) => ({ page, index: index + start }));
+  const rows = matches.slice(start, end).map((item, index) => ({ item, index: index + start }));
   // A keyboard target must not disappear if the user scrolls with the wheel.
   if (windowed && focusedIndex >= 0 && (focusedIndex < start || focusedIndex >= end)) {
-    rows.push({ page: matches[focusedIndex], index: focusedIndex });
+    rows.push({ item: matches[focusedIndex], index: focusedIndex });
     rows.sort((a, b) => a.index - b.index);
   }
   useLayoutEffect(() => {
@@ -126,50 +132,72 @@ export const PageOutline = memo(function PageOutline({ pages, activeId, filter, 
     if (rowTop < el.scrollTop) el.scrollTop = rowTop;
     if (rowTop + PAGE_ROW_HEIGHT > el.scrollTop + el.clientHeight)
       el.scrollTop = rowTop + PAGE_ROW_HEIGHT - el.clientHeight;
-    focusAfterScroll.current = matches[target].id;
-    setFocusedId(matches[target].id);
+    focusAfterScroll.current = matches[target].key;
+    setFocusedId(matches[target].key);
     setTop(el.scrollTop);
   };
   return (
     <section id="studio-outline-pages-panel" className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
       <div className="outline-page-toolbar">
-        <OutlineSearch label={text("studio.findPage")} value={filter} onChange={onFind} />
+        <OutlineSearch label={text("studio.findPage")} value={filter.query} onChange={(value) => onFilter({ ...filter, query: value })} />
         <div className="outline-page-actions">
           <OutlineShortcut name={text("studio.addPage")} help={text("studio.outlineAddHelp")} onClick={onAdd} />
+        </div>
+        <div className="outline-page-filters">
+          <select aria-label={text("studio.filterKind")} value={kind}
+            onChange={(e) => onFilter({ ...filter, kind: e.target.value as OutlineFilter["kind"] })}>
+            <option value="">{text("studio.allKinds")}</option>
+            {kinds.map((option) => <option key={option.kind} value={option.kind}>
+              {text(outlineKindLook[option.kind].many)} ({number.format(option.count)})
+            </option>)}
+          </select>
+          {multilingual && <select aria-label={text("studio.filterLanguage")} value={language}
+            onChange={(e) => onFilter({ ...filter, language: e.target.value })}>
+            <option value="">{text("studio.allLanguages")}</option>
+            {languages.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
+          </select>}
         </div>
       </div>
       <div ref={scroller} className={windowed ? "outline-scroll outline-window-scroll" : "outline-scroll"}
         onScroll={windowed ? (e) => setTop(e.currentTarget.scrollTop) : undefined}>
         <ul className={windowed ? "tree outline-window" : "tree"}
           style={windowed ? { blockSize: matches.length * PAGE_ROW_HEIGHT } : undefined}>
-          {rows.map(({ page: p, index }) => (
-            <li key={p.id} className="outline-row-card"
+          {rows.map(({ item, index }) => {
+            const active = item.key === activeKey;
+            const look = outlineKindLook[item.kind];
+            const type = text(item.home ? "studio.kindHome" : item.kind !== "article" ? look.one :
+              item.id === "archive" ? "studio.kindArticleList" : "studio.kindArticleSingle");
+            const spoken = item.languages.map((tag) => names.get(tag) ?? tag).join(", ");
+            return <li key={item.key} className="outline-row-card"
               aria-posinset={windowed ? index + 1 : undefined} aria-setsize={windowed ? matches.length : undefined}
               style={windowed ? { insetBlockStart: index * PAGE_ROW_HEIGHT, blockSize: PAGE_ROW_HEIGHT } : undefined}>
-              <button className={p.id === activeId ? "row active outline-page" : "row outline-page"}
-                aria-current={p.id === activeId ? "page" : undefined} aria-label={p.title}
-                aria-describedby={`${metaPrefix}-${index}`} title={p.title} onClick={() => onPage(p.id)}
-                data-outline-page={p.id} tabIndex={windowed ? (index === tabStop ? 0 : -1) : undefined}
-                onFocus={windowed ? () => setFocusedId(p.id) : undefined} onKeyDown={(e) => onRowKeys(e, index)}>
-                <OutlineLabel icon="page" label={p.title} />
-                {p.id === activeId && <svg className="outline-current-check" width="14" height="14" viewBox="0 0 16 16"
+              <button className={active ? "row active outline-page" : "row outline-page"}
+                aria-current={active ? "page" : undefined} aria-label={item.status ? item.title : `${type}: ${item.title}`}
+                aria-describedby={`${metaPrefix}-${index}`} title={item.title} onClick={() => onOpen(item)}
+                data-outline-page={item.key} tabIndex={windowed ? (index === tabStop ? 0 : -1) : undefined}
+                onFocus={windowed ? () => setFocusedId(item.key) : undefined} onKeyDown={(e) => onRowKeys(e, index)}>
+                <OutlineLabel icon={look.icon} label={item.title} />
+                {active && <svg className="outline-current-check" width="14" height="14" viewBox="0 0 16 16"
                   aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
                   <path d="m3.5 8 3 3 6-6" />
                 </svg>}
               </button>
               <small aria-hidden="true" className="outline-page-meta" id={`${metaPrefix}-${index}`}>
-                {p.home && <span>{text("studio.home")}</span>}
-                <span data-state={p.status}>{text(p.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>
+                <span>{type}</span>
+                {item.status && <span data-state={item.status}>{text(item.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>}
+                {multilingual && spoken && <span className="outline-page-language"><bdi>{spoken}</bdi></span>}
               </small>
-            </li>
-          ))}
+            </li>;
+          })}
         </ul>
         {!matches.length && <div className="outline-empty">
-          <p role="status">{text(query ? "studio.outlineNoMatches" : "studio.outlineNoPages")}</p>
-          {query && <button className="link" onClick={() => onFind("")}>{text("studio.outlineClear")}</button>}
+          <p role="status">{text(kind || language ? "studio.outlineNothingFiltered" : query ? "studio.outlineNoMatches" : "studio.outlineNoPages")}</p>
+          {(kind || language || query) && <button className="link" onClick={() => onFilter(noOutlineFilter)}>
+            {text(kind || language ? "studio.outlineClearFilters" : "studio.outlineClear")}</button>}
         </div>}
       </div>
     </section>
   );
-}, (a, b) => a.activeId === b.activeId && a.filter === b.filter &&
-  a.onPage === b.onPage && a.onAdd === b.onAdd && a.onFind === b.onFind && samePageRows(a.pages, b.pages));
+}, (a, b) => a.activeKey === b.activeKey && a.filter === b.filter &&
+  a.onOpen === b.onOpen && a.onAdd === b.onAdd && a.onFilter === b.onFilter && sameOutlineItems(a.items, b.items) &&
+  a.languages.length === b.languages.length && a.languages.every(({ tag, label }, i) => tag === b.languages[i].tag && label === b.languages[i].label));

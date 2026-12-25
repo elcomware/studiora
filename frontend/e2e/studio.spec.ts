@@ -151,7 +151,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
     throw new Error(`unexpected browser popup: ${d.message()}`);
   });
   await page.locator(".editor-outline-pages").getByRole("button", { name: "Add page", exact: true }).click();
-  const ask = page.getByRole("dialog", { name: "Page title" });
+  const ask = page.getByRole("dialog", { name: "Add page" });
   await ask.getByRole("textbox").fill("Never added");
   await ask.press("Escape");
   await expect(ask).toBeHidden();
@@ -257,8 +257,8 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="unfold-pages"]').click();
   await expect(page.locator("aside.pages")).toBeVisible();
 
-  // The outline holds pages only, with a search; templates and parts are
-  // in Pages › Templates and parts.
+  // The outline names pages, article layouts and shared parts, with a search;
+  // the trees inside templates and parts are in Pages › Templates and parts.
   await expect(page.locator("aside.pages summary")).toHaveCount(0);
   await page.getByRole("searchbox", { name: "Find a page" }).fill("abo");
   await expect(page.locator("aside.pages .editor-outline-pages .tree .row")).toHaveCount(1);

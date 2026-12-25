@@ -1,19 +1,25 @@
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it } from "vitest";
-import { PageOutline, samePageRows } from "./Outline";
+import { noOutlineFilter, PageOutline } from "./Outline";
+import { outlineItems, outlineLanguages, sameOutlineItems } from "./outlineItems";
 import NodeOutline from "./NodeOutline";
-import type { Page } from "./doc";
+import type { Doc, Page } from "./doc";
 
 const home: Page = {
   id: "home", title: "Home", slug: "home", status: "publish", home: true,
   nodes: [{ type: "group", children: [{ type: "heading", props: { text: "Welcome" } }] }],
 };
 const noop = () => {};
+const renderPages = (pages: Page[], filter: Partial<typeof noOutlineFilter> = {}, site: Partial<Doc> = {}) => {
+  const doc = { pages, ...site } as Doc;
+  return renderToStaticMarkup(h(PageOutline, { items: outlineItems(doc), languages: outlineLanguages(doc, "en"),
+    activeKey: "home", filter: { ...noOutlineFilter, ...filter }, onFilter: noop, onOpen: noop, onAdd: noop }));
+};
 
 it("distinguishes page role from publication status and handles no matches", () => {
   const pages = [home, { ...home, id: "contact", title: "Contact", home: false, status: "draft" as const }];
-  const render = (filter: string) => renderToStaticMarkup(h(PageOutline, {pages, activeId:"home", filter, onFind:noop, onPage:noop, onAdd:noop}));
+  const render = (filter: string) => renderPages(pages, { query: filter });
   expect(render("")).toContain('aria-current="page"');
   expect(render("")).toContain("Published");
   expect(render("")).toContain("Draft");
@@ -42,9 +48,7 @@ it("renders optional node details on nested rows and leaves other rows unclutter
 
 it("finds pages by a URL slug", () => {
   const p = { ...home, slug: "our-work" };
-  const markup = renderToStaticMarkup(h(PageOutline, {
-    pages: [p], activeId: p.id, filter: "our-work", onFind: noop, onPage: noop, onAdd: noop,
-  }));
+  const markup = renderPages([p], { query: "our-work" });
   expect(markup).toContain('aria-current="page"');
 });
 
@@ -64,8 +68,48 @@ it("keeps page navigation stable on prose edits while noticing visible page meta
   const home: Page = { id: "home", slug: "home", title: "Home", home: true, status: "publish", nodes: [] };
   const about: Page = { id: "about", slug: "about", title: "About", status: "draft", nodes: [] };
   const before = [home, about];
-  expect(samePageRows(before, [{ ...home, nodes: [{ type: "paragraph", props: { text: "Edited" } }] }, about])).toBe(true);
-  expect(samePageRows(before, [home, { ...about, title: "About us" }])).toBe(false);
-  expect(samePageRows(before, [home, { ...about, status: "publish" }])).toBe(false);
-  expect(samePageRows(before, [about, home])).toBe(false);
+  const same = (a: Page[], b: Page[]) => sameOutlineItems(outlineItems({ pages: a } as Doc), outlineItems({ pages: b } as Doc));
+  expect(same(before, [{ ...home, nodes: [{ type: "paragraph", props: { text: "Edited" } }] }, about])).toBe(true);
+  expect(same(before, [home, { ...about, title: "About us" }])).toBe(false);
+  expect(same(before, [home, { ...about, status: "publish" }])).toBe(false);
+  expect(same(before, [about, home])).toBe(false);
+});
+
+const site: Partial<Doc> = {
+  site: { language: "en", locales: [{ tag: "fr", label: "Français" }], storefront: { cart: "basket" } },
+  parts: [
+    { id: "header", name: "Header", area: "header", nodes: [{ type: "site-title" }] },
+    { id: "header-fr", name: "En-tête", area: "header", nodes: [{ type: "site-title" }] },
+    { id: "footer", name: "Footer", area: "footer", nodes: [{ type: "paragraph" }] },
+    { id: "empty", name: "Empty", area: "general", nodes: [] },
+  ],
+  templates: [
+    { id: "page", name: "Page", nodes: ["header", "content", "footer"].map((ref) => ref === "content" ? { type: "content" } : { type: "part", props: { ref } }) },
+    { id: "page-fr", name: "Page FR", nodes: ["header-fr", "footer"].map((ref) => ({ type: "part", props: { ref } })) },
+    { id: "single", name: "Post", nodes: [{ type: "content" }] },
+  ],
+};
+const basket: Page = { id: "basket", slug: "basket", title: "Basket", status: "publish", nodes: [] };
+const accueil: Page = { id: "home-fr", slug: "home-fr", title: "Accueil", status: "draft", language: "fr", translationOf: "home", template: "page-fr", nodes: [] };
+
+it("names the type and language of every page, article layout and shared part", () => {
+  const items = outlineItems({ pages: [home, basket, accueil], ...site } as Doc);
+  expect(items.map(({ key, kind, languages }) => [key, kind, languages.join()])).toEqual([
+    ["home", "page", "en"], ["basket", "shop", "en"], ["home-fr", "page", "fr"],
+    ["template:single", "article", ""],
+    ["part:header", "header", "en"], ["part:header-fr", "header", "fr"], ["part:footer", "footer", "en,fr"],
+  ]);
+  const markup = renderPages([home, basket, accueil], {}, site);
+  for (const words of ["Home page", "Shop page", "Single article", "Français", "English"]) expect(markup).toContain(words);
+});
+
+it("filters by type and language, and ignores a filter that no longer exists", () => {
+  const pages = [home, basket, accueil];
+  const shown = (filter: Partial<typeof noOutlineFilter>, options = site) =>
+    [...renderPages(pages, filter, options).matchAll(/data-outline-page="([^"]+)"/g)].map((match) => match[1]);
+  expect(shown({ kind: "shop" })).toEqual(["basket"]);
+  expect(shown({ language: "fr" })).toEqual(["home-fr", "template:single", "part:header-fr", "part:footer"]);
+  expect(shown({ kind: "header", language: "en" })).toEqual(["part:header"]);
+  expect(shown({ kind: "article", language: "de" }, {})).toHaveLength(3);
+  expect(renderPages(pages, { kind: "shop", language: "fr" }, site)).toContain("Clear filters");
 });
