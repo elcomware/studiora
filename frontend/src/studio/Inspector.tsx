@@ -20,7 +20,7 @@ import { gridSizeOf } from "./gridShape";
 import { hasGridPlacement } from "./gridPlacement";
 import type { GridGapGuide } from "./gridGapGuides";
 import { EmbedSourceField } from "./EmbedSourceField";
-import { lazy, Suspense, useId, useState } from "react";
+import { lazy, Suspense, useId, useRef, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
@@ -70,6 +70,7 @@ import {
 import { AdvancedCSS } from "./AdvancedCSS";
 import { inlineTextTypes } from "./TextWriting";
 import { backgroundMode } from "./backgroundChoice";
+import { FindSetting, Finding, FoundIn } from "./InspectorFind";
 import { BackgroundChoiceFields } from "./BackgroundChoiceFields";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
@@ -125,6 +126,9 @@ export default function NodeInspector(props: {
   const id = useId();
   const { tab } = props.view;
   const setTab = (tab: InspectorTab) => props.onView({ tab });
+  const body = useRef<HTMLDivElement>(null);
+  const { find = "", changedOnly = false } = props.view;
+  const finding = ready.boxStyles && (find.trim() !== "" || changedOnly);
   const [advancedCSS, setAdvancedCSS] = useState(false);
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
@@ -133,6 +137,8 @@ export default function NodeInspector(props: {
   const [visitors, setVisitors] = useState<{ path: string; snapshot: DNode }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
   const s = spec(node.type);
+  // What a new element of this kind starts with counts as unchanged.
+  const fresh = s?.make(doc).props;
   const parentPath = p.indexes.length > 1 ? `${p.scope}:${p.id}/${p.indexes.slice(0, -1).join("/")}` : `${p.scope}:${p.id}`;
   const parent = p.indexes.length > 1 ? getNode(doc, parentPath) : undefined;
   const index = p.indexes[p.indexes.length - 1];
@@ -277,6 +283,7 @@ export default function NodeInspector(props: {
   ) : (
     <FieldControl
       key={f.key}
+      changed={inspectorFieldTab(node.type, f.key) !== "content" && (node.props?.[deviceKey(f.key)] ?? "") !== (fresh?.[f.key] ?? "")}
       field={f}
       doc={doc}
       value={node.props?.[deviceKey(f.key)] ?? ""}
@@ -402,7 +409,8 @@ export default function NodeInspector(props: {
   } as const;
 
   return (
-    <div className="inspector-body">
+    <Finding.Provider value={finding}>
+    <div className="inspector-body" ref={body}>
       {rowLayoutDraft && (
         <ToolDialog title={text("inspector.mergeColumnsTitle")} hint={text("inspector.mergeColumnsHint")}
           size="compact" icon="columns" focusId={`${id}-cancel-columns`} onClose={() => setRowLayoutDraft(null)}
@@ -458,6 +466,8 @@ export default function NodeInspector(props: {
           {i.message}
         </p>
       ))}
+      {ready.boxStyles && <FindSetting body={body} query={find} changedOnly={changedOnly}
+        onFind={({ query, changedOnly: only }) => props.onView({ ...(query === undefined ? {} : { find: query }), ...(only === undefined ? {} : { changedOnly: only }) })} />}
       {ready.boxStyles && (
         <div className="inspector-tabs" role="tablist" aria-label={text("inspector.propertyTabs")}>
           {inspectorTabs.map((item, index) => (
@@ -467,7 +477,7 @@ export default function NodeInspector(props: {
               type="button"
               role="tab"
               data-inspector-tab={item}
-              aria-selected={tab === item}
+              aria-selected={!finding && tab === item}
               title={text(labels[item])}
               aria-controls={`${id}-${item}`}
               tabIndex={tab === item ? 0 : -1}
@@ -493,8 +503,9 @@ export default function NodeInspector(props: {
         id={ready.boxStyles ? `${id}-content` : undefined}
         role={ready.boxStyles ? "tabpanel" : undefined}
         aria-labelledby={ready.boxStyles ? `${id}-content-tab` : undefined}
-        hidden={ready.boxStyles && tab !== "content"}
+        hidden={ready.boxStyles && tab !== "content" && !finding}
       >
+        <FoundIn>{text(labels.content)}</FoundIn>
         {node.props?.sectionSample === "true" && (
           <div className="field">
             <p className="muted small">{text("sections.unreviewed")}</p>
@@ -646,7 +657,7 @@ export default function NodeInspector(props: {
                 <PropertySection title={locale === "fr" ? "Image, diaporama ou vidéo" : "Picture, slideshow or video"} icon="image" summary={text("style.allDevices")}
                   open={props.view.folds.backgroundChoice ?? (p.indexes.length === 1 || node.props?.tag === "section" || backgroundMode(node) !== "")}
                   onOpen={(open) => props.onView({ folds: { backgroundChoice: open } })}>
-                  <BackgroundChoiceFields key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
+                  <BackgroundChoiceFields key={path} path={path} node={node} device={props.view.device} latest={props.latestDoc} onChange={props.onChange} />
                 </PropertySection>
               ) : (appearanceFields.length > 0 || node.type === "slideshow") && (
                 <PropertySection title={text("inspector.elementAppearance")} icon="background" summary={text("style.allDevices")}
@@ -701,6 +712,7 @@ export default function NodeInspector(props: {
         </div>
       )}
     </div>
+    </Finding.Provider>
   );
 }
 
@@ -761,7 +773,7 @@ function LabelIconControls({ value, position, gap, size, button, edit }: {
   </div>;
 }
 
-function FieldControl(props: { field: Field; doc: Doc; value: string; inherited?: string; onChange: (v: string) => void }) {
+function FieldControl(props: { changed?: boolean; field: Field; doc: Doc; value: string; inherited?: string; onChange: (v: string) => void }) {
   const { field: f, doc, value } = props;
   const { text, caption } = useText();
   const id = `f-${f.key}`;
@@ -838,7 +850,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; inherited?
       );
   }
   return (
-    <div className={`field compact${["select", "page", "menu", "part", "length"].includes(f.kind ?? "") ? " property-row" : ""}`}>
+    <div className={`field compact${["select", "page", "menu", "part", "length"].includes(f.kind ?? "") ? " property-row" : ""}`} data-changed={props.changed || undefined}>
       <label htmlFor={id}>
         {caption(f.label)}
         {f.required && <span aria-hidden> *</span>}

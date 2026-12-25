@@ -804,6 +804,7 @@ export const english = {
   "style.spacing.pairs": "Opposite sides",
   "style.spacing.margin": "Margin",
   "style.spacing.padding": "Padding",
+  "style.defaultIs": "Default: {value}",
   "style.unit": "Unit: {label}",
   "style.unitOrSize": "Unit or site size: {label}",
   "style.units": "Units",

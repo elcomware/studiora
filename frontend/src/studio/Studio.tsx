@@ -188,7 +188,8 @@ export function Studio(props: StudioProps) {
   const [source, setSource] = useState<{ design: Doc; pageId: string; view: PostView; path: string } | null>(null);
   const [inspectorView, setInspectorView] = useState<InspectorView>({ tab: "content", device: "", folds: {} });
   const updateInspectorView = (patch: Partial<InspectorView>) => setInspectorView((previous) => ({
-    ...previous, ...patch, folds: patch.folds ? { ...previous.folds, ...patch.folds } : previous.folds,
+    // Going to a tab is the end of a search.
+    ...previous, ...(patch.tab ? { find: "", changedOnly: false } : {}), ...patch, folds: patch.folds ? { ...previous.folds, ...patch.folds } : previous.folds,
   }));
   const [boxPreview, setBoxPreview] = useState<{ path: string; values: Record<string, string> }>();
   const [rendered, setRendered] = useState<RenderedElement | null>(null);

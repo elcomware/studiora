@@ -32,11 +32,13 @@ const words = {
   },
 };
 
-export function BackgroundChoiceFields({ path, node, latest, onChange }: {
-  path: string; node: DNode; latest: () => Doc | null; onChange: (doc: Doc) => void;
+export function BackgroundChoiceFields({ path, node, device, latest, onChange }: {
+  path: string; node: DNode; device: string; latest: () => Doc | null; onChange: (doc: Doc) => void;
 }) {
   const id = useId();
   const { locale } = useText();
+  // One screen size has a picture field of its own, which the ribbon goes to.
+  const pictureId = device ? `${id}-picture` : "st-backgroundImage";
   const copy = words[locale === "fr" ? "fr" : "en"];
   const p = node.props ?? {};
   const mode = backgroundMode(node);
@@ -49,12 +51,12 @@ export function BackgroundChoiceFields({ path, node, latest, onChange }: {
   const put = (values: Record<string, string>) => edit((doc) => setBackground(doc, path, values));
   const slides = moreBackgroundImages.map((key) => p[key] ?? "").filter(Boolean);
   const colours = latest()?.tokens.colors;
-  return <div className="background-choice">
+  return <div className="background-choice" data-changed={mode || undefined}>
     <fieldset>
       <legend>{copy.choose}</legend>
       <div className="background-choice-modes">
         {backgroundModes.map((value) => <label key={value} data-checked={mode === value || undefined}>
-          <input type="radio" name={`${id}-mode`} value={value} checked={mode === value} data-style-prop={value === "video" ? "backgroundVideo" : undefined}
+          <input type="radio" name={`${id}-mode`} value={value} checked={mode === value} data-style-prop={value === "video" ? "backgroundVideo" : value === "picture" ? "backgroundImage" : undefined}
             onChange={() => edit((doc) => chooseBackground(doc, path, value))} />
           <Icon name={icons[value]} size={18} />
           <span>{copy.modes[value]}</span>
@@ -67,8 +69,8 @@ export function BackgroundChoiceFields({ path, node, latest, onChange }: {
       {p.backgroundVideo && !p.backgroundMode && <p className="muted small">{copy.old} <button type="button" className="small" onClick={() => put({})}>{copy.add}</button></p>}
     </div>}
     {mode && mode !== "colours" && <div className="field compact">
-      <label htmlFor={`${id}-picture`}>{mode === "video" ? copy.still : mode === "slideshow" ? copy.slide(1) : copy.picture}</label>
-      <ImageField id={`${id}-picture`} value={p.backgroundImage ?? ""} onChange={(value) => put({ backgroundImage: value })} />
+      <label htmlFor={pictureId}>{mode === "video" ? copy.still : mode === "slideshow" ? copy.slide(1) : copy.picture}</label>
+      <ImageField id={pictureId} value={p.backgroundImage ?? ""} onChange={(value) => put({ backgroundImage: value })} />
       {mode === "video" && p.backgroundVideo && !p.backgroundImage && <p className="muted small">{copy.noStill}</p>}
     </div>}
     {mode === "slideshow" && <>
