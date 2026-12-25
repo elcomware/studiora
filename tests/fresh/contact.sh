@@ -40,6 +40,9 @@ enabled=$(curl -fsSL "http://127.0.0.1:$port/")
   fail "configured contact form did not render (HTML: $(save contact "$enabled"))"
 [[ $enabled == *'Your full name'* && $enabled == *'Send test enquiry'* ]] ||
   fail "imported contact labels did not render (HTML: $(save contact "$enabled"))"
+[[ $enabled == *'name="answer[0]"'* && $enabled == *'Send answers'* && $enabled == *'value="studiora_form_send"'* &&
+   $inactive == *'Fresh question'* && $inactive != *'name="answer[0]"'* ]] ||
+  fail "a form of the author's own did not render (HTML: $(save form "$enabled"))"
 # Let WordPress supply the expected link. Stock installs may use plain,
 # dated or post-name permalinks; the fixture must not change this setting.
 privacy_link=$(wp eval '
@@ -103,6 +106,9 @@ invalid=$(contact_post "$contact_token" not-an-email)
 rejected=$(contact_post 'invalid' 'visitor@example.invalid')
 [[ $rejected == *' 303 '* && $rejected == *'studiora_contact_result=retry'* ]] || fail "invalid contact nonce was not refused"
 [ "$(wp eval 'echo (int) get_option("studiora_contact_mail_count", 0);')" = '0' ] || fail "invalid request reached mail capture"
+unsealed=$(curl -fsS -D - -o /dev/null "http://127.0.0.1:$port/wp-admin/admin-post.php" \
+  --data 'action=studiora_form_send' --data "return_id=$return_id" --data 'definition=e30=' --data 'seal=0' --data 'answer[0]=x' | tr -d '\r')
+[[ $unsealed == *' 303 '* && $unsealed == *'studiora_form_result=retry'* ]] || fail "a form the site did not write was not refused"
 sent=$(contact_post "$contact_token" 'visitor@example.invalid')
 [[ $sent == *' 303 '* && $sent == *"Location: http://127.0.0.1:$port/"* &&
    $sent == *'studiora_contact_result=accepted'* ]] || fail "guest contact request was not accepted and redirected locally"

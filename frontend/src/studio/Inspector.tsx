@@ -43,6 +43,7 @@ import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentContr
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
 import {
   choiceNames,
+  formAround,
   columnLayouts,
   columnWidths,
   getNode, sameNode,
@@ -75,6 +76,7 @@ const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
 const SiteIdentity = lazy(() => import("./panels").then((panels) => ({ default: panels.SiteIdentity })));
 const ChoiceEditing = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.ChoiceEditing })));
+const FormEditing = lazy(() => import("./FormEditing").then((module) => ({ default: module.FormEditing })));
 const SendChoicesField = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.SendChoicesField })));
 const TabsEditing = lazy(() => import("./TabsEditing").then((module) => ({ default: module.TabsEditing })));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
@@ -160,7 +162,7 @@ export default function NodeInspector(props: {
     if (r) props.onChange(r.doc, r.path);
   };
 
-  const choices = (adding === "inside" ? insertable(doc, p.scope, node.type) : insertable(doc, p.scope, parent?.type))
+  const choices = (adding === "inside" ? insertable(doc, p.scope, node.type, formAround(doc, path) !== "") : insertable(doc, p.scope, parent?.type, formAround(doc, parentPath) !== ""))
     .filter(option => option.type !== "published-page-list");
 
   const arrangement = arrangementOf(node, props.view.device);
@@ -507,6 +509,9 @@ export default function NodeInspector(props: {
         {contentFields.map(renderField)}
         {(node.type === "choice" || node.type === "choice-option") && <Suspense fallback={null}>
           <ChoiceEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
+        </Suspense>}
+        {(node.type === "form" || node.type === "form-field") && <Suspense fallback={null}>
+          <FormEditing key={path} path={path} node={node} doc={doc} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
         </Suspense>}
         {node.type === "button" && (node.props?.sendChoices || choiceNames(props.doc).size > 0) && <Suspense fallback={null}>
           <SendChoicesField key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />

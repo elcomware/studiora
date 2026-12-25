@@ -95,6 +95,7 @@ type validator struct {
 	// postList counts the post-lists the node is inside (S7).
 	postList  int
 	listDepth int
+	inForm    int // forms around the node
 }
 
 func (v *validator) add(path, format string, a ...any) {
@@ -684,6 +685,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 	if n.Type == NodeList {
 		v.listDepth++
 	}
+	if n.Type == NodeForm {
+		v.inForm++
+	}
 	for i, c := range n.Children {
 		v.node(fmt.Sprintf("%s/%d", path, i), c, sc)
 	}
@@ -692,6 +696,9 @@ func (v *validator) node(path string, n Node, sc scope) {
 	}
 	if n.Type == NodeList {
 		v.listDepth--
+	}
+	if n.Type == NodeForm {
+		v.inForm--
 	}
 	v.parent, v.parentGrid = outer, outerGrid
 }

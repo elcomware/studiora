@@ -1,4 +1,4 @@
-import { formatPath, getNode, insertable, parentOf, parsePath, updateNode, type DNode, type Doc } from "./doc";
+import { formatPath, formAround, getNode, insertable, parentOf, parsePath, updateNode, type DNode, type Doc } from "./doc";
 
 type Capture = { paths: readonly string[]; nodes: readonly DNode[] };
 type Result = { doc: Doc; path: string };
@@ -38,7 +38,7 @@ export function captureGrouping(doc: Doc, paths: readonly string[]): Capture | n
   if (!paths.length) return null;
   const site = siblingSite(doc, paths[0]);
   if (!site || !insertable(doc, "page", site.node?.type).some(s => s.type === "group")) return null;
-  const allInside = new Set(insertable(doc, "page", "group").map(s => s.type));
+  const allInside = new Set(insertable(doc, "page", "group", formAround(doc, site.parent) !== "").map(s => s.type));
   const ordered = paths.map(path => {
     const pos = parsePath(path);
     return pos && formatPath(pos) === path && parentOf(path) === site.parent
@@ -86,7 +86,7 @@ function ungroupSite(doc: Doc, path: string, original: DNode) {
       !(key === "layout" && (value === "stack" || value === "row")) && !(key === "tag" && value === "div"))) return null;
   const site = siblingSite(doc, path);
   if (!site || site.siblings[site.start] !== original || protectedBranch(original)) return null;
-  const allowed = new Set(insertable(doc, "page", site.node?.type).map(s => s.type));
+  const allowed = new Set(insertable(doc, "page", site.node?.type, formAround(doc, site.parent) !== "").map(s => s.type));
   return original.children.some(node => !allowed.has(node.type)) ? null : { site, children: original.children };
 }
 

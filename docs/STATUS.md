@@ -55,6 +55,14 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   address, and a choice on that page starts from it. This is not a payment or a
   form: nothing is stored or sent elsewhere. Every style matched within a pixel
   in static HTML and a fresh WordPress at 1300 and 390 px, in both directions.
+- A **form** (Elements) holds questions of the author's own: one or several
+  lines of text, email, phone, number, date, a box to tick, or a choice, mixed
+  with any other content. In WordPress the free Studiora Contact plugin draws
+  the fields and emails the answers; nothing is stored, and without the plugin
+  visitors read a note. On a static site, sending opens the visitor's own email
+  app with the answers filled in. Fields matched within a pixel in static HTML
+  and a fresh WordPress at 1300 and 390 px. Drupal leaves forms out. No file
+  uploads, no list of received answers.
 - **A section's background** is a choice: colour only, a picture, a slideshow,
   moving colours or a video (Inspector, Appearance). What moves starts by
   itself without sound, in the section and never in a pop-up, with a play and

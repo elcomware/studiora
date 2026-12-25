@@ -300,6 +300,10 @@ func (w *blockWriter) node(n design.Node) {
 		w.list(n)
 	case design.NodeDetails:
 		w.details(n, stylecss.ToggleClass(n), n.Prop("summary"), n.Prop("open") == "true")
+	case design.NodeForm:
+		w.form(n)
+	case design.NodeFormField:
+		w.formField(n)
 	case design.NodeChoice:
 		w.choice(n)
 	case design.NodeTabs:

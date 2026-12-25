@@ -15,8 +15,8 @@ export type CanvasCopy = Words & {
 
 const marked = "[data-studiora-text], [data-studiora-list-copy], [data-studiora-label-copy]";
 const own = "h1[data-studiora],h2[data-studiora],h3[data-studiora],h4[data-studiora],h5[data-studiora],h6[data-studiora],p[data-studiora]";
-const plainTypes = new Set(["button", "description-item", "tab", "choice", "choice-option"]);
-const optional = new Set(["caption", "cite", "richItemBadge", "richItemSummary"]);
+const plainTypes = new Set(["button", "description-item", "tab", "choice", "choice-option", "form", "form-field"]);
+const optional = new Set(["caption", "cite", "richItemBadge", "richItemSummary", "fieldHelp"]);
 
 const fieldOf = (el: Element) => el.getAttribute("data-studiora-text") ?? "text";
 const owner = (el: Element) => el.closest("[data-studiora]");

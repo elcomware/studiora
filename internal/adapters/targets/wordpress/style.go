@@ -8,6 +8,7 @@ import (
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
+	"studiora/internal/adapters/targets/form"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
 	"studiora/internal/adapters/targets/totop"
@@ -168,6 +169,9 @@ func customCSS(d *design.Document) string {
 	}
 	if usesNode(d, func(n design.Node) bool { return stylecss.TableLinesClass(n) != "" }) {
 		b.WriteString(stylecss.TableLinesCSS)
+	}
+	if usesNode(d, form.Uses) {
+		b.WriteString(form.CSS(styleOpts.Vars.Color(t.Base.Text), styleOpts.Vars.Color(t.Base.Background)))
 	}
 	if usesNode(d, choice.Uses) {
 		b.WriteString(choice.CSS(styleOpts.Vars.Color(t.Base.Text), styleOpts.Vars.Color(t.Base.Background)))

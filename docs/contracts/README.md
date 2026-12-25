@@ -112,6 +112,19 @@ older builds then reject the project rather than drop the setting.
   needs, so a form can hold the same element later. Static HTML writes a
   fieldset; WordPress keeps a Paragraph and a List that the theme's script
   turns into one; Drupal omits them.
+- *Forms.* `form` holds any content. Its `text` is the send button; `formName`
+  the subject of the message (one line, 80 characters), `formThanks` what is
+  shown after sending (300), `formEmail` the address a static site writes to,
+  and `formStyle` is empty, `filled` or `line`. A `form-field` stands inside a
+  form at any depth and nowhere else: `text` is its question, `fieldType` is
+  empty (one line), `long`, `email`, `phone`, `number`, `date` or `agree`,
+  with optional `fieldRequired: "true"` and `fieldHelp`. A `choice` inside a
+  form is a question too. A form has at most 40 questions and never holds
+  another form or a contact form. Static HTML writes a `mailto:` form with a
+  short script; without `formEmail` it writes a note. WordPress keeps Group and
+  Paragraph blocks, which the Studiora Contact plugin turns into fields; it
+  signs what the page asks, so an answer to anything else is refused.
+  `formEmail` never reaches a WordPress export. Drupal omits forms.
 - *Group background.* A `group` with `backgroundMode` (`picture`, `slideshow`,
   `colours`, `video`) says what lies behind its content. `backgroundImage` is
   the picture, the first slide, and the still shown before a video plays or

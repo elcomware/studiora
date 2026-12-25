@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Studiora Contact
  * Description:       Enables delivery for optional Studiora contact blocks.
- * Version:           0.1.0
+ * Version:           0.2.0
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * License:           GPL-2.0-or-later
@@ -10,6 +10,8 @@
  */
 
 defined( 'ABSPATH' ) || exit;
+
+require __DIR__ . '/forms.php';
 
 function studiora_contact_settings() {
 	$settings = get_option( 'studiora_contact', array() );
@@ -93,6 +95,19 @@ function studiora_contact_finish( $id, $result ) {
 	exit;
 }
 
+// This is a short best-effort rate limit, not an authorization check.
+// Never trust proxy headers or store the raw address.
+function studiora_contact_turn() {
+	$addr = $_SERVER['REMOTE_ADDR'] ?? '';
+	$identity = filter_var( $addr, FILTER_VALIDATE_IP ) ? inet_pton( $addr ) : 'unknown';
+	$key = 'studiora_contact_' . wp_hash( (string) $identity, 'nonce' );
+	if ( false !== get_transient( $key ) ) {
+		return false;
+	}
+	set_transient( $key, 1, 20 );
+	return true;
+}
+
 function studiora_contact_submit() {
 	if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) ) {
 		wp_die( esc_html__( 'This form expects a POST request.', 'studiora-contact' ), '', array( 'response' => 405 ) );
@@ -111,15 +126,9 @@ function studiora_contact_submit() {
 		studiora_contact_finish( $id, 'fields' );
 	}
 
-	// This is a short best-effort rate limit, not an authorization check.
-	// Never trust proxy headers or store the raw address.
-	$addr = $_SERVER['REMOTE_ADDR'] ?? '';
-	$identity = filter_var( $addr, FILTER_VALIDATE_IP ) ? inet_pton( $addr ) : 'unknown';
-	$key = 'studiora_contact_' . wp_hash( (string) $identity, 'nonce' );
-	if ( false !== get_transient( $key ) ) {
+	if ( ! studiora_contact_turn() ) {
 		studiora_contact_finish( $id, 'wait' );
 	}
-	set_transient( $key, 1, 20 );
 	$body = $name . "\n" . $email . "\n\n" . $message;
 	$sent = wp_mail( $settings['recipient'], __( 'Website contact form', 'studiora-contact' ), $body );
 	studiora_contact_finish( $id, $sent ? 'accepted' : 'retry' );
@@ -189,6 +198,6 @@ function studiora_contact_render( $html ) {
 add_filter( 'render_block_core/html', 'studiora_contact_render' );
 add_action( 'wp_enqueue_scripts', static function () {
 	if ( studiora_contact_settings()['enabled'] ) {
-		wp_enqueue_style( 'studiora-contact', plugins_url( 'contact.css', __FILE__ ), array(), '0.1.0' );
+		wp_enqueue_style( 'studiora-contact', plugins_url( 'contact.css', __FILE__ ), array(), '0.2.0' );
 	}
 } );

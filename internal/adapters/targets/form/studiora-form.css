@@ -1,0 +1,20 @@
+:root .studiora-form { --form-line: color-mix(in srgb, currentColor 45%, $background); }
+.studiora-form:not(.is-ready, .block-editor-block-list__block) > :not(.studiora-form-note) { display: none; }
+.studiora-form-body { display: grid; gap: 1.15rem; min-inline-size: 0; margin: 0; }
+.studiora-form .studiora-form-body > :where(*) { margin-block: 0; min-inline-size: 0; }
+:root .studiora-field { display: grid; gap: .4rem; min-inline-size: 0; }
+:root .studiora-field > * { margin: 0; }
+:root .studiora-field-label { font-weight: 600; line-height: 1.4; }
+:root .is-required > .studiora-field-label::after { content: " *" / ""; }
+:root .studiora-field-help { font-size: .875em; line-height: 1.45; opacity: .8; }
+:root .studiora-form-body .studiora-field > :is(input:not([type="checkbox"]), textarea) { box-sizing: border-box; inline-size: 100%; min-inline-size: 0; min-block-size: 2.9em; margin: 0; padding: .65em .8em; border: 1px solid var(--form-line); border-radius: 4px; background: transparent; color: inherit; font: inherit; font-weight: 400; line-height: 1.4; }
+:root .studiora-form-body .studiora-field > textarea { min-block-size: 8.5em; resize: vertical; }
+:root .is-form-filled .studiora-field > :is(input:not([type="checkbox"]), textarea) { border-color: transparent; border-block-end-color: var(--form-line); background: color-mix(in srgb, currentColor 7%, transparent); }
+:root .is-form-line .studiora-field > :is(input:not([type="checkbox"]), textarea) { padding-inline: 0; border-width: 0 0 1px; border-radius: 0; }
+:root .studiora-form-body .studiora-field > :is(input, textarea):focus-visible { outline: 2px solid $text; outline-offset: 2px; }
+:root .studiora-form-body .is-field-agree { grid-template-columns: auto minmax(0, 1fr); gap: .3rem .65rem; align-items: baseline; }
+:root .studiora-form-body .is-field-agree > .studiora-field-label { font-weight: 400; }
+:root .studiora-form-body .is-field-agree > .studiora-field-help { grid-column: 2; }
+:root .studiora-form-body .is-field-agree > input { inline-size: 1.1em; block-size: 1.1em; margin: 0; accent-color: $text; transform: translateY(.15em); }
+:root .studiora-form-body :is(button, .button) { cursor: pointer; }
+:root .studiora-form-body > .studiora-form-note { font-size: .875em; opacity: .8; }

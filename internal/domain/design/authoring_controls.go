@@ -31,7 +31,7 @@ func (n Node) usesAuthoringControls() bool {
 		return n.Prop("pageAnchor") != "" || n.Prop("sendChoices") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
 	case NodeTable:
 		return n.Prop("lines") != "" || n.Prop("lineColor") != "" || n.Prop("captionPlacement") != "" || n.Prop("captionAlign") != ""
-	case NodeTabs, NodeTab, NodeChoice, NodeChoiceOption:
+	case NodeTabs, NodeTab, NodeChoice, NodeChoiceOption, NodeForm, NodeFormField:
 		return true
 	case NodeDetails:
 		return n.Prop("toggleStyle") != "" || n.Prop("toggleMark") != "" || n.Prop("toggleColor") != ""
@@ -125,6 +125,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 	}
 	v.cardFilter(path, n)
 	v.choice(path, n)
+	v.form(path, n)
 	v.backgroundChoice(path, n)
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
 		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)

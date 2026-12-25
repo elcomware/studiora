@@ -33,6 +33,7 @@ import {
   type MovePosition,
   partRefs,
   postTemplate,
+  formAround,
   parentOf,
   parsePath,
   remove,
@@ -1345,7 +1346,7 @@ export function Studio(props: StudioProps) {
           if (!r) return;
           edit(r.doc, r.path);
           setShowInspector(true);
-          updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" && type !== "tabs" && type !== "choice" ? "layout" : "content" });
+          updateInspectorView({ tab: overrides?.style === "wave" ? "appearance" : spec(type)?.container && type !== "details" && type !== "tabs" && type !== "choice" && type !== "form" ? "layout" : "content" });
         };
         if (type !== "list" || !doc.listStyleDefaults?.[node.props?.ordered === "true" ? "numbers" : "bullets"]) {
           insertFresh(doc, node);
@@ -2162,7 +2163,7 @@ export function Studio(props: StudioProps) {
               const slot = parsePath(path);
               if (!slot) return false;
               const parentType = slot.indexes.length > 1 ? getNode(latest, parentOf(path))?.type : undefined;
-              if (!insertable(latest, slot.scope, parentType).some(option => option.type === node.type)) return false;
+              if (!insertable(latest, slot.scope, parentType, formAround(latest, parentOf(path)) !== "").some(option => option.type === node.type)) return false;
               const next = updateNode(latest, path, () => node);
               if (next === latest) return false;
               edit(next, path);

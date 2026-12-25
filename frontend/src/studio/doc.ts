@@ -366,6 +366,7 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   if (node.type === "description-item" && target?.type !== "description-list") return null;
   if (target?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
   if (gridSizeOf(target)) return insert(doc, into + "/0", node);
+  if (!fitsForm(node, formAround(doc, into) !== "")) return null;
   const next = clone(doc);
   let list: DNode[] | null;
   if (p.indexes.length === 0) {
@@ -389,6 +390,20 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
 // Some elements mean nothing without a slide, a tab, or two options.
 const least: Record<string, number> = { slideshow: 1, tabs: 1, choice: 2 };
 const keepsAll = (parent?: DNode) => !!parent && (parent.children?.length ?? 0) <= (least[parent.type] ?? 0);
+
+const formTypes = new Set(["form", "contact-form"]);
+
+/** The form a place is in, or "". */
+export function formAround(doc: Doc, path: string): string {
+  for (let at = path; at.includes("/"); at = parentOf(at)) if (getNode(doc, at)?.type === "form") return at;
+  return "";
+}
+
+// Fields only mean something in a form, and a form cannot hold another.
+function fitsForm(node: DNode, inForm: boolean): boolean {
+  if (inForm ? formTypes.has(node.type) : node.type === "form-field") return false;
+  return (node.children ?? []).every((child) => fitsForm(child, inForm || node.type === "form"));
+}
 
 /** What the design's choices call their answers in links. */
 export function choiceNames(doc: Doc): Set<string> {
@@ -439,7 +454,8 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   if (parent?.type === "list" && listDepthAt(doc, into) + listHeight(node) > MAX_LIST_LEVELS) return null;
   if (node.props?.gridCell === "true" && into !== fromParent) return null;
   if (gridSizeOf(parent) && node.props?.gridCell !== "true") return null;
-  if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
+  const inForm = formAround(doc, into) !== "";
+  if (!fitsForm(node, inForm) || !insertable(doc, from.scope, parent?.type, inForm).some((item) => item.type === node.type)) return null;
   const sourceParent = getNode(doc, fromParent);
   if (sourceParent?.type === "description-item") return null;
   if (into !== fromParent && keepsAll(sourceParent)) return null;
@@ -605,11 +621,12 @@ export function insertNear(doc: Doc, selected: string, fallback: string, node: D
   const p = parsePath(selected);
   const sel = selected ? getNode(doc, selected) : undefined;
   if (p && sel) {
-    const allowed = (parentType?: string) => insertable(doc, p.scope, parentType).some((s) => s.type === node.type);
-    if (spec(sel.type)?.container && allowed(sel.type)) return insert(doc, selected, node);
+    const allowed = (into: string, parentType?: string) =>
+      insertable(doc, p.scope, parentType, formAround(doc, into) !== "").some((s) => s.type === node.type);
+    if (spec(sel.type)?.container && allowed(selected, sel.type)) return insert(doc, selected, node);
     const parent = parentOf(selected);
     const parentType = p.indexes.length > 1 ? getNode(doc, parent)?.type : undefined;
-    if (allowed(parentType)) return insert(doc, parent, node, p.indexes[p.indexes.length - 1] + 1);
+    if (allowed(parent, parentType)) return insert(doc, parent, node, p.indexes[p.indexes.length - 1] + 1);
   }
   return insert(doc, fallback, node);
 }
@@ -621,7 +638,7 @@ export function insertAfter(doc: Doc, selected: string, node: DNode): { doc: Doc
     const p = parsePath(path);
     if (!p?.indexes.length || !getNode(doc, path)) return null;
     const parent = parentOf(path), type = getNode(doc, parent)?.type;
-    if (!insertable(doc, p.scope, type).some(s => s.type === node.type)) continue;
+    if (!insertable(doc, p.scope, type, formAround(doc, parent) !== "").some(s => s.type === node.type)) continue;
     const added = insert(doc, parent, node, p.indexes[p.indexes.length - 1] + 1);
     if (added) return added;
   }
@@ -2171,6 +2188,35 @@ export const specs: Spec[] = [
     make: () => ({ type: "choice-option", props: { text: "New option" } }),
   },
   {
+    type: "form",
+    label: "Form",
+    container: true,
+    fields: [
+      { key: "text", label: "Send button", kind: "text", required: true },
+      { key: "formStyle", label: "Field style", kind: "select", options: [
+        { value: "", label: "Outlined" }, { value: "filled", label: "Filled" }, { value: "line", label: "Line below" },
+      ] },
+    ],
+    make: () => ({ type: "form", props: { text: "Send" }, children: [
+      { type: "form-field", props: { text: "Name", fieldRequired: "true" } },
+      { type: "form-field", props: { text: "Email", fieldType: "email", fieldRequired: "true" } },
+      { type: "form-field", props: { text: "Message", fieldType: "long", fieldRequired: "true" } },
+    ] }),
+  },
+  {
+    type: "form-field",
+    label: "Form field",
+    fields: [
+      { key: "text", label: "Question", kind: "text", required: true },
+      { key: "fieldType", label: "Kind of answer", kind: "select", options: [
+        { value: "", label: "One line of text" }, { value: "long", label: "Several lines of text" }, { value: "email", label: "Email address" },
+        { value: "phone", label: "Phone number" }, { value: "number", label: "Number" }, { value: "date", label: "Date" }, { value: "agree", label: "Box to tick" },
+      ] },
+      { key: "fieldHelp", label: "Help below the field", kind: "text" },
+    ],
+    make: () => ({ type: "form-field", props: { text: "Your question" } }),
+  },
+  {
     type: "tabs",
     label: "Tabs",
     container: true,
@@ -2223,12 +2269,13 @@ export function spec(type: string): Spec | undefined {
 
 // insertable lists node types a user may add in a scope. Menus need a menu
 // to point at; column only goes inside columns.
-export function insertable(doc: Doc, scope: Scope, parentType?: string): Spec[] {
+export function insertable(doc: Doc, scope: Scope, parentType?: string, inForm = parentType === "form"): Spec[] {
   // Some containers hold only one child type (social-links: social-link).
   if (parentType === "list-item" || parentType === "description-item") return [];
   if (parentType && specs.some((s) => s.parent === parentType)) return specs.filter((s) => s.parent === parentType && !s.pending);
   return specs.filter((s) => {
     if (s.parent || s.pending) return false;
+    if (inForm ? formTypes.has(s.type) : s.type === "form-field") return false;
     if (s.templateOnly && scope !== "template") return false;
     if (s.notInPages && scope === "page" || s.type === "published-page-list" && scope !== "page") return false;
     if (s.type === "menu" && !(doc.menus?.length ?? 0)) return false;

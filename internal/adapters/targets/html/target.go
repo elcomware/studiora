@@ -18,6 +18,7 @@ import (
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
+	"studiora/internal/adapters/targets/form"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -120,6 +121,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.choices > 0 {
 			files[path.Join(root, choice.Script)] = []byte(choice.JS)
 		}
+		if r.hasForm {
+			files[path.Join(root, form.Script)] = []byte(form.JS)
+		}
 		if r.hasTabs {
 			files[path.Join(root, tabs.Script)] = []byte(tabs.JS)
 		}
@@ -185,6 +189,8 @@ type renderer struct {
 	hasCardFilter     bool
 	hasTabs           bool
 	choices           int // on this page so far
+	fields            int // of forms, on this page so far
+	hasForm           bool
 	hasBackdrop       bool
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
@@ -239,6 +245,8 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasCardFilter = false
 	r.hasTabs = false
 	r.choices = 0
+	r.fields = 0
+	r.hasForm = false
 	r.hasBackdrop = false
 	r.megaDisclosure = false
 	r.lazyImages = false
@@ -310,6 +318,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.choices > 0 && !r.src.Preview {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), choice.Script)
+	}
+	if r.hasForm {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), form.Script)
 	}
 	if r.hasTabs {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), tabs.Script)
@@ -811,6 +822,10 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			r.nodes("part:"+part.ID, part.Nodes)
 			r.w("</aside>\n</div>")
 		}
+	case design.NodeForm:
+		r.form(np, n, m, sc)
+	case design.NodeFormField:
+		r.formField(n, m, sc)
 	case design.NodeChoice:
 		r.choice(np, n, m, sc)
 	case design.NodeTabs:

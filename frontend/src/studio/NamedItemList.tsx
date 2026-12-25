@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { DNode } from "./doc";
 import { Icon } from "./icons";
 import "./named-items.css";
@@ -16,10 +16,10 @@ export type NamedItemsCopy = {
   confirm: (name: string) => string; keep: string; drop: string; add: string;
 };
 
-/** Names, orders, adds and removes the children of an element. */
-export function NamedItemList({ items, least, copy, onName, onMove, onRemove, onAdd }: {
+/** Names, orders, adds and removes the children of an element. What a new one is made of is asked above the button. */
+export function NamedItemList({ items, least, copy, onName, onMove, onRemove, onAdd, children }: {
   items: DNode[]; least: number; copy: NamedItemsCopy;
-  onName: (index: number, name: string) => void; onMove: (index: number, delta: -1 | 1) => void; onRemove: (index: number) => void; onAdd: () => void;
+  onName: (index: number, name: string) => void; onMove: (index: number, delta: -1 | 1) => void; onRemove: (index: number) => void; onAdd: () => void; children?: ReactNode;
 }) {
   const [asking, setAsking] = useState<DNode>();
   return <>
@@ -42,6 +42,7 @@ export function NamedItemList({ items, least, copy, onName, onMove, onRemove, on
         </li>;
       })}
     </ol>
+    {children}
     <button type="button" onClick={onAdd}><Icon name="new" size={15} /> {copy.add}</button>
   </>;
 }

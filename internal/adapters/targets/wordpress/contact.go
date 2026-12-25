@@ -13,14 +13,18 @@ const contactPluginRoot = "studiora-contact"
 //go:embed contact/studiora-contact.php
 var contactPlugin []byte
 
+//go:embed contact/forms.php
+var formsPlugin []byte
+
 //go:embed contact/contact.css
 var contactCSS []byte
 
 func contactBundle() export.Bundle {
 	return export.Bundle{
-		Kind: export.KindPlugin, Root: contactPluginRoot, Version: "0.1.0",
+		Kind: export.KindPlugin, Root: contactPluginRoot, Version: "0.2.0",
 		Files: map[string][]byte{
 			contactPluginRoot + "/studiora-contact.php": contactPlugin,
+			contactPluginRoot + "/forms.php":            formsPlugin,
 			contactPluginRoot + "/contact.css":          contactCSS,
 		},
 	}

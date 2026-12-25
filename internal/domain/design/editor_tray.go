@@ -313,7 +313,7 @@ func checkHeldBody(n Node, depth int, nodes, bytes *int) error {
 	}
 	switch n.Type {
 	case NodeGroup, NodeParagraph, NodeHeading, NodeButton, NodeQuote, NodeDetails,
-		NodeList, NodeListItem, NodeDescriptionList, NodeDescriptionItem, NodeContactForm, NodeSlideshow, NodeSlide, NodeTabs, NodeTab, NodeChoice, NodeChoiceOption:
+		NodeList, NodeListItem, NodeDescriptionList, NodeDescriptionItem, NodeContactForm, NodeSlideshow, NodeSlide, NodeTabs, NodeTab, NodeChoice, NodeChoiceOption, NodeForm, NodeFormField:
 	default:
 		return fmt.Errorf("private body does not support media or this element type yet: %s", n.Type)
 	}

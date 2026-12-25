@@ -52,6 +52,7 @@ func capabilities() []ports.Capability {
 		{Feature: "tokens.scrollToTopStyle", Support: ports.CapabilityEmulated, Note: "The theme stylesheet preserves the chosen appearance; it is not a separate WordPress editor setting."},
 		{Feature: "node.language-switcher", Support: ports.CapabilityCompanion, Companion: "Polylang", Note: "Link the published translations in the destination to show this language switcher."},
 		{Feature: "node.download-list", Support: ports.CapabilityEmulated, Note: "The portable site content includes published page downloads as editable lists and local attachments. Draft-only files, theme regions and live previews do not publish them."},
+		{Feature: "node.form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: formEditingNote},
 		{Feature: "node.choice", Support: ports.CapabilityEmulated, Note: choiceEditingNote},
 		{Feature: "node.tabs", Support: ports.CapabilityEmulated, Note: tabsEditingNote},
 		{Feature: "node.contact-form", Support: ports.CapabilityCompanion, Companion: "Studiora Contact", Since: "6.6", Note: "Visitors see a form placeholder until the optional companion is installed and delivery is enabled."},
