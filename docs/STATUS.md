@@ -38,6 +38,16 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   gap for Columns, menus that collapse on tablets, a space between menu items
   and between header, page and footer, 163 more icons (docs/THIRD-PARTY.md).
   Imported icons still keep their own colours.
+- **Menus** draw one thin arrow in every output; it turns when open and takes the
+  active colour. A page in several sections is marked in one: the page it belongs
+  to (Page settings, Navigation menus), its own item, or the first section.
+- **Columns** can stay stacked on tablets, and a group can become a card grid.
+- **Icons beside words** take a space and a size, and on buttons can sit at the far edge.
+- **Pages** can be duplicated, also as the version in another site language. A
+  page can take its own copy of the layout, header and footer, and the Structure
+  panel shows the header and footer of the open page.
+- **Number fields** keep a value a design cannot store, say what to type instead
+  and take typed degree signs, so one slip no longer stops saving.
 - **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
   bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a
@@ -48,7 +58,9 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   gallery crops were lost there; column padding widened a column there; a
   translated page was not marked in a menu shared by both languages; the link
   colour hid the words of filled buttons, and submenus had no arrow, in static
-  HTML.
+  HTML; a button as wide as its column kept the width of its words, and vertical
+  menus were looser, in WordPress; columns aligned to the middle or bottom moved
+  sideways once stacked in static HTML.
 
 Evidence: `frontend/e2e/authoring-controls.spec.ts` (Chromium, with a published
 static page), adjacent Go tests, and one made-up page exported to static HTML
@@ -118,7 +130,7 @@ an uncaptioned image wider than the screen can overflow a phone there.
 - Photographs and fonts, with their sources: [THIRD-PARTY.md](THIRD-PARTY.md).
 - The new designs showed small differences between the canvas and WordPress,
   now fixed: the space under a question, the gap below a photo without a
-  caption, social icon height, the size of the menu button and submenu arrow,
+  caption, social icon height, the size of the menu button,
   and an open phone menu that marked a parent as the current page. The
   fidelity check compares menu links at rest and leaves out the group that
   WordPress adds around a sticky header.

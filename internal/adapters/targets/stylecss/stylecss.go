@@ -256,10 +256,15 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 	}
 	if a := props["alignItems"]; a != "" {
 		value := justifyValue(a)
-		if nt == design.NodeColumns && o.ColumnAlignmentImportant {
-			value += " !important"
+		switch {
+		case nt == design.NodeColumns && o.ColumnAlignmentImportant:
+			out = append(out, "align-items: "+value+" !important")
+		case nt == design.NodeColumns:
+			// The columns' own rules apply it only while they form a row.
+			out = append(out, "--columns-align: "+value)
+		default:
+			out = append(out, "align-items: "+value)
 		}
-		out = append(out, "align-items: "+value)
 	}
 	// Resolve a scope's shorthand first, axes next, and sides last. A
 	// later device rule still overrides the whole earlier scope.

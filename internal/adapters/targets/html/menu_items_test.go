@@ -69,3 +69,26 @@ func TestTranslatedPageIsCurrentInASharedMenu(t *testing.T) {
 		t.Error("the French page is not marked in a menu that names its English page")
 	}
 }
+
+func TestPageInTwoSectionsIsCurrentInOne(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Schema = design.AuthoringControlsSchemaVersion
+	page := d.Pages[1].ID
+	d.Menus[0].Items = []design.MenuItem{
+		{Label: "First", URL: "/first/", Items: []design.MenuItem{{Label: "Copy", Page: page}}},
+		{Label: "Own", Page: page},
+	}
+	d.Parts[0].Nodes = []design.Node{{Type: design.NodeMenu, Props: map[string]string{
+		"menu": d.Menus[0].ID, "overlay": "never", "activeStyle": "line"}}}
+	body := string(compile(t, ports.Source{Design: d}).Files["site/"+d.Pages[1].Slug+"/index.html"])
+	if strings.Contains(body, `aria-current="page">Copy`) || !strings.Contains(body, `aria-current="page">Own`) {
+		t.Error("the page should be current only at its own item")
+	}
+}
+
+func TestSubmenuArrowsAreDrawnAndTurn(t *testing.T) {
+	css := string(compile(t, ports.Source{Design: loadStarter(t, "simple")}).Files["site/studiora.css"])
+	if strings.Contains(css, "▾") || !strings.Contains(css, "rotate(45deg)") || !strings.Contains(css, "rotate(225deg)") {
+		t.Error("submenu arrows should be thin, turn when open and stay out of the item's name")
+	}
+}

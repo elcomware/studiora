@@ -47,7 +47,7 @@ it("leaves no ribbon label in English for a French interface", () => {
     [simple, "", ""], [simple, findFirst(simple, "page:home", "heading"), ""], [simple, "part:header/0", ""], [posts, "", "single"],
   ] as const) {
     const tabs = studioTabs({
-      doc, page: doc.pages?.[0], selected, select: nothing, showPanel: nothing, edit: nothing, addPage: nothing, deletePage: nothing,
+      doc, page: doc.pages?.[0], selected, select: nothing, showPanel: nothing, edit: nothing, addPage: nothing, duplicatePage: () => {}, deletePage: nothing,
       insertElement: nothing, openContainers: nothing, clipboard: null, copy: nothing, paste: nothing, saveToLibrary: nothing,
       openLibrary: nothing, openDividerGallery: nothing, postView, setPostView: nothing,
     } as TabContext);

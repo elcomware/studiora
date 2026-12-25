@@ -136,3 +136,35 @@ test("reviews wrapper removal in the real canvas before a single explicit edit",
   await page.getByRole("button", { name: "Undo", exact: true }).first().click();
   await expect.poll(async () => (await call("LoadWorkspace", project)).design.pages[0].nodes).toMatchObject([wrapper]);
 });
+
+test("chooses which section marks a page that sits in several", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Marked Section");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: [project, ...args] });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const doc = (await call("LoadWorkspace")).design;
+  const home = doc.pages.find((p: { home?: boolean }) => p.home).id;
+  const inside = [{ label: "Home", page: home }];
+  doc.schema = 28;
+  doc.menus[0].items = [{ label: "About", page: "about", items: inside }, { label: "Contact", page: "contact", items: inside }];
+  const menu = doc.parts.find((p: { area: string }) => p.area === "header").nodes.flatMap(function all(n: { children?: unknown[] }): unknown[] {
+    return [n, ...(n.children ?? []).flatMap(all as never)];
+  }).find((n: { type: string }) => n.type === "menu");
+  menu.props.activeStyle = "line";
+  expect((await call("SaveDesign", doc)).saved).toBe(true);
+  await page.reload();
+  const current = page.frameLocator("iframe.canvas").getByRole("banner").locator(".menu-bar > ul > li:has([aria-current])");
+  await expect(current).toHaveText(/^About/);
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "Pages", exact: true }).click();
+  await page.locator('[data-command="page-settings"]').click();
+  const settings = page.getByRole("dialog", { name: "Page settings" });
+  await settings.getByRole("tab", { name: "Navigation menus" }).click();
+  await settings.getByLabel("Belongs to").selectOption({ label: "Contact" });
+  await expect(current).toHaveText(/^Contact/);
+});

@@ -18,6 +18,7 @@ const PhoneColumnPairsCSS = `
   .columns.studiora-columns-pairs,
   .wp-block-columns.studiora-columns-pairs:not(.is-not-stacked-on-mobile) {
     display: grid;
+    align-items: var(--columns-align, stretch);
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   :where(.columns.studiora-columns-pairs > .column,
@@ -44,6 +45,7 @@ const PhoneColumnScrollCSS = `
 @media (width < 782px) {
   .columns.studiora-columns-scroll {
     flex-direction: row;
+    align-items: var(--columns-align);
   }
   .columns.studiora-columns-scroll,
   .wp-block-columns.studiora-columns-scroll:not(.is-not-stacked-on-mobile) {

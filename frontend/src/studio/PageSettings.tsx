@@ -1,5 +1,6 @@
 import { lazy, Suspense, useId, useLayoutEffect, useRef, useState } from "react";
 import { copyPageLayout, findFirst, templateFor, type Template } from "./doc";
+import { duplicatePage, missingLanguages, ownRegions, sharesRegions } from "./pageCopies";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
 import { PropertySection } from "./PropertySection";
@@ -10,7 +11,7 @@ import { alternateLanguage, primaryLanguage, translationParents, updatePage, typ
 
 const PageHealth = lazy(() => import("./PageHealth"));
 
-export function PageSettings(props: { doc: Doc; pageId: string; projectId: string; latest: () => Doc | null; onChange: (d: Doc, select?: string) => void }) {
+export function PageSettings(props: { doc: Doc; pageId: string; projectId: string; latest: () => Doc | null; onChange: (d: Doc, select?: string) => void; onOpen: (next: { doc: Doc; id: string }) => void }) {
   const { doc } = props;
   const { text } = useText();
   const tabId = useId();
@@ -42,6 +43,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
     || page.template === layout.id || !!findFirst(doc, `template:${layout.id}`, "content"));
   const builtIn = choices.filter((layout) => defaultLayouts.has(layout.id));
   const savedLayouts = choices.filter((layout) => !defaultLayouts.has(layout.id));
+  const missing = missingLanguages(doc, page);
   const seo = page.seo ?? {};
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
@@ -135,19 +137,34 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
               }}>{text("studio.copyPageLayout")}</button>
               </SettingHelp>
             </div>
+            <div className="tool-row">
+              <button type="button" aria-describedby={`${tabId}-own-regions`} disabled={!sharesRegions(doc, page)} onClick={() => {
+                const own = ownRegions(doc, page.id, text("studio.pageLayoutName", { name: page.title }));
+                if (own) props.onChange(own);
+              }}>{text("studio.ownRegions")}</button>
+            </div>
+            <small id={`${tabId}-own-regions`} className="muted">{text("studio.ownRegionsHelp")}</small>
           </div>
         </PropertySection>
-        {!page.home && !!doc.site?.locales?.length && (
+        {(!page.home && !!doc.site?.locales?.length || missing.length > 0) && (
           <PropertySection title={text("studio.contentLanguage")} icon="defaults" open>
-            <div className="field compact">
+            {missing.length > 0 && <div className="field compact">
+              <div className="tool-row">{missing.map(({ tag, label }) => <button key={tag} type="button" aria-describedby={`${tabId}-version-help`}
+                onClick={() => {
+                  const version = duplicatePage(doc, page.id, page.title, tag);
+                  if (version) props.onOpen(version);
+                }}>{text("studio.languageVersion", { language: label || tag })}</button>)}</div>
+              <small id={`${tabId}-version-help`} className="muted">{text("studio.languageVersionHelp")}</small>
+            </div>}
+            {!page.home && <div className="field compact">
               <label htmlFor="pg-language">{text("studio.contentLanguage")}</label>
               <select id="pg-language" value={locale} disabled={translations.length > 0}
                 onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
                 <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
-                {doc.site.locales.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
+                {doc.site?.locales?.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
               </select>
               {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
-            </div>
+            </div>}
             {!!locale && (
               <div className="field compact">
                 <label htmlFor="pg-translation-of">{text("studio.translationOf")}</label>

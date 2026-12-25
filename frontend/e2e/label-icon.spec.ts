@@ -62,4 +62,10 @@ test("authors an icon on an actual button and heading, then restores or removes 
   await expect(button).toHaveCount(1);
   await expect(inspector.getByRole("combobox", { name: "Icon position" })).toHaveCount(0);
   await expect.poll(async () => (await call("LoadWorkspace")).design.pages.find((p: { id: string }) => p.id === home.id).nodes[0]?.props?.labelIconPosition).toBeUndefined();
+  await selectStar();
+  await inspector.getByRole("combobox", { name: "Icon position" }).selectOption("edge");
+  await inspector.locator("#f-labelIconGap").fill("2");
+  await inspector.locator("#f-labelIconGap").press("Tab");
+  await expect(button.locator(".studiora-label-icon.is-edge")).toHaveCSS("margin-inline-start", /^(2|32)px$/);
+  await expect(button).toHaveCSS("justify-content", "space-between");
 });

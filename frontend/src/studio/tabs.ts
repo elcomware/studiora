@@ -82,6 +82,7 @@ export type TabContext = {
   edit: (next: Doc, select?: string) => void;
   addPage: () => void;
   deletePage: () => void;
+  duplicatePage: () => void;
   insertElement: (type: string, overrides?: Record<string, string>) => void;
   addColumnAt?: (path: string, side: ColumnSide) => void;
   addRowAt?: (path: string, side: RowSide) => void;
@@ -1364,6 +1365,14 @@ function baseTabs(ctx: TabContext): Tab[] {
               icon: "pageAdd",
               run: ctx.addPage,
               keywords: "new",
+            },
+            {
+              id: "duplicate-page",
+              label: "Duplicate page",
+              icon: "duplicate",
+              run: ctx.duplicatePage,
+              keywords: "copy clone translation language version",
+              disabled: page ? undefined : "No page is open",
             },
             {
               id: "page-settings", tip: "studio.ribbonPageSettingsTip",

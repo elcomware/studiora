@@ -172,8 +172,11 @@ export default function NodeInspector(props: {
   const gridSize = gridSizeOf(node);
   const adaptive = node.type === "group" && node.props?.layout === "adaptive-grid";
   const inlineActive = allowsInlineList(node) && !!node.props?.listInlineSeparator;
-  const layoutFields = fieldsFor("layout").filter(field => ((!gridSize && !adaptive) || (field.key !== "layout" && (adaptive || field.key !== "gap"))) &&
-    ((!inlineActive && !stepListStyle(node)) || field.key !== "listColumns"));
+  const layoutFields = fieldsFor("layout").filter(field => (!gridSize || (field.key !== "layout" && (adaptive || field.key !== "gap"))) &&
+    ((!inlineActive && !stepListStyle(node)) || field.key !== "listColumns")).map(field => field.key !== "layout" ||
+    // A group with a composition of its own cannot also be a card grid.
+    !["imageTextLayout", "sectionFrame", "galleryLayout", "pricingData", "faqMode"].some(key => node.props?.[key]) ? field
+    : { ...field, options: field.options?.filter(option => (typeof option === "string" ? option : option.value) !== "adaptive-grid") });
   const inlineField = node.type === "list" && <InlineListField node={node} active={inlineActive} onChange={(value) => {
     const latest = props.latestDoc();
     const current = latest && getNode(latest, path);
@@ -355,6 +358,17 @@ export default function NodeInspector(props: {
           }
         }}
       />
+      <FieldControl
+        field={{ key: "tabletColumns", kind: "select", label: text("inspector.tabletRowLayout"), options: [
+          { value: "", label: text("inspector.phoneRowKeep") }, { value: "stack", label: text("inspector.tabletRowStack") },
+        ] }}
+        doc={doc}
+        value={node.props?.tabletColumns ?? ""}
+        onChange={value => {
+          const current = props.latestDoc();
+          if (current && getNode(current, path) === node) props.onChange(setProp(current, path, "tabletColumns", value));
+        }}
+      />
     </div>
   );
   const labels = {
@@ -467,6 +481,7 @@ export default function NodeInspector(props: {
         {contentFields.map(renderField)}
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
+          gap={node.props?.labelIconGap ?? ""} size={node.props?.labelIconSize ?? ""} button={node.type === "button"}
           edit={(key, value) => {
             const latest = props.latestDoc();
             if (!latest || !sameNode(getNode(latest, path), node)) return;
@@ -707,10 +722,13 @@ function RenderedAppearance({ rendered, typography }: { rendered?: RenderedEleme
   );
 }
 
-function LabelIconControls({ value, position, edit }: {
+function LabelIconControls({ value, position, gap, size, button, edit }: {
   value: string;
   position: string;
-  edit: (key: "labelIcon" | "labelIconPosition", value: string) => void;
+  gap: string;
+  size: string;
+  button: boolean;
+  edit: (key: "labelIcon" | "labelIconPosition" | "labelIconGap" | "labelIconSize", value: string) => void;
 }) {
   const { text } = useText();
   return <div className="field compact">
@@ -721,8 +739,15 @@ function LabelIconControls({ value, position, edit }: {
         <select value={position} onChange={event => edit("labelIconPosition", event.target.value)}>
           <option value="">{text("inspector.labelIconBefore")}</option>
           <option value="end">{text("inspector.labelIconAfter")}</option>
+          {button && <option value="edge">{text("inspector.labelIconEdge")}</option>}
         </select>
       </label>
+      <label htmlFor="f-labelIconGap">{text("inspector.labelIconGap")}</label>
+      <MeasurementInput id="f-labelIconGap" label={text("inspector.labelIconGap")} kind="length" value={gap}
+        place="0.42em" onChange={value => edit("labelIconGap", value)} />
+      <label htmlFor="f-labelIconSize">{text("inspector.labelIconSize")}</label>
+      <MeasurementInput id="f-labelIconSize" label={text("inspector.labelIconSize")} kind="length" value={size}
+        place="1em" onChange={value => edit("labelIconSize", value)} />
       <button type="button" onClick={() => edit("labelIcon", "")}>{text("inspector.removeLabelIcon")}</button>
     </>}
   </div>;
