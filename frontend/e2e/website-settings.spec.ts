@@ -277,3 +277,51 @@ test("back-to-top presets survive reopening and a scriptless visitor can use the
     await ctx.close();
   }
 });
+
+test("settings dialogs list their parts beside them and end with Done", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Settled dialogs");
+  const opener = page.locator('[data-command="site-settings"]');
+  await opener.click();
+  const dialog = page.getByRole("dialog", { name: "Website settings", exact: true });
+  const tabs = dialog.getByRole("tablist", { name: "Website settings" });
+  await expect(tabs).toHaveAttribute("aria-orientation", "vertical");
+  const language = tabs.getByRole("tab", { name: "Language", exact: true });
+  await language.click();
+  await language.press("ArrowDown");
+  await expect(tabs.getByRole("tab", { name: "Branding" })).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(language).toBeFocused();
+  await expect(dialog.locator("#site-language")).toBeVisible();
+  // The parts stay beside the settings, and a name beside its control.
+  const box = async (at: string) => (await dialog.locator(at).boundingBox())!;
+  const list = (await tabs.boundingBox())!, field = await box("#site-direction"), label = await box('label[for="site-direction"]');
+  expect(list.x + list.width).toBeLessThanOrEqual(label.x);
+  expect(label.x + label.width).toBeLessThanOrEqual(field.x);
+  await dialog.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await page.setViewportSize({ width: 390, height: 700 });
+  await expect(tabs).toHaveAttribute("aria-orientation", "horizontal");
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+});
+
+test("a question reads as a question, what follows from it and two answers", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Plain question");
+  await page.locator("#tab-content").click();
+  await page.locator('[data-command="add-page"]').or(page.getByRole("button", { name: "Add page", exact: true })).first().click();
+  const add = page.getByRole("dialog", { name: "Add page", exact: true });
+  await add.getByLabel("Page title").fill("Visit");
+  await add.getByLabel("Page title").press("Enter");
+  await expect(add).toBeHidden();
+  await page.locator("#tab-pages").click();
+  await page.locator('[data-command="delete-page"]').click();
+  const ask = page.getByRole("alertdialog", { name: 'Delete the page "Visit"? Menu links to it are removed too.', exact: true });
+  await expect(ask.locator("strong")).toHaveText('Delete the page "Visit"?');
+  await expect(ask.getByRole("button", { name: "Cancel", exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(ask).toBeHidden();
+  await expect(page.getByRole("complementary", { name: "Outline", exact: true }).getByRole("button", { name: "Visit", exact: true })).toBeVisible();
+});

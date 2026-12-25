@@ -2,8 +2,9 @@ import { MeasurementInput } from "./MeasurementInput";
 import { AssetsPanel, FontFileField, ImageField, ShareImageField } from "./assets";
 import { MenuEditor } from "./MenuEditor";
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Icon, type IconName } from "./icons";
+import type { IconName } from "./icons";
 import { SettingHelp } from "./SettingHelp";
+import { SettingsTabs } from "./SettingsTabs";
 import { SiteScrollbarSettings } from "./SiteScrollbarSettings";
 import { BackToTopSettings } from "./BackToTopSettings";
 import {
@@ -707,25 +708,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
   );
   return (
     <div className="website-settings-fields">
-      <div ref={tabList} className="page-settings-tabs website-settings-tabs" role="tablist" aria-label={caption(panelTitles.site)}
-        onKeyDown={(event) => {
-          const index = tabs.findIndex((tab) => event.target === document.getElementById(`${tabId}-${tab.id}`));
-          if (index < 0) return;
-          const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-          const arrow = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
-          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
-            arrow ? (index + arrow + tabs.length) % tabs.length : -1;
-          if (next < 0) return;
-          event.preventDefault();
-          setActiveTab(tabs[next].id);
-          document.getElementById(`${tabId}-${tabs[next].id}`)?.focus();
-        }}>
-        {tabs.map(({ id, label, icon }) => <button key={id} type="button" role="tab" id={`${tabId}-${id}`}
-          aria-controls={`${tabId}-${id}-panel`} aria-selected={activeTab === id}
-          tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)}>
-          <Icon name={icon} size={14} /><span>{label}</span>
-        </button>)}
-      </div>
+      <SettingsTabs id={tabId} label={caption(panelTitles.site)} tabs={tabs} active={activeTab} onChoose={setActiveTab} listRef={tabList} />
       {pane("general", <SiteIdentity doc={doc} onChange={onChange} />)}
       {pane("language", <>
         <div className="field compact">
