@@ -49,6 +49,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   WordPress no longer thickens the line under a table header, and draws its
   caption as static HTML does; a caption can sit above, left or right. Files
   that share a name but not a type, a film and its poster, both import.
+- A **choice** (Elements) asks a question with two or more options, such as
+  One-off or Monthly: joined or separate buttons, or a list with round marks.
+  A button can send what visitors picked to the page it opens, in the link's
+  address, and a choice on that page starts from it. This is not a payment or a
+  form: nothing is stored or sent elsewhere. Every style matched within a pixel
+  in static HTML and a fresh WordPress at 1300 and 390 px, in both directions.
 - **A section's background** is a choice: colour only, a picture, a slideshow,
   moving colours or a video (Inspector, Appearance). What moves starts by
   itself without sound, in the section and never in a pop-up, with a play and

@@ -98,6 +98,20 @@ older builds then reject the project rather than drop the setting.
   different labels. Labels travel as class names; the generated script draws
   the buttons, so without it everything stays visible, and an element without
   a label is never hidden.
+- *Choices.* `choice` holds only `choice-option` children, at least two. Its
+  `text` is the question and `choiceName` the name of the answer in links: a
+  letter, then up to 39 letters, digits, `-` or `_`, and none of the words
+  websites read from addresses themselves (`page`, `year`, ...). An option has
+  a `text`, an optional `value` sent instead of it, and `chosen: "true"` on at
+  most one picked at first (none otherwise). `choiceStyle` is empty (joined),
+  `separate` or `marks`; `choiceWidth` is empty or `full`; `choiceLabel` is
+  empty or `hidden` (screen readers only); `choiceColor` is a palette token. A
+  button with `sendChoices: "true"` gets `name=value` of every choice in the
+  closest section around it that has any added to its web address, by the
+  generated script. Name, value and native radio buttons are what a form field
+  needs, so a form can hold the same element later. Static HTML writes a
+  fieldset; WordPress keeps a Paragraph and a List that the theme's script
+  turns into one; Drupal omits them.
 - *Group background.* A `group` with `backgroundMode` (`picture`, `slideshow`,
   `colours`, `video`) says what lies behind its content. `backgroundImage` is
   the picture, the first slide, and the still shown before a video plays or

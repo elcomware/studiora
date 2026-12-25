@@ -1,9 +1,8 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, parentOf, type DNode, type Doc } from "./doc";
-import { Icon } from "./icons";
-import { addTab, firstTab, moveTab, nameTab, openFirst, removeTab } from "./tabsAuthoring";
-import "./tabs-editing.css";
+import { NamedItemList } from "./NamedItemList";
+import { addItem, firstTab, moveItem, nameItem, openFirst, removeItem } from "./namedItems";
 
 const words = {
   en: {
@@ -18,21 +17,12 @@ const words = {
   },
 };
 
-// A tab must keep a name, so an emptied field goes back to the last one.
-function NameField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  const [draft, setDraft] = useState<string>();
-  return <input type="text" aria-label={label} value={draft ?? value}
-    onChange={(event) => { setDraft(event.target.value); if (event.target.value.trim()) onChange(event.target.value); }}
-    onBlur={() => setDraft(undefined)} />;
-}
-
 export function TabsEditing({ path, node, latest, onChange, onSelect }: {
   path: string; node: DNode; latest: () => Doc | null; onChange: (doc: Doc, select?: string) => void; onSelect: (path: string) => void;
 }) {
   const id = useId();
   const { locale } = useText();
   const copy = words[locale === "fr" ? "fr" : "en"];
-  const [asking, setAsking] = useState<DNode>();
   if (node.type === "tab") return <div className="field"><button type="button" className="small" onClick={() => onSelect(parentOf(path))}>{copy.all}</button></div>;
   const tabs = node.children ?? [];
   const edit = (change: (doc: Doc) => Doc | null) => {
@@ -41,28 +31,12 @@ export function TabsEditing({ path, node, latest, onChange, onSelect }: {
     const next = change(current);
     if (next && next !== current) onChange(next, path);
   };
-  return <fieldset className="tabs-editing" aria-describedby={id}>
+  return <fieldset className="named-items" aria-describedby={id}>
     <legend>{copy.title}</legend>
-    <ol>
-      {tabs.map((tab, index) => {
-        const name = tab.props?.text ?? "";
-        return <li key={index} className="field">
-          <NameField label={copy.name(index + 1)} value={name} onChange={(value) => edit((doc) => nameTab(doc, path, index, value))} />
-          <button type="button" className="small" aria-label={copy.earlier(name)} title={copy.earlier(name)} disabled={index === 0}
-            onClick={() => edit((doc) => moveTab(doc, path, index, -1))}><Icon name="up" size={14} /></button>
-          <button type="button" className="small" aria-label={copy.later(name)} title={copy.later(name)} disabled={index + 1 === tabs.length}
-            onClick={() => edit((doc) => moveTab(doc, path, index, 1))}><Icon name="down" size={14} /></button>
-          <button type="button" className="small" aria-label={copy.remove(name)} title={copy.remove(name)} disabled={tabs.length < 2}
-            onClick={() => tab.children?.length ? setAsking(tab) : edit((doc) => removeTab(doc, path, index))}><Icon name="trash" size={14} /></button>
-          {asking === tab && <div className="tabs-editing-ask" role="group" aria-label={copy.confirm(name)}>
-            <p>{copy.confirm(name)}</p>
-            <button type="button" className="small" autoFocus onClick={() => setAsking(undefined)}>{copy.keep}</button>
-            <button type="button" className="small danger" onClick={() => { setAsking(undefined); edit((doc) => removeTab(doc, path, index)); }}>{copy.drop}</button>
-          </div>}
-        </li>;
-      })}
-    </ol>
-    <button type="button" onClick={() => edit((doc) => addTab(doc, path))}><Icon name="new" size={15} /> {copy.add}</button>
+    <NamedItemList items={tabs} least={1} copy={copy} onAdd={() => edit((doc) => addItem(doc, path, "tab"))}
+      onName={(index, name) => edit((doc) => nameItem(doc, path, index, name))}
+      onMove={(index, delta) => edit((doc) => moveItem(doc, path, index, delta))}
+      onRemove={(index) => edit((doc) => removeItem(doc, path, index))} />
     <p className="muted small" id={id}>{copy.hint}</p>
     <div className="field">
       <label htmlFor={`${id}-first`}>{copy.first}</label>

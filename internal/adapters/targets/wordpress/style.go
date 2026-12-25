@@ -6,6 +6,7 @@ import (
 
 	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/cardfilter"
+	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -167,6 +168,9 @@ func customCSS(d *design.Document) string {
 	}
 	if usesNode(d, func(n design.Node) bool { return stylecss.TableLinesClass(n) != "" }) {
 		b.WriteString(stylecss.TableLinesCSS)
+	}
+	if usesNode(d, choice.Uses) {
+		b.WriteString(choice.CSS(styleOpts.Vars.Color(t.Base.Text), styleOpts.Vars.Color(t.Base.Background)))
 	}
 	if d.ChoosesBackground() {
 		b.WriteString(backdrop.CSS)

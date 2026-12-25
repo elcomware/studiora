@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/cardfilter"
+	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -129,6 +130,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				if n.ResourceMenu() {
 					out = append(out, design.Issue{Disposition: "fallback", Path: np, Code: "resource-menu-native-snapshot",
 						Message: "WordPress uses an editable list snapshot. Re-export after changing the menu in Studiora; the website's navigation does not resync this list. Resource icons and outside-site styling are available in static output."})
+				}
+				if choice.Uses(n) {
+					out = append(out, design.Issue{Path: np, Code: "choice-theme-runtime", Message: choiceEditingNote})
 				}
 				if tabs.Uses(n) {
 					out = append(out, design.Issue{Path: np, Code: "tabs-theme-runtime", Message: tabsEditingNote})
@@ -358,6 +362,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
 		CardFilter:  d.FiltersCards(),
+		Choice:      usesNode(d, choice.Uses),
 		Tabs:        usesNode(d, tabs.Uses),
 		Downloads:   usesNode(d, design.Node.SavesDownload),
 		VisitorList: usesNode(d, func(n design.Node) bool { _, active := n.VisitorListOptions(); return active }),
@@ -373,6 +378,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	if f.FAQ {
 		put("studiora-faq.php", faqView)
+	}
+	if f.Choice {
+		put(choice.Script, []byte(choice.JS))
 	}
 	if f.Tabs {
 		put(tabs.Script, []byte(tabs.JS))

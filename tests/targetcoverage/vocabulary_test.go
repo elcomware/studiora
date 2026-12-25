@@ -46,6 +46,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 	cell := design.Node{Type: design.NodeTableCell, Props: map[string]string{"text": "Vocabulary table cell"}}
 	row := design.Node{Type: design.NodeTableRow, Children: []design.Node{cell}}
 	slide := design.Node{Type: design.NodeSlide, Children: []design.Node{paragraph("Vocabulary slide content")}}
+	option := design.Node{Type: design.NodeChoiceOption, Props: map[string]string{"text": "Vocabulary option", "value": "25", "chosen": "true"}}
 	tab := design.Node{Type: design.NodeTab, Props: map[string]string{"text": "Vocabulary tab"}, Children: []design.Node{paragraph("Vocabulary tab content")}}
 	return map[design.NodeType]vocabularySample{
 		design.NodeGroup: {
@@ -208,6 +209,18 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 			[]string{`class="slide"`, `aria-roledescription="slide"`, "Vocabulary slide content"},
 			[]string{"<!-- wp:group ", `"className":"slide"`, "Vocabulary slide content"},
 		},
+		design.NodeChoice: {
+			design.Node{Type: design.NodeChoice, Props: map[string]string{"text": "Vocabulary question", "choiceName": "amount", "choiceStyle": "separate"}, Children: []design.Node{
+				option, {Type: design.NodeChoiceOption, Props: map[string]string{"text": "Other option"}},
+			}},
+			[]string{`<fieldset class="studiora-choice is-choice-separate" data-choice="amount">`, "Vocabulary question</legend>", `value="25" checked`, `value="Other option"`},
+			[]string{"studiora-choice is-choice-separate studiora-name-amount", `<p class="studiora-choice-label">Vocabulary question</p>`, `<li class="studiora-value-25 is-chosen">Vocabulary option</li>`, "<li>Other option</li>"},
+		},
+		design.NodeChoiceOption: {
+			option,
+			[]string{`<label class="studiora-option"><input type="radio" name="studiora-choice-1" value="25" checked><span>Vocabulary option</span></label>`},
+			[]string{`<li class="studiora-value-25 is-chosen">Vocabulary option</li>`},
+		},
 		design.NodeTabs: {
 			design.Node{Type: design.NodeTabs, Props: map[string]string{"tabsStyle": "pill"}, Children: []design.Node{tab}},
 			[]string{`class="studiora-tabs is-tabs-pill"`, `<details class="studiora-tab" open><summary>Vocabulary tab</summary>`, "Vocabulary tab content"},
@@ -279,6 +292,10 @@ func placeVocabulary(d *design.Document, n design.Node) string {
 	kind := n.Type
 	for parent := design.Vocabulary[n.Type].Parent; parent != ""; parent = design.Vocabulary[n.Type].Parent {
 		n = design.Node{Type: parent, Children: []design.Node{n}}
+		if parent == design.NodeChoice {
+			n.Props = map[string]string{"text": "Question", "choiceName": "answer"}
+			n.Children = append(n.Children, design.Node{Type: design.NodeChoiceOption, Props: map[string]string{"text": "Another"}})
+		}
 		nodePath += "/0"
 	}
 	switch {

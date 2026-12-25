@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/ports"
@@ -221,6 +222,10 @@ func (w *blockWriter) node(n design.Node) {
 			attrs["className"] = strings.TrimSpace(classNameOf(attrs) + " is-style-" + s)
 			class += " is-style-" + s
 		}
+		if n.Prop("sendChoices") == "true" {
+			attrs["className"] = strings.TrimSpace(classNameOf(attrs) + " " + choice.Sends)
+			class += " " + choice.Sends
+		}
 		class = classWithLabelIcon(n, attrs, join(class, classed(n, attrs)))
 		id := blockAnchor(n.Prop("anchor"), attrs)
 		w.open("buttons", nil)
@@ -295,6 +300,8 @@ func (w *blockWriter) node(n design.Node) {
 		w.list(n)
 	case design.NodeDetails:
 		w.details(n, stylecss.ToggleClass(n), n.Prop("summary"), n.Prop("open") == "true")
+	case design.NodeChoice:
+		w.choice(n)
 	case design.NodeTabs:
 		w.tabs(n)
 	case design.NodeQuote:

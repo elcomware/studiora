@@ -1,0 +1,10 @@
+.named-items { display: grid; gap: .5rem; min-inline-size: 0; margin: 0 0 .75rem; padding: 0; border: 0; }
+.named-items legend { padding: 0; margin-block-end: .35rem; font-weight: 600; }
+.named-items ol { display: grid; gap: .35rem; margin: 0; padding: 0; list-style: none; }
+.named-items li { display: flex; flex-flow: row wrap; margin: 0; gap: .25rem; align-items: center; }
+.named-items li > input { flex: 1 1 6rem; min-inline-size: 0; }
+.named-items li > button { flex: none; min-block-size: 2rem; min-inline-size: 2rem; padding: .25rem; }
+.named-items > button { justify-self: start; }
+.named-items p { margin: 0; }
+.named-items-ask { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .35rem; }
+.named-items-ask p { flex-basis: 100%; }

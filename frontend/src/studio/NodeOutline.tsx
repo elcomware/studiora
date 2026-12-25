@@ -17,7 +17,7 @@ const blockIcons = new Map<string, IconName>([
   ["site-title", "title"], ["page-title", "title"], ["site-logo", "logo"],
   ["part", "part"], ["post-list", "posts"], ["breadcrumbs", "breadcrumbs"],
   ["separator", "separator"], ["table", "table"], ["quote", "quote"], ["icon", "star"],
-  ["slideshow", "slides"], ["slide", "image"], ["tabs", "tabs"], ["tab", "part"], ["embed", "video"], ["map", "pin"],
+  ["slideshow", "slides"], ["slide", "image"], ["choice", "choice"], ["choice-option", "choice"], ["tabs", "tabs"], ["tab", "part"], ["embed", "video"], ["map", "pin"],
   ["contact-form", "form"], ["social-links", "social"], ["copyright", "copyright"],
 ]);
 

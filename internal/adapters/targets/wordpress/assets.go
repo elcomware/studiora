@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/cardfilter"
+	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -192,6 +193,7 @@ type themeFeatures struct {
 	VisitorList    bool
 	CardFilter     bool
 	Tabs           bool
+	Choice         bool
 	Backgrounds    bool // studiora-background.php, chosen group backgrounds
 	PricingBilling bool
 	ToTop          bool // the back-to-top button (R2), printed in the footer
@@ -204,7 +206,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -216,7 +218,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.Tabs {
+	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.Tabs || f.Choice {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
@@ -232,6 +234,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		}
 		if f.CardFilter {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-card-filter', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, cardfilter.Script, version)
+		}
+		if f.Choice {
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-choice', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, choice.Script, version)
 		}
 		if f.Tabs {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-tabs', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, tabs.Script, version)

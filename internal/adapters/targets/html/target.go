@@ -16,6 +16,7 @@ import (
 
 	"studiora/internal/adapters/targets/backdrop"
 	"studiora/internal/adapters/targets/cardfilter"
+	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -116,6 +117,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasCardFilter {
 			files[path.Join(root, cardfilter.Script)] = []byte(cardfilter.JS)
 		}
+		if r.choices > 0 {
+			files[path.Join(root, choice.Script)] = []byte(choice.JS)
+		}
 		if r.hasTabs {
 			files[path.Join(root, tabs.Script)] = []byte(tabs.JS)
 		}
@@ -180,6 +184,7 @@ type renderer struct {
 	hasVisitorList    bool
 	hasCardFilter     bool
 	hasTabs           bool
+	choices           int // on this page so far
 	hasBackdrop       bool
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
@@ -233,6 +238,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasVisitorList = false
 	r.hasCardFilter = false
 	r.hasTabs = false
+	r.choices = 0
 	r.hasBackdrop = false
 	r.megaDisclosure = false
 	r.lazyImages = false
@@ -301,6 +307,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasCardFilter {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), cardfilter.Script)
+	}
+	if r.choices > 0 && !r.src.Preview {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), choice.Script)
 	}
 	if r.hasTabs {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), tabs.Script)
@@ -497,7 +506,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 	if stylecss.SupportsBackgroundVideo(n.Type) {
 		video = r.backgroundVideoSource(n.Prop("backgroundVideo"))
 	}
-	choice, chosen := r.backgroundChoice(n)
+	backdropChoice, chosen := r.backgroundChoice(n)
 	if chosen {
 		video = ""
 	}
@@ -510,7 +519,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		}
 		classes := []string{"group", stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video), stylecss.ImageTextClasses(n), stylecss.SectionClasses(n)}
 		if chosen {
-			classes = append(classes, backdrop.HostClasses(choice.Mode))
+			classes = append(classes, backdrop.HostClasses(backdropChoice.Mode))
 		}
 		if l := n.Prop("layout"); l != "" {
 			classes = append(classes, "is-"+l)
@@ -593,7 +602,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		}
 		r.writeBackgroundVideo(video)
 		if chosen {
-			r.writeBackgroundChoice(choice)
+			r.writeBackgroundChoice(backdropChoice)
 		}
 		r.w("</%s>", tag)
 	case design.NodeColumns:
@@ -677,6 +686,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			var behaviour string
 			href, behaviour = r.downloadLink(name, opens)
 			m += behaviour
+		}
+		if n.Prop("sendChoices") == "true" {
+			sc = strings.TrimSpace(sc + " " + choice.Sends)
 		}
 		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelMarker(n), r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
@@ -799,6 +811,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			r.nodes("part:"+part.ID, part.Nodes)
 			r.w("</aside>\n</div>")
 		}
+	case design.NodeChoice:
+		r.choice(np, n, m, sc)
 	case design.NodeTabs:
 		r.tabs(np, n, m, sc)
 	case design.NodeSlideshow:

@@ -1,0 +1,22 @@
+:where(fieldset.studiora-choice) { margin-inline: 0; padding: 0; border: 0; min-inline-size: 0; }
+:root .studiora-choice { --choice-line: color-mix(in srgb, currentColor 30%, $background); }
+:root .studiora-choice > * { margin: 0; }
+:root .studiora-choice > .studiora-choice-label { padding: 0; margin-block-end: .6rem; font-weight: 600; }
+:root .is-choice-unlabelled > .studiora-choice-label { position: absolute; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+:root div.studiora-options { display: flex; flex-wrap: wrap; padding-block-start: 1px; padding-inline-start: 1px; }
+:root .studiora-option { position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; margin: -1px 0 0 0; margin-inline-start: -1px; padding: .65em 1.3em; border: 1px solid var(--choice-line); line-height: 1.4; text-align: center; cursor: pointer; }
+:root .studiora-option:first-child { border-start-start-radius: 4px; border-end-start-radius: 4px; }
+:root .studiora-option:last-child { border-start-end-radius: 4px; border-end-end-radius: 4px; }
+:root .studiora-option > input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+:root .studiora-option:hover { background: color-mix(in srgb, currentColor 7%, transparent); }
+:root .studiora-option:has(> input:checked) { z-index: 1; border-color: var(--choice-color, $text); background: var(--choice-color, $text); color: $background; }
+:root .studiora-option:has(> input:focus-visible) { z-index: 2; outline: 2px solid var(--choice-color, $text); outline-offset: 2px; }
+:root .is-choice-separate > div.studiora-options { gap: .6rem; padding: 0; }
+:root .is-choice-separate > .studiora-options > .studiora-option { margin: 0; border-radius: 4px; }
+:root .is-choice-full > .studiora-options > .studiora-option { flex: 1 1 0; }
+:root .is-choice-marks > div.studiora-options { flex-direction: column; align-items: flex-start; gap: .5rem; padding: 0; }
+:root .is-choice-marks > .studiora-options > .studiora-option { flex: none; gap: .6em; align-items: baseline; justify-content: flex-start; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; text-align: start; }
+:root .is-choice-marks > .studiora-options > .studiora-option > input { position: static; flex: none; inline-size: 1.05em; block-size: 1.05em; opacity: 1; accent-color: var(--choice-color, $text); transform: translateY(.12em); }
+@media (forced-colors: active) {
+  :root .studiora-choice:not(.is-choice-marks) .studiora-option:has(> input:checked) { forced-color-adjust: none; border-color: Highlight; background: Highlight; color: HighlightText; }
+}

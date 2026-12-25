@@ -9,7 +9,7 @@ const readableSchema = (schema: number) => Number.isInteger(schema) && schema >=
 const entryID = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 const textTrayTypes = new Set([
   "group", "paragraph", "heading", "button", "quote", "details",
-  "list", "list-item", "contact-form", "slideshow", "slide", "tabs", "tab",
+  "list", "list-item", "contact-form", "slideshow", "slide", "tabs", "tab", "choice", "choice-option",
 ]);
 const bytes = new TextEncoder();
 

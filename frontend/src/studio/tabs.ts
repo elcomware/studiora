@@ -932,6 +932,7 @@ function elementGroups(ctx: TabContext): Group[] {
         insertCmd(ctx, "heading", "heading"),
         insertCmd(ctx, "paragraph", "paragraph"),
         insertCmd(ctx, "button", "button"),
+        { ...insertCmd(ctx, "choice", "choice"), keywords: "choice option radio toggle monthly one-off amount donation question choix" },
       ],
     },
     {

@@ -386,14 +386,26 @@ export function insert(doc: Doc, into: string, node: DNode, index?: number): { d
   return { doc: next, path: formatPath({ ...p, indexes: [...p.indexes, at] }) };
 }
 
-// A slideshow or a set of tabs keeps its last slide or tab.
-const keepsOne = (parent?: DNode) => (parent?.type === "slideshow" || parent?.type === "tabs") && parent.children?.length === 1;
+// Some elements mean nothing without a slide, a tab, or two options.
+const least: Record<string, number> = { slideshow: 1, tabs: 1, choice: 2 };
+const keepsAll = (parent?: DNode) => !!parent && (parent.children?.length ?? 0) <= (least[parent.type] ?? 0);
+
+/** What the design's choices call their answers in links. */
+export function choiceNames(doc: Doc): Set<string> {
+  const names = new Set<string>();
+  const visit = (nodes?: DNode[] | null) => nodes?.forEach((node) => {
+    if (node.type === "choice") names.add(node.props?.choiceName ?? "");
+    visit(node.children);
+  });
+  for (const holder of [...(doc.pages ?? []), ...(doc.templates ?? []), ...(doc.parts ?? [])]) visit(holder.nodes);
+  return names;
+}
 
 export function remove(doc: Doc, path: string): Doc {
   const p = parsePath(path);
   if (!p || p.indexes.length === 0 || getNode(doc, path)?.props?.gridCell === "true" || getNode(doc, parentOf(path))?.type === "description-item") return doc;
   const parent = getNode(doc, parentOf(path));
-  if (keepsOne(parent)) return doc;
+  if (keepsAll(parent)) return doc;
   const next = clone(doc);
   const list = siblingsOf(next, p);
   const i = p.indexes[p.indexes.length - 1];
@@ -430,7 +442,7 @@ function movePlan(doc: Doc, source: string, target: string, position: MovePositi
   if (!insertable(doc, from.scope, parent?.type).some((item) => item.type === node.type)) return null;
   const sourceParent = getNode(doc, fromParent);
   if (sourceParent?.type === "description-item") return null;
-  if (into !== fromParent && keepsOne(sourceParent)) return null;
+  if (into !== fromParent && keepsAll(sourceParent)) return null;
   // Keep a rectangular table intact. Moving rows preserves their cells;
   // individual cells can be reordered within their own row.
   if (into !== fromParent && node.type === "table-cell") return null;
@@ -2129,6 +2141,34 @@ export const specs: Spec[] = [
     parent: "slideshow",
     fields: [],
     make: () => ({ type: "slide", props: { minHeight: "50vh" }, children: [{ type: "heading", props: { text: "New slide" } }] }),
+  },
+  {
+    type: "choice",
+    label: "Choice",
+    container: true,
+    fields: [
+      { key: "text", label: "Question", kind: "text", required: true },
+      { key: "choiceLabel", label: "Show the question", kind: "select", options: [
+        { value: "", label: "Above the options" }, { value: "hidden", label: "Only to screen readers" },
+      ] },
+      { key: "choiceStyle", label: "Option style", kind: "select", options: [
+        { value: "", label: "Joined buttons" }, { value: "separate", label: "Separate buttons" }, { value: "marks", label: "List with round marks" },
+      ] },
+      { key: "choiceWidth", label: "Option width", kind: "select", options: [
+        { value: "", label: "As wide as the words" }, { value: "full", label: "Across the full width" },
+      ] },
+      { key: "choiceColor", label: "Picked option colour", kind: "color" },
+    ],
+    make: (doc) => ({ type: "choice", props: { text: "Choose one", choiceName: unique("choice", choiceNames(doc)) }, children: [
+      { type: "choice-option", props: { text: "First option", chosen: "true" } }, { type: "choice-option", props: { text: "Second option" } },
+    ] }),
+  },
+  {
+    type: "choice-option",
+    label: "Option",
+    parent: "choice",
+    fields: [{ key: "text", label: "Option", kind: "text", required: true }],
+    make: () => ({ type: "choice-option", props: { text: "New option" } }),
   },
   {
     type: "tabs",

@@ -42,6 +42,7 @@ import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabiliti
 import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
 import {
+  choiceNames,
   columnLayouts,
   columnWidths,
   getNode, sameNode,
@@ -73,6 +74,8 @@ import { BackgroundChoiceFields } from "./BackgroundChoiceFields";
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
 const SiteIdentity = lazy(() => import("./panels").then((panels) => ({ default: panels.SiteIdentity })));
+const ChoiceEditing = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.ChoiceEditing })));
+const SendChoicesField = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.SendChoicesField })));
 const TabsEditing = lazy(() => import("./TabsEditing").then((module) => ({ default: module.TabsEditing })));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
@@ -502,6 +505,12 @@ export default function NodeInspector(props: {
         </Suspense>}
         {node.type === "site-title" && <Suspense fallback={null}><SiteIdentity doc={doc} onChange={props.onChange} /></Suspense>}
         {contentFields.map(renderField)}
+        {(node.type === "choice" || node.type === "choice-option") && <Suspense fallback={null}>
+          <ChoiceEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
+        </Suspense>}
+        {node.type === "button" && (node.props?.sendChoices || choiceNames(props.doc).size > 0) && <Suspense fallback={null}>
+          <SendChoicesField key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
+        </Suspense>}
         <CardFilterFields key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
