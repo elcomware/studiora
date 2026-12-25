@@ -212,6 +212,8 @@ export const english = {
   "live.dismiss": "Dismiss",
   "live.open": "Open live site",
   "live.openAt": "Open live site ({url})",
+  "live.dashboard": "{cms} dashboard",
+  "live.dashboardTitle": "Open the {cms} dashboard of the live site, already signed in",
   "live.stop": "Stop",
   "live.stopTitle": "Stop the live site",
   "live.stopLabel": "Stop live site",

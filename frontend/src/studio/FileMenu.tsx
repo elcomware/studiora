@@ -178,7 +178,7 @@ export function FileMenu(props: {
           {pane === "live" && props.live && (
             <>
               <p>{text("live.runs", { cms: home?.name ?? "CMS" })}</p>
-              <LiveButtons live={props.live} />
+              <LiveButtons live={props.live} cms={home?.name ?? "CMS"} />
               <p className="muted small">
                 {text("live.status", { state: liveState(props.live.site?.state, text) })}
                 {props.live.site?.url ? ` · ${props.live.site.url}` : ""}
@@ -436,7 +436,7 @@ const phaseMessage = {
   opening: "live.opening",
 } as const;
 
-export function LiveButtons({ live, quick = false }: { live: Live; quick?: boolean }) {
+export function LiveButtons({ live, cms, quick = false }: { live: Live; cms: string; quick?: boolean }) {
   const { text } = useText();
   const { site, phase, start, cancel, stop, open } = live;
   const running = site?.state === "running";
@@ -468,6 +468,17 @@ export function LiveButtons({ live, quick = false }: { live: Live; quick?: boole
           {icon("external", text("live.open"))}
         </button>
       )}
+      {running && site.adminUrl && (
+        <button
+          className={quick ? "icon-button live-on" : undefined}
+          onClick={() => open(site.adminUrl!)}
+          disabled={!!phase}
+          title={text("live.dashboardTitle", { cms })}
+          aria-label={text("live.dashboard", { cms })}
+        >
+          {icon("dashboard", text("live.dashboard", { cms }))}
+        </button>
+      )}
       {running || starting ? (
         <button className={buttonClass} onClick={stop} disabled={!!phase} title={text("live.stopTitle")} aria-label={text("live.stopLabel")}>
           {icon("stop", text("live.stop"))}
@@ -488,6 +499,6 @@ export function LiveButtons({ live, quick = false }: { live: Live; quick?: boole
 }
 
 // Keep the live controls visible when the File menu is closed.
-export function LiveQuick({ live }: { live: Live }) {
-  return <LiveButtons live={live} quick />;
+export function LiveQuick({ live, cms }: { live: Live; cms: string }) {
+  return <LiveButtons live={live} cms={cms} quick />;
 }

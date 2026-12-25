@@ -64,6 +64,13 @@ test("browser shell: create, edit, live preview with pages, export", async ({ pa
   await expect(site).toHaveURL(/\/about\/$/);
   await expect(site.getByText("Tell your story.")).toBeVisible();
   await site.close();
+  // The dashboard button opens the site's administration, already signed in.
+  const [dashboard] = await Promise.all([
+    context.waitForEvent("page"),
+    studio.getByRole("button", { name: "WordPress dashboard" }).click(),
+  ]);
+  await expect(dashboard.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible({ timeout: 60_000 });
+  await dashboard.close();
   await studio.getByRole("button", { name: "Stop live site" }).click();
   await expect(studio.getByRole("button", { name: "Live preview" })).toBeVisible({ timeout: 60_000 });
 

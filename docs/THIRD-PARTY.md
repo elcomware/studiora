@@ -120,6 +120,18 @@ A photo's page is `https://pxhere.com/en/photo/` followed by its number.
 
 The marks (`mark.svg`, `juniper-mark.svg`) were drawn for Studiora.
 
+## Fonts in the theme preview picture
+
+Studiora draws a theme's preview picture with Latin subsets of these fonts,
+under the SIL Open Font License 1.1. The fonts stay in the app; an export only
+holds the picture. The licences are beside the files in
+`internal/adapters/targets/themepicture/fonts/`.
+
+| Font | Copyright |
+| --- | --- |
+| Inter | Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter) |
+| Gelasio | Copyright 2022 The Gelasio Project Authors (https://github.com/SorkinType/Gelasio) |
+
 ## Fonts in the built-in starters
 
 These fonts are used under the

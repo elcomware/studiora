@@ -217,6 +217,8 @@ export const french: Record<Message, string> = {
   "live.dismiss": "Ignorer",
   "live.open": "Ouvrir le site local",
   "live.openAt": "Ouvrir le site local ({url})",
+  "live.dashboard": "Tableau de bord {cms}",
+  "live.dashboardTitle": "Ouvrir le tableau de bord {cms} du site local, déjà connecté",
   "live.stop": "Arrêter",
   "live.stopTitle": "Arrêter le site local",
   "live.stopLabel": "Arrêter le site local",

@@ -94,7 +94,8 @@ stops every site and waits for them (process-group kill, `verify:server`).
 
 **Export.** `ExportAs(target)` compiles and writes one zip per bundle into
 `exports/` as `<slug>-<target>-<kind>-<version>.zip`, with the bundle root as
-the zip's single top folder.
+the zip's single top folder. An extra plugin has a name of its own in place of
+the kind, so two never overwrite each other.
 
 ## What a target must do
 

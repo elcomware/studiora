@@ -51,7 +51,7 @@ func count(n int, what string) string {
 
 // themeTags lists only tags from WordPress's own list that are true here.
 func themeTags(d *design.Document) string {
-	tags := []string{"full-site-editing", "block-styles", "custom-colors", "custom-menu", "editor-style", "wide-blocks"}
+	tags := []string{"full-site-editing", "block-styles", "custom-colors", "editor-style", "wide-blocks"}
 	rtl := d.Site != nil && d.Site.Direction == "rtl"
 	if d.Site != nil {
 		for _, l := range d.Site.Locales {

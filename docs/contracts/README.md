@@ -480,7 +480,9 @@ Defined in `design.go`, `style.go` and `validate.go`; tests in
 - `direction`: `ltr` (default) or `rtl`, the `dir` of every page;
 - `icon`: favicon, a `.png`, `.svg` or `.ico` under `assets/`;
 - `thumbnail`: the theme's preview picture where the CMS shows one
-  (WordPress `screenshot.png`), a `.png` or `.jpg` under `assets/`;
+  (WordPress `screenshot.png`), a `.png` or `.jpg` under `assets/`. Without
+  one, WordPress exports carry a picture drawn from the home page
+  (`screenshot.jpg`, ADR 0017);
 - `customCss`: added after the generated styles on every page, at most
   64 KiB, never containing `</`;
 - `customJs`: loaded on every page of the export (never on the canvas,
@@ -750,6 +752,7 @@ travels with the export. Existing system-only stacks are unchanged.
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
 | 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |
 | 2026-12-25 | Additive: `data-studiora-text` canvas markers; optional `title` in live content format 1; `meta.name` is the site title on every target. Schemas unchanged. |
+| 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
 
 ### Box alignment (schema 1, optional)
 
