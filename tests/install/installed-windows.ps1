@@ -66,6 +66,16 @@ function Read-Text($Control) {
   throw 'Installed WebView2 editor exposes no readable value or text pattern'
 }
 
+# SendKeys releases Ctrl so fast that WebView2 can read a plain "a".
+Add-Type -Namespace Studiora -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);'
+function Select-All {
+  $ctrl = 0x11; $a = 0x41; $up = 2
+  foreach ($event in @(@($ctrl, 0), @($a, 0), @($a, $up), @($ctrl, $up))) {
+    [Studiora.Keys]::keybd_event($event[0], 0, $event[1], [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 60
+  }
+}
+
 function Enter-Text($App, $Control, [string] $Value) {
   $before = Read-Text $Control
   for ($try = 1; $try -le 3; $try++) {
@@ -78,7 +88,7 @@ function Enter-Text($App, $Control, [string] $Value) {
       Start-Sleep -Milliseconds 400
       $Control.Current.HasKeyboardFocus
     } 10
-    $keyboard.SendKeys('^a')
+    Select-All
     $keyboard.SendKeys($Value, $true)
     $deadline = [DateTime]::UtcNow.AddSeconds(6)
     do {
