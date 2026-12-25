@@ -18,10 +18,13 @@ for (const [engine, userAgent] of [
     const inspector = page.locator(".inspector");
     const options = canvas.locator(".studiora-option");
     await expect(options).toHaveText(["First option", "Second option"]);
+    const row = (name: string) => inspector.locator('[data-part="name"]').filter({ hasText: name });
+    await row("First option").click();
     await expect(inspector.getByRole("button", { name: "Remove First option" })).toBeDisabled();
     await inspector.getByLabel("Name of option 1", { exact: true }).fill("One-off");
     await inspector.getByRole("button", { name: "Add option", exact: true }).click();
     await inspector.getByRole("button", { name: "Move New option earlier" }).click();
+    await row("Second option").click();
     await inspector.getByRole("button", { name: "Remove Second option" }).click();
     await expect(options).toHaveText(["One-off", "New option"]);
     await inspector.getByLabel("Picked at first", { exact: true }).selectOption({ label: "New option" });

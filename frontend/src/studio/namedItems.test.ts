@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { choiceNames, getNode, spec, type Doc } from "./doc";
-import { addItem, firstTab, linkNameIssue, linkValueIssue, markedItem, markItem, moveItem, nameItem, openFirst, removeItem } from "./namedItems";
+import { addItem, copyItem, firstTab, linkNameIssue, linkValueIssue, markedItem, markItem, moveItem, nameItem, openFirst, removeItem } from "./namedItems";
 
 const at = "page:home/0";
 const doc = () => ({ schema: 1, tokens: {}, pages: [{ id: "home", title: "Home", nodes: [spec("tabs")!.make({} as Doc)] }] }) as unknown as Doc;
@@ -9,10 +9,15 @@ const names = (d: Doc) => getNode(d, at)!.children!.map((tab) => tab.props?.text
 test("adds, names, moves and removes tabs", () => {
   let next = nameItem(addItem(doc(), at, "tab")!, at, 3, "Prices");
   expect(nameItem(next, at, 3, "  ")).toBe(next);
-  next = moveItem(next, at, 3, -1);
+  next = moveItem(next, at, 3, 2);
   expect(names(next)).toEqual(["First tab", "Second tab", "Prices", "Third tab"]);
   expect(moveItem(next, at, 0, -1)).toBe(next);
-  expect(moveItem(next, at, 3, 1)).toBe(next);
+  expect(moveItem(next, at, 3, 4)).toBe(next);
+  expect(names(moveItem(next, at, 0, 3))).toEqual(["Second tab", "Prices", "Third tab", "First tab"]);
+  expect(names(moveItem(next, at, 3, 0))).toEqual(["Third tab", "First tab", "Second tab", "Prices"]);
+  const copied = copyItem(openFirst(next, at, 1), at, 1, "open")!;
+  expect(names(copied)).toEqual(["First tab", "Second tab", "Second tab", "Prices", "Third tab"]);
+  expect(getNode(copied, at)!.children!.map((tab) => tab.props?.open ?? "")).toEqual(["", "true", "", "", ""]);
   for (let i = 0; i < 5; i++) next = removeItem(next, at, 0);
   expect(names(next)).toEqual(["Third tab"]);
 });

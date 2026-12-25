@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { canMoveTo, getNode, insert, insertable, insertNear, spec, type DNode, type Doc } from "./doc";
 import { canvasContentChoices } from "./emptyCanvasContent";
-import { addQuestion, emailIssue, moveQuestion, nameQuestion, questionsIn, removeQuestion } from "./formQuestions";
+import { addQuestion, copyQuestion, emailIssue, moveQuestion, nameQuestion, questionsIn, removeQuestion } from "./formQuestions";
 
 const at = "page:home/0";
 const field = (text: string): DNode => ({ type: "form-field", props: { text } });
@@ -14,16 +14,22 @@ const doc = () => ({ schema: 1, tokens: {}, pages: [{ id: "home", title: "Home",
 const names = (d: Doc) => questionsIn(d, at).map(({ node }) => node.props?.text);
 
 test("lists, names, moves, adds and removes questions wherever they stand", () => {
-  let next = moveQuestion(doc(), at, 1, 1);
+  let next = moveQuestion(doc(), at, 1, 2);
   expect(names(next)).toEqual(["Name", "Message", "Email"]);
   expect(getNode(next, `${at}/0/1/0`)!.props!.text).toBe("Message");
-  expect(moveQuestion(next, at, 2, 1)).toBe(next);
+  expect(moveQuestion(next, at, 2, 3)).toBe(next);
+  const back = moveQuestion(next, at, 2, 0);
+  expect(names(back)).toEqual(["Email", "Name", "Message"]);
+  expect(getNode(back, `${at}/0/0/0`)!.props!.text).toBe("Email");
   next = addQuestion(next, at, "phone", "Phone")!;
   expect(getNode(next, `${at}/2`)!.props).toEqual({ text: "Phone", fieldType: "phone" });
   next = addQuestion(next, at, "choice", "How often?")!;
   expect(getNode(next, `${at}/3`)).toMatchObject({ type: "choice", props: { text: "How often?", choiceName: "choice" } });
   next = nameQuestion(next, at, 0, "Full name");
   expect(nameQuestion(next, at, 0, " ")).toBe(next);
+  const copied = copyQuestion(next, at, 4)!;
+  expect(names(copied)).toEqual(["Full name", "Message", "Email", "Phone", "How often?", "How often?"]);
+  expect(questionsIn(copied, at).slice(4).map(({ node }) => node.props?.choiceName)).toEqual(["choice", "choice-2"]);
   expect(names(removeQuestion(next, at, 1))).toEqual(["Full name", "Email", "Phone", "How often?"]);
 });
 

@@ -1,4 +1,4 @@
-import { getNode, insert, move, remove, setProp, spec, type DNode, type Doc } from "./doc";
+import { duplicate, getNode, insert, move, remove, setProp, spec, type DNode, type Doc } from "./doc";
 
 // The tabs of a Tabs element and the options of a Choice: each has a name, an
 // order, and at most one of them is marked.
@@ -13,9 +13,19 @@ export const nameItem = (doc: Doc, path: string, index: number, name: string): D
 
 export const addItem = (doc: Doc, path: string, type: string): Doc | null => insert(doc, path, spec(type)!.make(doc))?.doc ?? null;
 
-export const moveItem = (doc: Doc, path: string, index: number, delta: -1 | 1): Doc => {
-  const last = (getNode(doc, path)?.children?.length ?? 0) - 1;
-  return index + delta < 0 || index + delta > last ? doc : move(doc, `${path}/${index}`, delta).doc;
+/** Takes an item to another place; the ones between close up. */
+export const moveItem = (doc: Doc, path: string, from: number, to: number): Doc => {
+  const count = getNode(doc, path)?.children?.length ?? 0;
+  if (from < 0 || to < 0 || from >= count || to >= count) return doc;
+  let next = doc;
+  for (let at = from; at !== to; at += Math.sign(to - from)) next = move(next, `${path}/${at}`, to > at ? 1 : -1).doc;
+  return next;
+};
+
+/** Copies an item to the place after it. Only one item is marked, so the copy never is. */
+export const copyItem = (doc: Doc, path: string, index: number, mark: string): Doc | null => {
+  const copy = duplicate(doc, `${path}/${index}`);
+  return copy && (getNode(copy.doc, copy.path)?.props?.[mark] ? setProp(copy.doc, copy.path, mark, "") : copy.doc);
 };
 
 export const removeItem = (doc: Doc, path: string, index: number): Doc => remove(doc, `${path}/${index}`);

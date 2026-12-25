@@ -1,7 +1,7 @@
 import simple from "../../../starters/designs/simple.json?raw";
 import { expect, it } from "vitest";
 import { getNode, remove, type Doc } from "./doc";
-import { editSlide, slideSummaries } from "./slidesAuthoring";
+import { editSlide, moveSlide, slideSummaries } from "./slidesAuthoring";
 
 const show = "page:home/0";
 function fixture(): Doc {
@@ -23,6 +23,10 @@ it("offers authored text and image as slide names; content goes only into the ch
   expect(getNode(added.doc, show + "/1/0")?.props?.src).toBe("asset:founder");
   expect(getNode(added.doc, added.path)?.type).toBe("paragraph");
   expect(editSlide(added.doc, show, owner, 1, "up")).toBeNull();
+  expect(moveSlide(added.doc, show, owner, 1, 0)).toBeNull();
+  const moved = moveSlide(input, show, owner, 1, 0)!;
+  expect(slideSummaries(getNode(moved, show)!)).toEqual(["Founder on site", "Our beginnings"]);
+  expect(moveSlide(input, show, owner, 1, 2)).toBeNull();
 });
 
 it("starts a new slide with its neighbour's height, padding and alignment, not its background", () => {

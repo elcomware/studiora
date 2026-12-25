@@ -1,19 +1,18 @@
 import { useId } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { getNode, parentOf, type DNode, type Doc } from "./doc";
-import { NamedItemList } from "./NamedItemList";
-import { addItem, firstTab, moveItem, nameItem, openFirst, removeItem } from "./namedItems";
+import { Icon } from "./icons";
+import { ItemName, ItemRows } from "./ItemRows";
+import { addItem, copyItem, firstTab, moveItem, nameItem, openFirst, removeItem } from "./namedItems";
 
 const words = {
   en: {
-    title: "Tabs", name: (n: number) => `Name of tab ${n}`, add: "Add tab", first: "Open first",
-    earlier: (name: string) => `Move ${name} earlier`, later: (name: string) => `Move ${name} later`, remove: (name: string) => `Remove ${name}`,
-    hint: "Click a tab on the page to work on what is in it.", confirm: (name: string) => `Remove ${name} and everything in it?`, keep: "Keep it", drop: "Remove tab", all: "All tabs…",
+    title: "Tabs", name: (n: number) => `Name of tab ${n}`, add: "Add tab", first: "Open first", short: "Name", inside: "Edit what is in it",
+    hint: "Click a tab on the page to work on what is in it.", confirm: (name: string) => `Remove ${name} and everything in it?`, drop: "Remove tab", all: "All tabs…",
   },
   fr: {
-    title: "Onglets", name: (n: number) => `Nom de l’onglet ${n}`, add: "Ajouter un onglet", first: "Ouvert en premier",
-    earlier: (name: string) => `Déplacer ${name} avant`, later: (name: string) => `Déplacer ${name} après`, remove: (name: string) => `Supprimer ${name}`,
-    hint: "Cliquez sur un onglet de la page pour modifier son contenu.", confirm: (name: string) => `Supprimer ${name} et tout son contenu ?`, keep: "Conserver", drop: "Supprimer l’onglet", all: "Tous les onglets…",
+    title: "Onglets", name: (n: number) => `Nom de l’onglet ${n}`, add: "Ajouter un onglet", first: "Ouvert en premier", short: "Nom", inside: "Modifier son contenu",
+    hint: "Cliquez sur un onglet de la page pour modifier son contenu.", confirm: (name: string) => `Supprimer ${name} et tout son contenu ?`, drop: "Supprimer l’onglet", all: "Tous les onglets…",
   },
 };
 
@@ -33,10 +32,16 @@ export function TabsEditing({ path, node, latest, onChange, onSelect }: {
   };
   return <fieldset className="named-items" aria-describedby={id}>
     <legend>{copy.title}</legend>
-    <NamedItemList items={tabs} least={1} copy={copy} onAdd={() => edit((doc) => addItem(doc, path, "tab"))}
-      onName={(index, name) => edit((doc) => nameItem(doc, path, index, name))}
-      onMove={(index, delta) => edit((doc) => moveItem(doc, path, index, delta))}
-      onRemove={(index) => edit((doc) => removeItem(doc, path, index))} />
+    <ItemRows rows={tabs.map((tab, index) => ({ node: tab, name: tab.props?.text ?? "", icon: "part", mark: index > 0 && index === firstTab(node) ? copy.first : undefined }))}
+      least={1} confirm={copy.confirm} drop={copy.drop}
+      onMove={(from, to) => edit((doc) => moveItem(doc, path, from, to))}
+      onDuplicate={(index) => edit((doc) => copyItem(doc, path, index, "open"))}
+      onRemove={(index) => edit((doc) => removeItem(doc, path, index))}
+      body={(index) => <>
+        <ItemName label={copy.short} full={copy.name(index + 1)} value={tabs[index].props?.text ?? ""} onChange={(name) => edit((doc) => nameItem(doc, path, index, name))} />
+        <button type="button" className="small item-row-link" onClick={() => onSelect(`${path}/${index}`)}>{copy.inside}</button>
+      </>} />
+    <button type="button" onClick={() => edit((doc) => addItem(doc, path, "tab"))}><Icon name="new" size={15} /> {copy.add}</button>
     <p className="muted small" id={id}>{copy.hint}</p>
     <div className="field">
       <label htmlFor={`${id}-first`}>{copy.first}</label>

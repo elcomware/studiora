@@ -343,10 +343,13 @@ const selectInspectorTab = (tab: InspectorTab) => {
   if (button?.getAttribute("aria-selected") === "false") button.click();
 };
 
-const focusInspectorField = (id: string, tab: InspectorTab = "content") => {
+// The inspector's own code loads with the first selection, so on a slow
+// computer the field can take a moment to appear.
+const focusInspectorField = (id: string, tab: InspectorTab = "content", frames = 60) => {
   selectInspectorTab(tab);
   requestAnimationFrame(() => {
     const field = document.getElementById(id);
+    if (!field && frames > 0) return focusInspectorField(id, tab, frames - 1);
     const fold = field?.closest?.("details");
     if (fold && !fold.open) {
       fold.open = true;
