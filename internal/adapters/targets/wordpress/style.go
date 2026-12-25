@@ -141,12 +141,30 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
 	}
+	if usesType(d, design.NodeTable) {
+		// Core draws a 3px line under the header row.
+		b.WriteString(":root .wp-block-table thead { border-block-end-width: 1px; }\n")
+		small := ".875rem"
+		if _, ok := t.Size("small"); ok {
+			small = presetVar("font-size", "small")
+		}
+		b.WriteString(":root .wp-block-table > figcaption { margin-block: 0; padding-block-start: .5rem; font-size: " + small + "; text-align: center; }\n")
+	}
+	if usesType(d, design.NodeDetails) {
+		b.WriteString(":root .wp-block-details > summary + * { margin-block-start: .75rem; }\n")
+	}
 	if usesType(d, design.NodeColumn) {
 		// Core counts a column's padding on top of its width.
 		b.WriteString(".wp-block-column { box-sizing: border-box; }\n")
 	}
 	if usesNode(d, design.Node.TextButton) {
 		b.WriteString(textButtonCSS)
+	}
+	if usesNode(d, stylecss.StylesToggles) {
+		b.WriteString(styleOpts.ToggleCSS(t))
+	}
+	if usesNode(d, func(n design.Node) bool { return stylecss.TableLinesClass(n) != "" }) {
+		b.WriteString(stylecss.TableLinesCSS)
 	}
 	if d.FiltersCards() {
 		b.WriteString(cardfilter.CSS)
@@ -210,6 +228,12 @@ func customCSS(d *design.Document) string {
 		if m := t.Elements[key]; len(m) > 0 {
 			styleOpts.Rules(&b, t, elementNodeType(key), wpElementSelectors[key], withoutAssets(m))
 		}
+	}
+	if usesNode(d, design.UsesDirectionalIcon) {
+		b.WriteString(stylecss.MirroredIconCSS)
+	}
+	if usesNode(d, stylecss.StylesToggles) {
+		styleOpts.ToggleDefaults(&b, t)
 	}
 	linkReach(&b, t)
 	writeFigureWidths(&b, d)

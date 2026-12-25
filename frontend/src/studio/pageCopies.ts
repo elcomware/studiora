@@ -1,3 +1,4 @@
+import { mirrorSides } from "./mirrorSides";
 import { addPage, alternateLanguage, partRefs, templateFor, unique, updatePage, type DNode, type Doc, type Page, type Part, type Template } from "./doc";
 
 /** Languages a page has no version in yet. Only a page in the site's own
@@ -26,7 +27,8 @@ export function addPageIn(doc: Doc, title: string, language = ""): { doc: Doc; i
 
 /** Copies a page as a draft right after it. With a language, the copy is that
  * page's version in it, and takes the layout other versions of pages with the
- * same layout already use there. */
+ * same layout already use there. When the two languages read in opposite
+ * directions, what the author placed by side changes side. */
 export function duplicatePage(doc: Doc, id: string, title: string, language = ""): { doc: Doc; id: string } | null {
   const pages = doc.pages ?? [];
   const index = pages.findIndex((page) => page.id === id);
@@ -35,11 +37,13 @@ export function duplicatePage(doc: Doc, id: string, title: string, language = ""
   const { home: _home, ...rest } = structuredClone(source);
   const suffix = language ? language.toLowerCase() : "copy";
   const name = (taken: string[], base: string) => unique(`${base.slice(0, 40)}-${suffix}`.replace(/-copy(-copy)+$/, "-copy"), new Set(taken));
+  const direction = (tag: string) => (doc.site?.locales?.find((locale) => locale.tag === tag) ?? doc.site)?.direction || "ltr";
   const copy: Page = { ...rest, title, status: "draft",
     id: name(pages.map((page) => page.id), source.id), slug: name(pages.map((page) => page.slug), source.slug) };
   if (language) {
     copy.language = language;
     copy.translationOf = source.id;
+    if (direction(language) !== direction("")) copy.nodes = mirrorSides(copy.nodes);
     const layout = languageLayout(doc, source, language);
     if (layout) copy.template = layout;
   }

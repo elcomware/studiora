@@ -69,6 +69,12 @@ older builds then reject the project rather than drop the setting.
 - *Download list.* `downloadLabels` is a JSON object from file name to the
   words of its link (up to 200 characters); `downloadSize: "hide"` and
   `downloadDate: "hide"` drop those details.
+- *Table lines.* `lines` (`rows`, `none`; empty is around every cell) and
+  `lineColor`, a palette token. `captionPlacement: "above"` and `captionAlign`
+  (`left`, `right`; empty is centred) place its caption.
+- *Expandable section toggle.* `toggleStyle` (`fill`, `outline`) draws it as a
+  button with the site-wide button defaults; `toggleMark` (`arrow`, `plus`,
+  `play`, `none`) replaces the triangle; `toggleColor` is a palette token.
 - *Line lengths.* `textWrap` (`wrap`, `balance`) evens out the lines of a text.
 - *Mega panel placement.* `panelPlacement: "header"` opens a menu's Mega
   panels under the header around it instead of under the menu words;
@@ -131,7 +137,8 @@ older builds then reject the project rather than drop the setting.
 nodes may carry `labelIcon` (a built-in glyph or validated project SVG)
 and optional `labelIconPosition: "end"` (otherwise before text). Schema 28 adds
 `"edge"`, the far edge of a button, and the lengths `labelIconGap` and
-`labelIconSize`. The icon
+`labelIconSize`. Built-in icons that point left or right mirror on
+right-to-left pages; imported icons do not. The icon
 is decorative; authored text and the button’s single link remain editable.
 Canvas and Static HTML render the icon inside the label element. WordPress
 keeps native blocks and puts the decoration in the theme stylesheet; install

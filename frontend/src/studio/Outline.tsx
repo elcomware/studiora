@@ -26,12 +26,13 @@ function OutlineShortcut({ name, help, onClick }: {
   </span>;
 }
 
-export function OutlineSearch({ label, value, onChange, className = "page-find" }: {
-  label: string; value: string; onChange: (value: string) => void; className?: string;
+export function OutlineSearch({ label, value, onChange, onEnter, className = "page-find" }: {
+  label: string; value: string; onChange: (value: string) => void; onEnter?: () => void; className?: string;
 }) {
   return <input className={className} type="search" placeholder={label} aria-label={label}
     value={value} onChange={(e) => onChange(e.target.value)}
-    onKeyDown={(e) => { if (e.key === "Escape" && value && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onChange(""); } }} />;
+    onKeyDown={(e) => { if (e.key === "Enter" && onEnter && !e.nativeEvent.isComposing) { e.preventDefault(); onEnter(); }
+      if (e.key === "Escape" && value && !e.nativeEvent.isComposing) { e.preventDefault(); e.stopPropagation(); onChange(""); } }} />;
 }
 
 export const normalizeOutlineSearch = (value: string) =>
@@ -139,7 +140,14 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
   return (
     <section id="studio-outline-pages-panel" className="editor-outline-pages" aria-label={text("studio.outlinePages")}>
       <div className="outline-page-toolbar">
-        <OutlineSearch label={text("studio.findPage")} value={filter.query} onChange={(value) => onFilter({ ...filter, query: value })} />
+        <OutlineSearch label={text("studio.findPage")} value={filter.query} onChange={(value) => onFilter({ ...filter, query: value })}
+          onEnter={() => {
+            // Leave the box for the first page found, so the next keys are the editor's.
+            const first = query ? matches[0] : undefined;
+            if (!first) return;
+            scroller.current?.querySelector<HTMLButtonElement>("button.outline-page")?.focus();
+            onOpen(first);
+          }} />
         <div className="outline-page-actions">
           <OutlineShortcut name={text("studio.addPage")} help={text("studio.outlineAddHelp")} onClick={onAdd} />
         </div>
@@ -173,7 +181,7 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
               style={windowed ? { insetBlockStart: index * PAGE_ROW_HEIGHT, blockSize: PAGE_ROW_HEIGHT } : undefined}>
               <button className={active ? "row active outline-page" : "row outline-page"}
                 aria-current={active ? "page" : undefined} aria-label={item.status ? item.title : `${type}: ${item.title}`}
-                aria-describedby={`${metaPrefix}-${index}`} title={item.title} onClick={() => onOpen(item)}
+                aria-describedby={`${metaPrefix}-${index}`} title={item.title} onClick={(e) => { e.currentTarget.focus({ preventScroll: true }); onOpen(item); }}
                 data-outline-page={item.key} tabIndex={windowed ? (index === tabStop ? 0 : -1) : undefined}
                 onFocus={windowed ? () => setFocusedId(item.key) : undefined} onKeyDown={(e) => onRowKeys(e, index)}>
                 <OutlineLabel icon={look.icon} label={item.title} />

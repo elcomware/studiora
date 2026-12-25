@@ -34,6 +34,16 @@ describe("page copies", () => {
     expect(page(contact.doc, contact.id).template).toBe(page(doc, about.id).template);
   });
 
+  it("mirrors sides only for a language that reads the other way", () => {
+    const doc = fixture();
+    page(doc, "about").nodes = [{ type: "group", children: [{ type: "heading", props: { text: "About", textAlign: "left" } }] }];
+    const align = (language: string) => {
+      const made = duplicatePage(doc, "about", "About", language)!;
+      return page(made.doc, made.id).nodes![0].children![0].props!.textAlign;
+    };
+    expect([align(""), align("fr"), align("ar")]).toEqual(["left", "left", "right"]);
+  });
+
   it("gives a page its own header and footer and leaves the others alone", () => {
     const doc = fixture(), next = ownRegions(doc, "about", "About layout")!;
     const own = partRefs(templateFor(next, page(next, "about"))!.nodes);

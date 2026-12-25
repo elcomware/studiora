@@ -61,6 +61,19 @@ func TestLabelIconSpaceAndFarEdge(t *testing.T) {
 	}
 }
 
+func TestSidewaysLabelIconMirrorsOnRightToLeftPages(t *testing.T) {
+	css := func(icon string) string {
+		var b strings.Builder
+		node := design.Node{Type: design.NodeButton, Props: map[string]string{"labelIcon": icon, "labelIconPosition": "end"}}
+		writeLabelIconCSS(&b, &design.Document{Pages: []design.Page{{Nodes: []design.Node{node}}}}, nil)
+		return b.String()
+	}
+	const mirror = "> .wp-block-button__link:dir(rtl)::after { transform: scaleX(-1); }"
+	if !strings.Contains(css("arrow-right"), mirror) || strings.Contains(css("star"), ":dir(rtl)") {
+		t.Errorf("only sideways icons mirror:\n%s", css("arrow-right"))
+	}
+}
+
 func TestButtonWidthIsAShareOfItsRow(t *testing.T) {
 	d := loadStarter(t, "simple")
 	d.Pages[0].Nodes = []design.Node{{Type: design.NodeButton, Props: map[string]string{"text": "Go", "url": "#", "boxWidth": "50%"}}}

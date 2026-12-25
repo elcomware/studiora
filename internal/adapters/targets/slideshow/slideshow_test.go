@@ -144,6 +144,9 @@ func TestArrowWordsMatchTheScript(t *testing.T) {
 }
 
 func TestSeeThroughWordsKeepTheirTextSize(t *testing.T) {
+	if !strings.Contains(CSS, ".studiora-slideshow:not(.arrows-words) > .slideshow-arrow > span:dir(rtl) { direction: ltr;") {
+		t.Error("the browser turns chevrons round by itself, and words must not be mirrored on right-to-left pages")
+	}
 	if !strings.Contains(CSS, ".arrows-clear:not(.arrows-words) { --arrow-glyph: 2rem; }") {
 		t.Error("the size of a lone arrow would also enlarge Previous and Next")
 	}

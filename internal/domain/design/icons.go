@@ -64,7 +64,11 @@ func IconSVG(name, label string) string {
 	if label != "" {
 		a11y = `role="img" aria-label="` + escapeAttr(label) + `"`
 	}
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ` +
+	class := ""
+	if DirectionalIcon(name) {
+		class = `class="studiora-directional" `
+	}
+	return `<svg ` + class + `xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ` +
 		a11y + `>` + body + `</svg>`
 }
 

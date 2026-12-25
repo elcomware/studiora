@@ -138,6 +138,9 @@ func (d Document) ListsDownloads() bool {
 	return d.anyDesignNode(func(n Node) bool { return n.Type == NodeDownloadList }, false)
 }
 
+// Any reports whether any page, part or template has a node that matches.
+func (d Document) Any(match func(Node) bool) bool { return d.anyDesignNode(match, false) }
+
 // SelectedStarterDownloadNames observes authored selections, including draft
 // nodes. Publishing still uses the target's own public projection.
 func (d Document) SelectedStarterDownloadNames() map[string]struct{} {

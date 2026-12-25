@@ -4,6 +4,7 @@ import SlideEditing from "./SlideEditing";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
+import { AnchorField } from "./AnchorField";
 import { CardFilterFields } from "./CardFilterFields";
 import { DownloadButtonField, DownloadListFields } from "./DownloadFields";
 import { allowsInlineList } from "./listLayout";
@@ -527,17 +528,8 @@ export default function NodeInspector(props: {
         </>}
         {!ready.boxStyles && columnControls}
         {ready.s6b && !(node.type === "list" && Object.keys(node.props ?? {}).some(key => key.startsWith("visitor"))) && (
-          <>
-            <FieldControl
-              field={{ key: "anchor", label: text("inspector.anchor"), kind: "text" }}
-              doc={doc}
-              value={node.props?.anchor ?? ""}
-              onChange={(v) => props.onChange(setProp(doc, path, "anchor", v.trim()))}
-            />
-            {node.props?.anchor && (
-              <p className="muted small">{text("inspector.anchorHelp", { anchor: `#${node.props.anchor}` })}</p>
-            )}
-          </>
+          <AnchorField key={`${path}:anchor`} doc={doc} path={path} value={node.props?.anchor ?? ""}
+            onChange={(v) => { const latest = props.latestDoc(); if (latest) props.onChange(setProp(latest, path, "anchor", v)); }} />
         )}
         {s?.fields.length === 0 && node.type !== "download-list" && node.type !== "published-page-list" && !ready.boxStyles && <p className="muted">{text("inspector.noSettings")}</p>}
       </div>

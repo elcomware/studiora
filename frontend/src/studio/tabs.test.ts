@@ -29,6 +29,13 @@ const context = (doc: Doc, selected = "", postView: PostView = ""): TabContext =
   setPostView: () => {},
 });
 
+it("keeps the Editor for text in a header, beside the header's own tab", () => {
+  const doc = simple(), header = doc.parts!.find(part => part.area === "header")!;
+  header.nodes = [{ type: "group", children: [{ type: "paragraph", props: { text: "Open daily" } }] }];
+  const shown = visibleRibbonTabs(studioTabs(context(doc, `part:${header.id}/0/0`)), "format").filter(tab => tab.contextual).map(tab => tab.id);
+  expect(shown).toEqual(["format", "header", "editor"]);
+});
+
 describe("ribbon", () => {
   // Region tabs show unbuilt commands only for a schema batch the targets
   // do not compile yet (a ready.ts switch that is off), each naming its

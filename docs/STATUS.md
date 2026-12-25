@@ -41,6 +41,19 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   imported to the Media Library.
 - **Lines** of a heading can be balanced. Menu items share one middle line, and
   see-through "Previous" and "Next" keep their text size.
+- **Pasting** never repeats an anchor on a page, and "Paste after" puts a copy
+  beside the selected section. An anchor in use stays in its field, so the page
+  keeps drawing. Words in a header or footer keep the Editor tab.
+- **Tables** take a line colour, and lines between rows only. An **expandable
+  section** can open from a button, with a thin arrow, plus or play sign.
+  WordPress no longer thickens the line under a table header, and draws its
+  caption as static HTML does; a caption can sit above, left or right. Files
+  that share a name but not a type, a film and its poster, both import.
+- On right-to-left pages, icons that point left or right turn round, slideshow
+  chevrons point outwards and slideshow words read normally. A page version
+  that reads the other way starts with its left and right settings mirrored.
+- While editing, a closed expandable section that floats over the page opens
+  only when it, or something in it, is selected, so it no longer hides a hero.
 - **Borders** can sit on chosen edges only.
 - **Words** inside a text can take another font, size or weight. The Editor tab
   now acts on the words selected on the page, and writing on the page keeps the

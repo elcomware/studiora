@@ -78,6 +78,9 @@ func writeLabelIconCSS(b *strings.Builder, d *design.Document, assetSize func(st
 		}
 		fmt.Fprintf(b, "%s%s { content: \"\"; display: inline-block; inline-size: %s; block-size: %s; vertical-align: -.12em; %s: %s; %s }\n",
 			selector, side, size, size, margin, gap, media)
+		if design.DirectionalIcon(name) {
+			fmt.Fprintf(b, "%s:dir(rtl)%s { transform: scaleX(-1); }\n", selector, side)
+		}
 	}
 	for _, p := range d.Parts {
 		walkAnchorNodes("", p.Nodes, add)

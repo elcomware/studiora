@@ -96,6 +96,7 @@ export type TabContext = {
   clipboard: DNode | null;
   copy: () => void;
   paste: () => void;
+  pasteAfter?: () => void;
   // R23: keep the selection in the library; open the library to insert.
   saveToLibrary: () => void;
   openLibrary: () => void;
@@ -843,6 +844,13 @@ const pasteCmd = (ctx: TabContext): Command => ({
   run: ctx.paste,
 });
 
+// Paste goes inside a selected container; this one always goes beside it.
+const pasteAfterCmd = (ctx: TabContext): Command => ({
+  id: "paste-after", label: "Paste after", icon: "new", small: true, keywords: "clipboard ctrl+shift+v beside below section",
+  disabled: ctx.clipboard ? undefined : "Copy an element first",
+  run: () => ctx.pasteAfter?.(),
+});
+
 const insertCmd = (ctx: TabContext, type: string, icon: IconName): Command => ({
   id: `insert-${type}`,
   label: spec(type)?.label ?? type,
@@ -1570,6 +1578,7 @@ function baseTabs(ctx: TabContext): Tab[] {
           commands: [
             { id: "copy", label: "Copy", icon: "duplicate", small: true, keywords: "clipboard ctrl+c", run: ctx.copy },
             pasteCmd(ctx),
+            pasteAfterCmd(ctx),
             {
               id: "paste-look", label: "Paste look", icon: "textColor", small: true,
               keywords: "style format painter copy appearance colours border font",

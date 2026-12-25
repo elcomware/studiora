@@ -26,7 +26,7 @@ import {
   duplicate,
   getNode,
   insert,
-  insertNear,
+  insertAfter, insertNear,
   insertable,
   issuesAt,
   moveTo,
@@ -944,7 +944,7 @@ export function Studio(props: StudioProps) {
   } : null;
 
   const canvasGroupingKey = useRef<(unwrap: boolean) => void>();
-  const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void }>({ undo, redo });
+  const keys = useRef<{ undo: () => void; redo: () => void; copy?: () => void; paste?: () => void; pasteAfter?: () => void }>({ undo, redo });
   keys.current = { ...keys.current, undo, redo };
   const toggleRibbon = useCallback(() => {
     setPrefs({ ribbonCollapsed: !getPrefs().ribbonCollapsed });
@@ -1015,10 +1015,11 @@ export function Studio(props: StudioProps) {
       if (!e.repeat && !target?.ownerDocument?.getSelection()?.toString()) duplicateRowKey.current();
       return;
     }
-    if ((k === "c" || k === "v") && !e.shiftKey) {
+    if (k === "c" && !e.shiftKey || k === "v" && !e.altKey) {
       if ((target?.ownerDocument?.getSelection()?.toString() ?? window.getSelection()?.toString() ?? "") !== "") return;
       if (k === "c" && keys.current.copy) keys.current.copy();
-      else if (k === "v" && keys.current.paste) keys.current.paste();
+      else if (k === "v" && e.shiftKey && keys.current.pasteAfter) keys.current.pasteAfter();
+      else if (k === "v" && !e.shiftKey && keys.current.paste) keys.current.paste();
       else return;
       e.preventDefault();
       return;
@@ -1132,14 +1133,17 @@ export function Studio(props: StudioProps) {
     copyNode(n, undefined, doc?.tokens.colors);
     setClip(readClipboard());
   }, [doc, selected]);
-  const pasteClipboard = useCallback(() => {
+  const pasteClipboard = useCallback((after = false) => {
     const n = readClipboard();
     if (!n || !doc) return;
-    const r = insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
+    const r = after && selected ? insertAfter(doc, selected, n) :
+      insertionScope || selected ? insertNear(doc, selected, insertionScope, n) : null;
     if (r) edit(r.doc, r.path);
     else setMessage(text("studio.pasteUnavailable", { kind: spec(n.type)?.label.toLowerCase() ?? n.type }));
   }, [doc, insertionScope, selected, edit, text]);
-  keys.current = { ...keys.current, copy: copySelection, paste: pasteClipboard };
+  const pasteBeside = useCallback(() => pasteClipboard(true), [pasteClipboard]);
+  const pasteHere = useCallback(() => pasteClipboard(), [pasteClipboard]);
+  keys.current = { ...keys.current, copy: copySelection, paste: pasteHere, pasteAfter: pasteBeside };
 
   // R23: the library keeps sections for every project.
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -1360,7 +1364,8 @@ export function Studio(props: StudioProps) {
       openListStyles,
       clipboard: clip,
       copy: copySelection,
-      paste: pasteClipboard,
+      paste: pasteHere,
+      pasteAfter: pasteBeside,
       saveToLibrary,
       openLibrary: () => setLibraryOpen(true),
       postView,
@@ -1369,7 +1374,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
+  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteHere, pasteBeside, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
 
   // The Structure panel follows the selection into the header and footer the
   // open page shows.
@@ -1381,7 +1386,7 @@ export function Studio(props: StudioProps) {
 
   const contextCommands = useMemo(() => {
     const format = tabs.find((t) => t.id === "format")?.groups.flatMap((group) => group.commands) ?? [];
-    return ["copy", "paste", "paste-look", "duplicate", "select-parent", "move-up", "move-down", "library-save"]
+    return ["copy", "paste", "paste-after", "paste-look", "duplicate", "select-parent", "move-up", "move-down", "library-save"]
       .flatMap((id) => format.find((command) => command.id === id) ?? []);
   }, [tabs]);
 

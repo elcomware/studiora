@@ -13,7 +13,7 @@ func TestPortableAttachmentDuplicateKeysDoNotHideManagedFiles(t *testing.T) {
 	d := loadStarter(t, "simple")
 	d.Schema = design.PDFDownloadSchemaVersion
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["guide.pdf","guide.png"]`}})
-	src := ports.Source{Kind: project.KindSite, Name: "Demo", Slug: "demo", Design: d, Assets: map[string][]byte{"guide.webp": []byte("thumbnail")}, DownloadMetadata: map[string]ports.MediaInfo{"guide.pdf": {Size: 10}, "guide.png": {Size: 12}}}
+	src := ports.Source{Kind: project.KindSite, Name: "Demo", Slug: "demo", Design: d, Assets: map[string][]byte{"guide.webp": []byte("thumbnail"), "film.mp4": []byte("film"), "film.webp": []byte("poster")}, DownloadMetadata: map[string]ports.MediaInfo{"guide.pdf": {Size: 10}, "guide.png": {Size: 12}}}
 	bundles, err := (Target{}).Compile(src)
 	if err != nil {
 		t.Fatal(err)
@@ -50,7 +50,7 @@ func TestPortableAttachmentDuplicateKeysDoNotHideManagedFiles(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 3 {
-		t.Fatalf("want three independently importable files, got %d", len(seen))
+	if len(seen) != 5 {
+		t.Fatalf("want five independently importable files, got %d", len(seen))
 	}
 }

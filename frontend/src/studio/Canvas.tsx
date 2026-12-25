@@ -13,7 +13,7 @@ import type { RowSide } from "./adjacentRows";
 import { columnInsertionAvailability, columnSelectionAt, type ColumnSide } from "./columnSelection";
 import { frameViewportPoint, needsHostCanvasInput, toolPlace } from "./canvasCoordinates";
 import { watchGridGapGuides, type GridGapAxis } from "./gridGapGuides";
-import { updateCanvas, type CanvasMarkup } from "./canvasDom";
+import { settleDisclosures, updateCanvas, type CanvasMarkup } from "./canvasDom";
 import { latestWork, type Work } from "./canvasWork";
 import { canvasPayload, type CanvasDraft } from "./canvasDraft";
 import { measureElement, type RenderedElement } from "./measurements";
@@ -235,6 +235,7 @@ export function Canvas(props: {
       if (key && label && label.textContent !== text(key)) label.textContent = text(key);
     });
     const { issuePaths, selected } = current.current;
+    settleDisclosures(doc, selected);
     doc.querySelectorAll("[data-studiora-selected],[data-studiora-issue]").forEach((el) => {
       el.removeAttribute("data-studiora-selected");
       el.removeAttribute("data-studiora-issue");

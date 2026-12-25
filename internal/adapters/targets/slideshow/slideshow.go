@@ -162,7 +162,7 @@ const CSS = `:where(.studiora-slideshow) { --slides: 1; --slide-gap: 0px; }
 :root .slideshow-arrow:focus-visible, :root .studiora-slideshow > .slideshow-dots :focus-visible { outline: 2px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 4px rgba(0,0,0,.6); }
 :root .slideshow-prev { inset-inline-start: var(--prev-start); inset-inline-end: var(--prev-end); }
 :root .slideshow-next { inset-inline-start: var(--next-start); inset-inline-end: var(--next-end); }
-:root .slideshow-arrow > span:dir(rtl) { transform: scaleX(-1); }
+:root .studiora-slideshow:not(.arrows-words) > .slideshow-arrow > span:dir(rtl) { direction: ltr; unicode-bidi: isolate; transform: scaleX(-1); }
 :root .studiora-slideshow > .slideshow-dots { position: absolute; inset-inline: 0; top: var(--selector-top); bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: var(--selector-justify); overflow-x: auto; max-inline-size: 100%; gap: .125rem; margin: 0; padding: .25rem; list-style: none; pointer-events: none; }
 :root .studiora-slideshow > .slideshow-dots > li { flex: 0 0 auto; }
 :root .studiora-slideshow > .slideshow-dots :is(a,button) { position: relative; display: grid; place-items: center; min-width: 1.5rem; min-height: 1.5rem; padding: 0; border: 0; background: transparent; color: var(--selector-ink) !important; text-decoration: none; font-size: .75rem; line-height: 1; cursor: pointer; pointer-events: auto; isolation: isolate; }

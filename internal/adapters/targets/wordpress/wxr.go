@@ -137,6 +137,12 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		})
 		return &entries[len(entries)-1]
 	}
+	// The importer skips a second attachment with the same title and date, so
+	// film.mp4 and film.webp keep their endings.
+	stems := map[string]int{}
+	for _, name := range src.AssetNames() {
+		stems[strings.ToLower(strings.TrimSuffix(name, path.Ext(name)))]++
+	}
 	for _, name := range src.AssetNames() {
 		if themeAsset("assets/"+name) == "" || export.Excluded(name) {
 			continue
@@ -148,7 +154,11 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 		fileURL := portableOrigin + "/media/" + name
 		mediaURLs[name] = fileURL
 		src.ShipAsset(&bundle, path.Join(root, "media", name), name)
-		i := add(strings.TrimSuffix(name, path.Ext(name)), name, fileURL, "attachment", "inherit", "")
+		title := strings.TrimSuffix(name, path.Ext(name))
+		if stems[strings.ToLower(title)] > 1 {
+			title = name
+		}
+		i := add(title, name, fileURL, "attachment", "inherit", "")
 		i.Attachment = fileURL
 	}
 	ordinaryAttachments := len(entries)
