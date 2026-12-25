@@ -37,5 +37,5 @@
   font-size: 17px;
   line-height: 1.7;
 }
-.writing-expanded.writing-heading .rich-text { font-size: 28px; line-height: 1.25; font-weight: 600; }
+.writing-expanded.writing-heading .rich-text { font-size: 28px; line-height: 1.25; font-weight: 500; } /* below bold, so Bold still adds bold */
 .writing-expanded .writing-count { margin: 0; font-size: 12px; text-align: end; }
