@@ -279,7 +279,9 @@ test("a new Hero can open the cinematic gallery without uploading or inserting u
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(video).toBeHidden();
-  expect(await cinematic.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe("none");
+  const picture = cinematic.locator(".studiora-background-picture");
+  await expect(picture).toBeVisible();
+  expect(await picture.evaluate((el) => getComputedStyle(el).backgroundImage)).not.toBe("none");
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   expect(uploads).toBe(2);
   expect(saves).toBe(1);

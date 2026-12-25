@@ -40,7 +40,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeColumns:
 		return n.StacksOnTablets() || n.Prop("cardHeights") != ""
 	case NodeGroup:
-		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != ""
+		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != "" || n.usesBackgroundChoice()
 	case NodeMenu:
 		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeSlideshow:
@@ -124,6 +124,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 		}
 	}
 	v.cardFilter(path, n)
+	v.backgroundChoice(path, n)
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
 		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)
 	}
