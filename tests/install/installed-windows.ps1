@@ -67,7 +67,13 @@ function Read-Text($Control) {
 }
 
 # SendKeys releases Ctrl so fast that WebView2 can read a plain "a".
-Add-Type -Namespace Studiora -Name Keys -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);'
+Add-Type -Namespace Studiora -Name Keys -MemberDefinition @'
+[DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
+[DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra);
+[DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+[DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+'@
 function Select-All {
   $ctrl = 0x11; $a = 0x41; $up = 2
   foreach ($event in @(@($ctrl, 0), @($a, 0), @($a, $up), @($ctrl, $up))) {
@@ -76,10 +82,32 @@ function Select-All {
   }
 }
 
+# A person clicks a field. On the runner's small screen part of the window can
+# lie outside it, and then only the accessibility focus is left.
+function Click-Field($Control) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $box = $Control.Current.BoundingRectangle
+  $x = [int]($box.X + $box.Width / 2); $y = [int]($box.Y + $box.Height / 2)
+  $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  if ($screen.Contains($x, $y)) {
+    $null = [Studiora.Keys]::SetCursorPos($x, $y)
+    Start-Sleep -Milliseconds 60
+    foreach ($flag in 2, 4) { [Studiora.Keys]::mouse_event($flag, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 60 }
+  } else { Write-Output "Field centre $x,$y lies outside $screen" }
+}
+
+function Foreground-Process {
+  $id = [uint32]0
+  $null = [Studiora.Keys]::GetWindowThreadProcessId([Studiora.Keys]::GetForegroundWindow(), [ref]$id)
+  $found = Get-Process -Id $id -ErrorAction SilentlyContinue
+  "$($found.ProcessName) '$($found.MainWindowTitle)'"
+}
+
 function Enter-Text($App, $Control, [string] $Value) {
   $before = Read-Text $Control
   for ($try = 1; $try -le 3; $try++) {
     if (!$keyboard.AppActivate($App.Id)) { throw 'No interactive Windows desktop for native keyboard input' }
+    Click-Field $Control
     $Control.SetFocus()
     # WebView2 moves focus asynchronously, and activating the window can move it
     # once more. Keys sent before it settles go elsewhere.
@@ -99,7 +127,7 @@ function Enter-Text($App, $Control, [string] $Value) {
     # Only keys that never reached the field are worth sending again. Part of
     # the text would mean Studiora lost some of it.
     if ($seen -cne $before) { break }
-    Write-Output "No key reached the field on try $try."
+    Write-Output "No key reached the field on try $try; in front: $(Foreground-Process)"
   }
   throw "Typed '$Value' but the field holds '$seen'"
 }
