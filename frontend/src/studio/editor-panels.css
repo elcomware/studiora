@@ -154,6 +154,3 @@
 .icon-import { margin-block: 10px; }
 .icon-import label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 
-.add-page-dialog h2 { margin: 0 0 12px; font-size: 15px; }
-.add-page-dialog .field { display: grid; gap: 4px; margin: 0 0 12px; }
-.add-page-dialog select { font: inherit; inline-size: 100%; padding: 4px 6px; }

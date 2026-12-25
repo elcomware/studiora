@@ -21,7 +21,7 @@ test("the outline says what each row is, filters by type and language and adds i
 
   // Article layouts can be added and are then listed and open their view.
   await add();
-  await dialog.getByLabel("What to add").selectOption("article");
+  await dialog.getByRole("group", { name: "What to add" }).getByRole("radio", { name: "Article layouts" }).check();
   await expect(dialog.getByLabel("Page title")).toHaveCount(0);
   await dialog.getByRole("button", { name: "Add article layouts" }).click();
   await expect(page.locator(".post-view-bar")).toBeVisible();

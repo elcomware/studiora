@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { ModalSurface } from "./ModalSurface";
 import { useText } from "./i18n/InterfaceLanguage";
+import { Icon } from "./studio/icons";
+import "./studio/tool-dialog.css";
 
 // In-app dialogs in place of window.prompt and window.confirm. The browser
 // popups look different in every shell, and the desktop webview (WebKitGTK)
@@ -68,6 +70,8 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
   const { req, close } = props;
   const { text: uiText } = useText();
   const [text, setText] = useState(req.kind === "text" ? req.initial : "");
+  // The question stands out; what follows from the answer reads below it.
+  const [, question, detail] = /^(.+?\?)\s+(.+)$/s.exec(req.message) ?? [, req.message];
   const accept = () => close(req.kind === "text" ? text : true);
   const cancel = () => close(req.kind === "text" ? null : false);
   return (
@@ -81,11 +85,18 @@ function Dialog(props: { req: Request; close: (v: string | boolean | null) => vo
       onDismiss={cancel}
     >
       <form onSubmit={(e) => { e.preventDefault(); accept(); }}>
-        <p id="app-dialog-message">{req.message}</p>
-        {req.kind === "text" && (
-          <input id="app-dialog-input" aria-labelledby="app-dialog-message" value={text} onChange={(e) => setText(e.target.value)} />
-        )}
-        <div className="actions">
+        <div className="app-dialog-body">
+          {req.kind === "confirm" && <span className={req.danger ? "studio-tool-icon danger" : "studio-tool-icon"}>
+            <Icon name={req.danger ? "trash" : "help"} size={20} />
+          </span>}
+          <div className="app-dialog-words">
+            <p id="app-dialog-message"><strong>{question}</strong>{detail && <> <span>{detail}</span></>}</p>
+            {req.kind === "text" && (
+              <input id="app-dialog-input" aria-labelledby="app-dialog-message" value={text} onChange={(e) => setText(e.target.value)} />
+            )}
+          </div>
+        </div>
+        <div className="studio-tool-footer studio-tool-actions">
           <button id="app-dialog-cancel" type="button" onClick={cancel}>
             {uiText("common.cancel")}
           </button>

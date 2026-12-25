@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
-import { ModalSurface } from "../ModalSurface";
 import { useText } from "../i18n/InterfaceLanguage";
 import { addPostTemplates, canAddPostTemplates, type Doc } from "./doc";
+import { Icon } from "./icons";
 import { outlineLanguages } from "./outlineItems";
 import { addPageIn, duplicatePage, missingLanguages } from "./pageCopies";
+import { ToolDialog } from "./ToolDialog";
 
 /** Asks what to add, in which language, and from which page. */
 export default function AddPageDialog({ doc, latest, language: wanted, onPage, onArticles, onLanguages, onClose }: {
@@ -41,19 +42,22 @@ export default function AddPageDialog({ doc, latest, language: wanted, onPage, o
     onClose();
   };
   return (
-    <ModalSurface className="app-dialog add-page-dialog" labelledBy={`${id}-heading`} focusId={`${id}-title`} dismissOnBackdrop onDismiss={onClose}>
-      <form onSubmit={(event) => { event.preventDefault(); add(); }}>
-        <h2 id={`${id}-heading`}>{text("studio.addPage")}</h2>
-        <div className="field">
-          <label htmlFor={`${id}-kind`}>{text("studio.addKind")}</label>
-          <select id={`${id}-kind`} value={kind} onChange={(event) => setKind(event.target.value as typeof kind)}
-            aria-describedby={kind === "article" ? `${id}-kind-help` : undefined}>
-            <option value="page">{text("studio.kindPage")}</option>
-            <option value="article">{text("studio.kindArticles")}</option>
-          </select>
-          {kind === "article" && <small id={`${id}-kind-help`} className="muted">
-            {text(canAddArticles ? "studio.addArticlesHelp" : "studio.addArticlesExist")}</small>}
-        </div>
+    <ToolDialog className="app-dialog" title={text("studio.addPage")} icon="pageAdd" size="compact" focusId={`${id}-title`}
+      dismissOnBackdrop onClose={onClose} actions={<>
+        <button type="button" onClick={onClose}>{text("common.cancel")}</button>
+        <button type="submit" form={id} className="primary" disabled={!ready}>{text(kind === "article" ? "studio.addArticles" : "studio.addPage")}</button>
+      </>}>
+      <form id={id} className="dialog-form" onSubmit={(event) => { event.preventDefault(); add(); }}>
+        <fieldset className="choices dialog-tiles" aria-describedby={kind === "article" ? `${id}-kind-help` : undefined}>
+          <legend>{text("studio.addKind")}</legend>
+          {(["page", "article"] as const).map((value) => <label className="choice" key={value}>
+            <input type="radio" name={`${id}-kind`} checked={kind === value} onChange={() => setKind(value)} />
+            <Icon name={value === "page" ? "page" : "posts"} size={20} />
+            <span>{text(value === "page" ? "studio.kindPage" : "studio.kindArticles")}</span>
+          </label>)}
+        </fieldset>
+        {kind === "article" && <p id={`${id}-kind-help`} className="dialog-note">
+          {text(canAddArticles ? "studio.addArticlesHelp" : "studio.addArticlesExist")}</p>}
         {kind === "page" && <>
           <div className="field">
             <label htmlFor={`${id}-title`}>{text("studio.pageTitle")}</label>
@@ -82,11 +86,7 @@ export default function AddPageDialog({ doc, latest, language: wanted, onPage, o
             <small id={`${id}-source-help`} className="muted">{text("studio.addVersionHelp")}</small>
           </div>}
         </>}
-        <div className="actions">
-          <button type="button" onClick={onClose}>{text("common.cancel")}</button>
-          <button type="submit" className="primary" disabled={!ready}>{text(kind === "article" ? "studio.addArticles" : "studio.addPage")}</button>
-        </div>
       </form>
-    </ModalSurface>
+    </ToolDialog>
   );
 }

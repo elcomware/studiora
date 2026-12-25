@@ -5,7 +5,8 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { ShareImageField } from "./assets";
 import { PropertySection } from "./PropertySection";
 import { SettingHelp } from "./SettingHelp";
-import { Icon, type IconName } from "./icons";
+import { SettingsTabs } from "./SettingsTabs";
+import type { IconName } from "./icons";
 import { PageMenuPlacement } from "./PageMenuPlacement";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
 
@@ -48,23 +49,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
     <div className="page-settings-fields">
-      <div ref={tabList} className="page-settings-tabs" role="tablist" aria-label={text("tool.pageSettings")}
-        onKeyDown={(event) => {
-          const index = tabs.findIndex((tab) => event.target === document.getElementById(`${tabId}-${tab.id}`));
-          if (index < 0) return;
-          const rtl = getComputedStyle(event.currentTarget).direction === "rtl";
-          const arrow = event.key === "ArrowRight" ? (rtl ? -1 : 1) : event.key === "ArrowLeft" ? (rtl ? 1 : -1) : 0;
-          const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 :
-            arrow ? (index + arrow + tabs.length) % tabs.length : -1;
-          if (next < 0) return;
-          event.preventDefault();
-          setActiveTab(tabs[next].id);
-          document.getElementById(`${tabId}-${tabs[next].id}`)?.focus();
-        }}>
-        {tabs.map(({ id, label, icon }) => <button key={id} type="button" role="tab" id={`${tabId}-${id}`}
-          aria-controls={`${tabId}-${id}-panel`} aria-selected={activeTab === id}
-          tabIndex={activeTab === id ? 0 : -1} onClick={() => setActiveTab(id)}><Icon name={icon} size={14} /><span>{label}</span></button>)}
-      </div>
+      <SettingsTabs id={tabId} label={text("tool.pageSettings")} tabs={tabs} active={activeTab} onChoose={setActiveTab} listRef={tabList} />
       <section className="page-settings-pane" role="tabpanel" id={`${tabId}-page-panel`}
         aria-labelledby={`${tabId}-page`} hidden={activeTab !== "page"}>
         <PropertySection title={text("studio.pageDetails")} icon="page" open>
