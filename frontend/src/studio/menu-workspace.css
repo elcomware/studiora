@@ -8,6 +8,7 @@
 .menu-editor > button { align-self: flex-start; }
 .menu-editor > p { margin: 0; }
 .menu-settings { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.menu-settings .token-row { gap: 6px; padding: 0; }
 .menu-settings .token-row > select { min-inline-size: 0; flex: 1; }
 .menu-workspace {
   display: grid;
