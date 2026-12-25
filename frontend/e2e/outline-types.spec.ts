@@ -55,11 +55,4 @@ test("the outline says what each row is, filters by type and language and adds i
   await expect(language).toHaveValue("fr");
   await expect(page.frameLocator("iframe.canvas").locator("html")).toHaveAttribute("lang", "fr");
   await expect(page.getByText("All changes saved")).toBeVisible();
-  if (process.env.OUTLINE_SHOT) {
-    await language.selectOption("");
-    await page.screenshot({ path: `${process.env.OUTLINE_SHOT}/outline.png` });
-    await add();
-    await dialog.getByLabel("Page language").selectOption("fr");
-    await page.screenshot({ path: `${process.env.OUTLINE_SHOT}/dialog.png` });
-  }
 });
