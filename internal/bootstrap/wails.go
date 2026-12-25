@@ -62,6 +62,7 @@ func Run(assets fs.FS) error {
 		return err
 	}
 	svc.API.Browser = browserShell
+	svc.PrepareAddOns()
 
 	opts := application.Options{
 		Name:        "Studiora",
