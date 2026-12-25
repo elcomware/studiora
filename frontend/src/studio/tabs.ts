@@ -930,6 +930,7 @@ function elementGroups(ctx: TabContext): Group[] {
         insertCmd(ctx, "heading", "heading"),
         insertCmd(ctx, "paragraph", "paragraph"),
         insertCmd(ctx, "button", "button"),
+        { ...insertCmd(ctx, "choice", "choice"), keywords: "choice option radio toggle monthly one-off amount donation question choix" },
       ],
     },
     {
@@ -2243,7 +2244,6 @@ export function studioTabs(ctx: TabContext): Tab[] {
     { label: "Objects", commands: [
       { ...insertCmd(ctx, "details", "disclosure"), keywords: "details disclosure faq accordion expand toggle summary collapse" },
       { ...insertCmd(ctx, "tabs", "tabs"), keywords: "tabs tabbed panel switch onglets" },
-      { ...insertCmd(ctx, "choice", "choice"), small: true, keywords: "choice option radio toggle monthly one-off amount donation question choix" },
       { ...insertCmd(ctx, "contact-form", "form"), small: true, keywords: "contact email enquiry inquiry form message" },
       { ...s6b("R21", insertCmd(ctx, "embed", "video")), small: true }, { ...s6b("R21", insertCmd(ctx, "map", "pin")), small: true },
     ] },

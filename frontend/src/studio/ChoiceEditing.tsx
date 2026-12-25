@@ -93,8 +93,8 @@ export function SendChoicesField(props: Props) {
   const { locale } = useText();
   const id = useId();
   const edit = useEdit(props);
-  return <div className="field">
-    <label className="check"><input type="checkbox" checked={props.node.props?.sendChoices === "true"} aria-describedby={id}
+  return <div className="field compact">
+    <label className="section-pricing-check"><input type="checkbox" checked={props.node.props?.sendChoices === "true"} aria-describedby={id}
       onChange={(event) => { const on = event.target.checked; edit((doc) => setProp(doc, props.path, "sendChoices", on ? "true" : "")); }} /> {words[locale].send}</label>
     <p className="muted small" id={id}>{words[locale].sendHint}</p>
   </div>;

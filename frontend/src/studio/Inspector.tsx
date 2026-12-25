@@ -498,17 +498,17 @@ export default function NodeInspector(props: {
           <SlideEditing show={parentPath} owner={parent} index={index} latest={props.latestDoc} change={props.onChange}
             select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
         )}
+        {(node.type === "tabs" || node.type === "tab") && <Suspense fallback={null}>
+          <TabsEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
+        </Suspense>}
+        {node.type === "site-title" && <Suspense fallback={null}><SiteIdentity doc={doc} onChange={props.onChange} /></Suspense>}
+        {contentFields.map(renderField)}
         {(node.type === "choice" || node.type === "choice-option") && <Suspense fallback={null}>
           <ChoiceEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
         </Suspense>}
         {node.type === "button" && (node.props?.sendChoices || choiceNames(props.doc).size > 0) && <Suspense fallback={null}>
           <SendChoicesField key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         </Suspense>}
-        {(node.type === "tabs" || node.type === "tab") && <Suspense fallback={null}>
-          <TabsEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
-        </Suspense>}
-        {node.type === "site-title" && <Suspense fallback={null}><SiteIdentity doc={doc} onChange={props.onChange} /></Suspense>}
-        {contentFields.map(renderField)}
         <CardFilterFields key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}

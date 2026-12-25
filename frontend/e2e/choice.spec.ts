@@ -12,8 +12,8 @@ for (const [engine, userAgent] of [
   test("adds a choice, writes on the page and lets a button send it", async ({ page }) => {
     await page.goto("/");
     await createProject(page, `Choice ${engine}`);
-    await page.getByRole("tab", { name: "Components", exact: true }).click();
-    await clickRibbonCommand(page, "insert-choice", "Objects");
+    await page.getByRole("tab", { name: "Elements", exact: true }).click();
+    await clickRibbonCommand(page, "insert-choice", "Text");
     const canvas = page.frameLocator("iframe").first();
     const inspector = page.locator(".inspector");
     const options = canvas.locator(".studiora-option");
