@@ -8,7 +8,8 @@ import "strings"
 
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
-	return value != "" && (ImageFrameProp(base) || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
+	return value != "" && (ImageFrameProp(base) || SlideshowStyleProp(base) || base == "backgroundWidth" || base == "backgroundInset" || base == "backgroundRepeat" ||
+		base == "backgroundPosition" && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -36,7 +37,8 @@ func (n Node) usesAuthoringControls() bool {
 		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
-			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != ""
+			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != "" ||
+			n.Prop("arrowAppearance") == "words" || strings.HasPrefix(n.Prop("arrowPlacement"), "above-")
 	}
 	return false
 }

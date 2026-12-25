@@ -13,7 +13,7 @@ import (
 func BackgroundLayerProp(key string) bool {
 	base, _ := design.SplitProp(key)
 	switch base {
-	case "backgroundImage", "backgroundSize", "backgroundPosition", "backgroundAttachment", "backgroundVideo",
+	case "backgroundImage", "backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundAttachment", "backgroundVideo",
 		"gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 		return true
 	}
@@ -25,7 +25,7 @@ func UsesBackgroundDepth(props map[string]string) bool {
 	for key, value := range props {
 		base, _ := design.SplitProp(key)
 		switch base {
-		case "backgroundAttachment", "backgroundVideo", "gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
+		case "backgroundWidth", "backgroundRepeat", "backgroundInset", "backgroundAttachment", "backgroundVideo", "gradientType", "gradientFrom", "gradientVia", "gradientTo", "gradientAngle", "gradientFromStop", "gradientViaStop", "gradientToStop", "texture", "textureTone", "textureOpacity", "backgroundOverlay", "backgroundOverlayOpacity":
 			if value != "" {
 				return true
 			}
@@ -76,10 +76,17 @@ func (o Options) backgroundDeclarations(props map[string]string) []string {
 	// Image controls apply to the authored file after any decorative
 	// layers. A texture keeps its original tile size when there is no file.
 	if decorations == 0 || len(images) > decorations {
-		if size := props["backgroundSize"]; size != "" {
+		size := props["backgroundSize"]
+		if width := props["backgroundWidth"]; width != "" {
+			size = width + " auto"
+		}
+		if size != "" {
 			out = append(out, "background-size: "+strings.Repeat("auto, ", decorations)+size)
 		}
-		if position := props["backgroundPosition"]; position != "" {
+		if repeat := props["backgroundRepeat"]; repeat != "" {
+			out = append(out, "background-repeat: "+strings.Repeat("repeat, ", decorations)+repeat)
+		}
+		if position := backgroundPlace(props["backgroundPosition"], props["backgroundInset"]); position != "" {
 			out = append(out, "background-position: "+strings.Repeat("0% 0%, ", decorations)+position)
 		}
 	}
@@ -87,6 +94,19 @@ func (o Options) backgroundDeclarations(props map[string]string) []string {
 		out = append(out, "background-attachment: "+attachment)
 	}
 	return out
+}
+
+// backgroundPlace moves a picture inwards from the edges its position names.
+func backgroundPlace(position, inset string) string {
+	if position == "" || position == "center" || inset == "" {
+		return position
+	}
+	edges := strings.Fields(position)
+	if len(edges) == 1 {
+		return edges[0] + " " + inset + " center"
+	}
+	// CSS reads the pair in either order.
+	return edges[0] + " " + inset + " " + edges[1] + " " + inset
 }
 
 // tint changes the alpha of a backdrop layer, not the contents of its

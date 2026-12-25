@@ -64,6 +64,16 @@ older builds then reject the project rather than drop the setting.
   panels under the header around it instead of under the menu words;
   `"window"` also makes them as wide as that header, with their columns kept
   to the wide width. A menu outside a header keeps the usual place.
+- *Slides in view.* `slidesShown` (`1` to `6`) and `slideGap` (a length) are
+  style props of a `slideshow` only, per device. Several slides never fade,
+  Next stops when the last slide enters, and the controls go when all fit.
+  `arrowPlacement` also takes `above-start`, `above-center` and `above-end`,
+  and `arrowAppearance: "words"` writes Previous and Next in the page language.
+- *Background picture.* `backgroundWidth` (a length, over `backgroundSize`),
+  `backgroundRepeat` (`no-repeat`, `repeat`, `repeat-x`, `repeat-y`), corners in
+  `backgroundPosition`, and `backgroundInset`, the distance from the edges it
+  names. They shape the picture, not a texture or gradient over it.
+- *Border edges.* `borderSides: "all"` brings back every edge.
 - *Filter by label.* A `group` with `filterCards: "true"` gives visitors one
   button per label of its direct children, plus a first button (`filterAll`,
   or the page language's word). Any node may carry `filterLabels`: up to 8

@@ -58,6 +58,18 @@ func TestBackgroundImagePaintsAboveVideoAndFallsBackWithoutIt(t *testing.T) {
 	}
 }
 
+func TestPictureHasItsOwnWidthPlaceAndRepeat(t *testing.T) {
+	var css strings.Builder
+	opts.Rules(&css, tokens, design.NodeGroup, ".art", map[string]string{"backgroundImage": "assets/a.png", "backgroundSize": "cover",
+		"backgroundWidth": "430px", "backgroundRepeat": "no-repeat", "backgroundPosition": "bottom right", "backgroundInset": "1rem", "backgroundInset@desktop": "2rem", "texture": "dots"})
+	for _, want := range []string{"background-size: auto, 430px auto", "background-repeat: repeat, no-repeat",
+		"background-position: 0% 0%, bottom 1rem right 1rem", "background-position: 0% 0%, bottom 2rem right 2rem"} {
+		if !strings.Contains(css.String(), want) {
+			t.Errorf("missing %q in\n%s", want, css.String())
+		}
+	}
+}
+
 func TestTextureKeepsItsTileSizeWithoutABackgroundImage(t *testing.T) {
 	var css strings.Builder
 	opts.Rules(&css, tokens, design.NodeGroup, ".textured", map[string]string{

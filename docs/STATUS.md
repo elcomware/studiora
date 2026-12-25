@@ -28,6 +28,9 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   can dim the page behind them. A click elsewhere closes the panel, so two never
   overlap. A page outside the menu can name the page it belongs to. Panels can
   open under the whole header, or span it.
+- **Slideshows** can show up to six slides at once, per screen size, with the
+  arrows above them and as words. **Background pictures** take a width of their
+  own, once or repeated, and a distance from an edge. **Tables** can head rows.
 - **Cards** in a group can carry labels, and visitors filter them with one button
   per label. Without JavaScript every card stays visible.
 - **Borders** can sit on chosen edges only.
@@ -51,6 +54,7 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   panel shows the header and footer of the open page.
 - **Number fields** keep a value a design cannot store, say what to type instead
   and take typed degree signs, so one slip no longer stops saving.
+- **Page addresses** keep accented letters as plain ones ("Écume" is `ecume`).
 - **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
   bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a

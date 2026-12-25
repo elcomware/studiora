@@ -59,6 +59,7 @@ import {
   placeSlideshow,
   menuPresetOf,
   menuPresets,
+  slugify,
 } from "./doc";
 
 // The real starter, so these tests break if the format drifts.
@@ -850,4 +851,8 @@ it("turns a group into a card grid and back without leaving its card width", () 
   const grid = setProp(doc, "page:p/0", "layout", "adaptive-grid");
   expect(getNode(grid, "page:p/0")!.props).toEqual({ layout: "adaptive-grid", gridMinCardWidth: "240" });
   expect(getNode(setProp(grid, "page:p/0", "layout", "row"), "page:p/0")!.props).toEqual({ layout: "row" });
+});
+
+it("page addresses keep accented letters as plain ones", () => {
+  expect(slugify("Écume & Œuvres d’été")).toBe("ecume-oeuvres-d-ete");
 });

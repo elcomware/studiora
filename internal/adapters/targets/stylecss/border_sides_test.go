@@ -7,6 +7,14 @@ import (
 	"studiora/internal/domain/design"
 )
 
+func TestEveryEdgeCanComeBack(t *testing.T) {
+	var b strings.Builder
+	opts.Rules(&b, tokens, design.NodeButton, ".x", map[string]string{"borderSides": "bottom", "borderWidth": "2px", "borderSides@desktop": "all"})
+	if got := b.String(); !strings.Contains(got, "border-width: 2px 2px 2px 2px; }") {
+		t.Errorf("the desktop border misses edges: %s", got)
+	}
+}
+
 func TestBorderSidesKeepsTheOtherEdgesOffOnEveryScreen(t *testing.T) {
 	var b strings.Builder
 	opts.Rules(&b, tokens, design.NodeButton, ".x", map[string]string{

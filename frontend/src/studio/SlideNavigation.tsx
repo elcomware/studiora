@@ -11,10 +11,12 @@ const fields = [
     ["top-start", "Top · start", "Haut · début"], ["top-center", "Top · centre", "Haut · centre"],
     ["top-end", "Top · end", "Haut · fin"], ["bottom-start", "Bottom · start", "Bas · début"],
     ["bottom-center", "Bottom · centre", "Bas · centre"], ["bottom-end", "Bottom · end", "Bas · fin"],
+    ["above-start", "Above the slides · start", "Au-dessus des diapositives · début"], ["above-center", "Above the slides · centre", "Au-dessus des diapositives · centre"],
+    ["above-end", "Above the slides · end", "Au-dessus des diapositives · fin"],
   ] },
   { key: "arrowAppearance", legacy: "arrows", labels: ["Arrow style", "Style des flèches"], options: [
     ["", "Rounded chevrons", "Chevrons arrondis"], ["arrow", "Rounded arrows", "Flèches arrondies"],
-    ["plain", "Square chevrons", "Chevrons carrés"], ["none", "None", "Aucune"],
+    ["plain", "Square chevrons", "Chevrons carrés"], ["words", "Words: Previous, Next", "Mots : Précédent, Suivant"], ["none", "None", "Aucune"],
   ] },
   { key: "arrowBackground", labels: ["Arrow background", "Fond des flèches"], options: [
     ["", "Filled", "Plein"], ["none", "See-through", "Transparent"],

@@ -40,6 +40,36 @@ test("labels cards and shows their filter buttons on the canvas", async ({ page 
   }).toEqual(["true", "Everything", "Visits", "Music, Visits", ""]);
 });
 
+test("shows several slides at once with arrows above them", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Slides In View");
+  const project = new URL(page.url()).searchParams.get("studio");
+  const call = async (method: string, ...args: unknown[]) => {
+    const id = [...`studiora/internal/presentation/desktop.API.${method}`]
+      .reduce((hash, char) => Math.imul(hash ^ char.charCodeAt(0), 16777619) >>> 0, 2166136261);
+    const response = await page.request.post(`/call/${id}`, { data: [project, ...args] });
+    expect(response.ok()).toBe(true);
+    return response.json();
+  };
+  const doc = (await call("LoadWorkspace")).design;
+  const slide = (text: string) => ({ type: "slide", children: [{ type: "heading", props: { text, level: "3" } }] });
+  doc.pages[0].nodes = [{ type: "slideshow", props: { arrowPlacement: "above-end", arrowAppearance: "words" }, children: ["One", "Two", "Three", "Four"].map(slide) }];
+  expect((await call("SaveDesign", doc)).saved).toBe(true);
+  await page.reload();
+  await page.locator(`[data-outline-path="page:${doc.pages[0].id}/0"]`).first().click();
+  const inspector = page.locator(".inspector");
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  const field = inspector.getByLabel("Slides at once", { exact: true });
+  if (!await field.isVisible()) await inspector.getByText("Slides in view", { exact: true }).click();
+  await field.selectOption("3");
+  const canvas = page.frameLocator("iframe").first();
+  await expect(canvas.locator(".studiora-slideshow > .slideshow-arrow")).toHaveText(["Previous", "Next"]);
+  await expect.poll(async () => {
+    const [row, one] = await Promise.all([canvas.locator(".slides").boundingBox(), canvas.locator(".slide").first().boundingBox()]);
+    return Math.round(row!.width / one!.width);
+  }).toBe(3);
+});
+
 test("filters cards for visitors, by keyboard too", async ({ page }) => {
   const hex = (text: string) => Buffer.from(text).toString("hex");
   const label = (text: string) => `studiora-filter-label-${hex(text)}`;

@@ -581,7 +581,9 @@ export function insertNear(doc: Doc, selected: string, fallback: string, node: D
 export function slugify(s: string): string {
   return s
     .toLowerCase()
+    .replace(/œ/g, "oe").replace(/æ/g, "ae").replace(/ß/g, "ss")
     .normalize("NFKD")
+    .replace(/\p{M}+/gu, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60);
@@ -1960,6 +1962,15 @@ export const specs: Spec[] = [
       {
         key: "header",
         label: "First row is a header",
+        kind: "select",
+        options: [
+          { value: "", label: "No" },
+          { value: "true", label: "Yes" },
+        ],
+      },
+      {
+        key: "rowHeaders",
+        label: "First column is a header",
         kind: "select",
         options: [
           { value: "", label: "No" },

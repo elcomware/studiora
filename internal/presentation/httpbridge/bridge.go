@@ -11,6 +11,7 @@ package httpbridge
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"io"
@@ -23,6 +24,9 @@ import (
 // Prefix is the URL path of method calls: POST /call/<id> with a JSON
 // array of arguments.
 const Prefix = "/call/"
+
+// maxCall fits the largest upload, a 50 MB video, written as base64.
+const maxCall = 80 << 20
 
 // Bridge implements http.Handler.
 type Bridge struct {
@@ -89,7 +93,11 @@ func (b *Bridge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reply(w, http.StatusNotFound, failure{"unknown method"})
 		return
 	}
-	body, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxCall))
+	if tooLarge := (*http.MaxBytesError)(nil); errors.As(err, &tooLarge) {
+		reply(w, http.StatusRequestEntityTooLarge, failure{"this file is too large"})
+		return
+	}
 	if err != nil {
 		reply(w, http.StatusBadRequest, failure{err.Error()})
 		return

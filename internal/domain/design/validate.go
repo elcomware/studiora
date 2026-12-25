@@ -716,6 +716,10 @@ func (v *validator) props(path string, n Node, spec Spec) {
 					v.add(path, "%s goes on an image, not a %s", base, n.Type)
 					continue
 				}
+				if SlideshowStyleProp(base) && n.Type != NodeSlideshow {
+					v.add(path, "%s goes on a slideshow, not a %s", base, n.Type)
+					continue
+				}
 				if base == "textureOpacity" && v.doc.Schema < TextureOpacitySchemaVersion {
 					v.add(path, "texture opacity requires schema %d", TextureOpacitySchemaVersion)
 				}

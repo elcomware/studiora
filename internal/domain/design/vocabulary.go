@@ -201,8 +201,8 @@ var Vocabulary = map[NodeType]Spec{
 			"autoplay":        {"", "true"},
 			"arrows":          {"", "hide"},
 			"dots":            {"", "hide"},
-			"arrowPlacement":  {"", "edge-top", "edge-bottom", "top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end"},
-			"arrowAppearance": {"", "arrow", "plain", "none"},
+			"arrowPlacement":  {"", "edge-top", "edge-bottom", "top-start", "top-center", "top-end", "bottom-start", "bottom-center", "bottom-end", "above-start", "above-center", "above-end"},
+			"arrowAppearance": {"", "arrow", "plain", "words", "none"},
 			"indicatorStyle":  {"", "dashes", "lines", "numbers", "fraction", "none"},
 			// indicatorPlacement: "" is centred at the bottom of the slide.
 			"indicatorPlacement": {"", "bottom-start", "bottom-end", "top-start", "top-center", "top-end", "below"},

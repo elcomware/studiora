@@ -118,3 +118,27 @@ func TestAuthoredNavigationClassesDoNotChangeLegacyOrAcceptFreeform(t *testing.T
 		t.Fatalf("untrusted class value leaked: %v", got)
 	}
 }
+
+func TestSeveralSlidesNeverFade(t *testing.T) {
+	n := design.Node{Type: design.NodeSlideshow, Props: map[string]string{"transition": "fade", "slidesShown@desktop": "3", "arrowPlacement": "above-end", "arrowAppearance": "words"}}
+	if got := Classes(n); !slices.Equal(got, []string{"studiora-slideshow", "arrows-above-end", "arrows-words"}) {
+		t.Errorf("got %v", got)
+	}
+	n.Props["slidesShown@desktop"] = "1"
+	if !slices.Contains(Classes(n), "has-fade") {
+		t.Error("one slide at a time can fade")
+	}
+	// A slideshow inside a slide starts from one slide again.
+	if !strings.Contains(CSS, ":where(.studiora-slideshow) { --slides: 1;") {
+		t.Error("a nested slideshow would inherit the outer count")
+	}
+}
+
+func TestArrowWordsMatchTheScript(t *testing.T) {
+	for _, language := range []string{"fr-CA", "pt", "es", "ar", "en", ""} {
+		previous, next := Words(language)
+		if want := `["` + previous + `", "` + next + `"]`; !strings.Contains(JS, want) {
+			t.Errorf("the script lacks %s", want)
+		}
+	}
+}

@@ -82,11 +82,14 @@ Generated from the application registry. This describes the destination export, 
 | `style.background` | emulated | native | emulated | none |
 | `style.backgroundAttachment` | emulated | native | emulated | none |
 | `style.backgroundImage` | emulated | native | emulated | none |
+| `style.backgroundInset` | emulated | native | emulated | none |
 | `style.backgroundOverlay` | emulated | native | emulated | none |
 | `style.backgroundOverlayOpacity` | emulated | native | emulated | none |
 | `style.backgroundPosition` | emulated | native | emulated | none |
+| `style.backgroundRepeat` | emulated | native | emulated | none |
 | `style.backgroundSize` | emulated | native | emulated | none |
 | `style.backgroundVideo` | emulated | native | emulated | none |
+| `style.backgroundWidth` | emulated | native | emulated | none |
 | `style.borderColor` | emulated | native | emulated | none |
 | `style.borderRadius` | emulated | native | emulated | none |
 | `style.borderSides` | emulated | native | emulated | none |
@@ -139,6 +142,8 @@ Generated from the application registry. This describes the destination export, 
 | `style.rotate` | emulated | native | emulated | none |
 | `style.rowGap` | emulated | native | emulated | none |
 | `style.shadow` | emulated | native | emulated | none |
+| `style.slideGap` | emulated | native | emulated | none |
+| `style.slidesShown` | emulated | native | emulated | none |
 | `style.textAlign` | emulated | native | emulated | none |
 | `style.textDecoration` | emulated | native | emulated | none |
 | `style.textTransform` | emulated | native | emulated | none |

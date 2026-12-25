@@ -186,6 +186,10 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			out = append(out, "--menu-active: "+o.Vars.Color(v))
 		case "arrowColor":
 			out = append(out, "--arrow-color: "+o.Vars.Color(v))
+		case "slidesShown":
+			out = append(out, "--slides: "+v)
+		case "slideGap":
+			out = append(out, "--slide-gap: "+v)
 		case "imageFit":
 			out = append(out, "object-fit: "+v)
 		case "imagePosition":
