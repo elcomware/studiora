@@ -17,6 +17,8 @@ Generated from the application registry. This describes the destination export, 
 | `node.area` | emulated | native | emulated | none |
 | `node.breadcrumbs` | emulated | native | emulated | none |
 | `node.button` | native | native | native | none |
+| `node.choice` | emulated | native | emulated | none |
+| `node.choice-option` | emulated | native | emulated | none |
 | `node.column` | native | native | native | none |
 | `node.columns` | native | native | native | none |
 | `node.common.anchor` | emulated | native | emulated | none |

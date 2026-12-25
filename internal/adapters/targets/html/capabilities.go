@@ -14,6 +14,7 @@ func capabilities() []ports.Capability {
 		{Feature: "element.listColumns", Support: ports.CapabilityNative},
 		{Feature: "element.inlineList", Support: ports.CapabilityNative},
 		{Feature: "container.grid", Support: ports.CapabilityNative},
+		{Feature: "node.choice", Support: ports.CapabilityNative, Note: "Native radio buttons. Adding the answers to a button's link needs JavaScript; without it the link still opens."},
 		{Feature: "node.tabs", Support: ports.CapabilityNative, Note: "Without JavaScript the tabs are expandable sections, one under the other."},
 		{Feature: "container.filter", Support: ports.CapabilityNative, Note: "Every element stays visible without JavaScript. The filter buttons run locally on published pages."},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNative},

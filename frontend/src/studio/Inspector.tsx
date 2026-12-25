@@ -42,6 +42,7 @@ import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabiliti
 import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
 import {
+  choiceNames,
   columnLayouts,
   columnWidths,
   getNode, sameNode,
@@ -71,6 +72,8 @@ import { inlineTextTypes } from "./TextWriting";
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
 const SiteIdentity = lazy(() => import("./panels").then((panels) => ({ default: panels.SiteIdentity })));
+const ChoiceEditing = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.ChoiceEditing })));
+const SendChoicesField = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.SendChoicesField })));
 const TabsEditing = lazy(() => import("./TabsEditing").then((module) => ({ default: module.TabsEditing })));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
@@ -495,6 +498,12 @@ export default function NodeInspector(props: {
           <SlideEditing show={parentPath} owner={parent} index={index} latest={props.latestDoc} change={props.onChange}
             select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
         )}
+        {(node.type === "choice" || node.type === "choice-option") && <Suspense fallback={null}>
+          <ChoiceEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
+        </Suspense>}
+        {node.type === "button" && (node.props?.sendChoices || choiceNames(props.doc).size > 0) && <Suspense fallback={null}>
+          <SendChoicesField key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
+        </Suspense>}
         {(node.type === "tabs" || node.type === "tab") && <Suspense fallback={null}>
           <TabsEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
         </Suspense>}

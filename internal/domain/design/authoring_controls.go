@@ -28,10 +28,10 @@ func (n Node) usesAuthoringControls() bool {
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+		return n.Prop("pageAnchor") != "" || n.Prop("sendChoices") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
 	case NodeTable:
 		return n.Prop("lines") != "" || n.Prop("lineColor") != "" || n.Prop("captionPlacement") != "" || n.Prop("captionAlign") != ""
-	case NodeTabs, NodeTab:
+	case NodeTabs, NodeTab, NodeChoice, NodeChoiceOption:
 		return true
 	case NodeDetails:
 		return n.Prop("toggleStyle") != "" || n.Prop("toggleMark") != "" || n.Prop("toggleColor") != ""
@@ -116,7 +116,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 	if n.Type == NodeGroup && n.Prop("galleryColumns") != "" && n.GalleryLayout() == "" {
 		v.add(path, "galleryColumns belongs only to a configured gallery section")
 	}
-	for key, owner := range map[string]NodeType{"arrowColor": NodeSlideshow, "activeColor": NodeMenu, "lineColor": NodeTable, "toggleColor": NodeDetails, "tabsColor": NodeTabs} {
+	for key, owner := range map[string]NodeType{"arrowColor": NodeSlideshow, "activeColor": NodeMenu, "lineColor": NodeTable, "toggleColor": NodeDetails, "tabsColor": NodeTabs, "choiceColor": NodeChoice} {
 		if color := n.Prop(key); n.Type == owner && color != "" {
 			if _, ok := v.doc.Tokens.Color(color); !ok {
 				v.add(path, "%s must be a site palette token", key)
@@ -124,6 +124,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 		}
 	}
 	v.cardFilter(path, n)
+	v.choice(path, n)
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
 		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)
 	}

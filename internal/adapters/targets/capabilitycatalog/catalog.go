@@ -11,6 +11,8 @@ func Nodes(support ports.CapabilitySupport, note string) []ports.Capability {
 		"node.breadcrumbs",
 		"node.button",
 		"node.column",
+		"node.choice",
+		"node.choice-option",
 		"node.columns",
 		"node.common.anchor",
 		"node.common.filterLabels",

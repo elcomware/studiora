@@ -44,11 +44,13 @@ const (
 	NodePublishedPageList NodeType = "published-page-list"
 
 	// Batch S4
-	NodeSlideshow NodeType = "slideshow" // children must be slide nodes; props: playback and navigation controls
-	NodeSlide     NodeType = "slide"     // one slide, any content; only inside slideshow
-	NodeTabs      NodeType = "tabs"      // children must be tab nodes; props: tabsStyle, tabsPlacement, tabsColor (schema 28)
-	NodeTab       NodeType = "tab"       // one tab, any content; props: text, open
-	NodeArea      NodeType = "area"      // a named area filled in the CMS (widget area, region, position); props: name, label
+	NodeSlideshow    NodeType = "slideshow"     // children must be slide nodes; props: playback and navigation controls
+	NodeSlide        NodeType = "slide"         // one slide, any content; only inside slideshow
+	NodeChoice       NodeType = "choice"        // a question, children must be choice-option nodes (schema 28)
+	NodeChoiceOption NodeType = "choice-option" // one answer; props: text, value (sent instead of the text), chosen
+	NodeTabs         NodeType = "tabs"          // children must be tab nodes; props: tabsStyle, tabsPlacement, tabsColor (schema 28)
+	NodeTab          NodeType = "tab"           // one tab, any content; props: text, open
+	NodeArea         NodeType = "area"          // a named area filled in the CMS (widget area, region, position); props: name, label
 	// Batch S6b: embeds that ask the visitor before they load anything
 	// from another site.
 	NodeMap   NodeType = "map"   // an OpenStreetMap map; props: lat, lng, zoom, label, height
@@ -143,7 +145,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
-	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "text", "page", "pageAnchor", "url", "download", "downloadOpen", "style"}, Allowed: map[string][]string{"downloadOpen": {"", "true"}, "labelIconPosition": {"", "end", "edge"}, "style": {"", "fill", "outline", "text"}}},
+	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "text", "page", "pageAnchor", "url", "download", "downloadOpen", "sendChoices", "style"}, Allowed: map[string][]string{"sendChoices": {"", "true"}, "downloadOpen": {"", "true"}, "labelIconPosition": {"", "end", "edge"}, "style": {"", "fill", "outline", "text"}}},
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
@@ -215,6 +217,13 @@ var Vocabulary = map[NodeType]Spec{
 			"loop": {"", "false"},
 		}},
 	NodeSlide: {Container: true, Parent: NodeSlideshow},
+	NodeChoice: {Container: true, Children: NodeChoiceOption, Required: []string{"text", "choiceName"},
+		Props: []string{"text", "choiceName", "choiceStyle", "choiceWidth", "choiceLabel", "choiceColor"}, Allowed: map[string][]string{
+			"choiceStyle": {"", "separate", "marks"},
+			"choiceWidth": {"", "full"},
+			"choiceLabel": {"", "hidden"},
+		}},
+	NodeChoiceOption: {Parent: NodeChoice, Required: []string{"text"}, Props: []string{"text", "value", "chosen"}, Allowed: map[string][]string{"chosen": {"", "true"}}},
 	NodeTabs: {Container: true, Children: NodeTab, Props: []string{"tabsStyle", "tabsPlacement", "tabsColor"}, Allowed: map[string][]string{
 		"tabsStyle":     {"", "pill", "box"},
 		"tabsPlacement": {"", "center", "end", "stretch", "side"},

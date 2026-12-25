@@ -2,7 +2,7 @@ import { ribbonCaption, searchable } from "../i18n/ribbon";
 import { readGridPlacement } from "./gridPlacement";
 import { formatPath, getNode, insert, insertable, parentOf, parsePath, type Doc, type DNode } from "./doc";
 
-const typedContainers = new Set(["list", "description-list", "slideshow", "tabs", "social-links"]);
+const typedContainers = new Set(["list", "description-list", "slideshow", "tabs", "choice", "social-links"]);
 
 export function canvasContentTarget(doc: Doc, path: string): DNode | undefined {
   const p = parsePath(path);

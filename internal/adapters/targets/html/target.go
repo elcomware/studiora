@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"studiora/internal/adapters/targets/cardfilter"
+	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -115,6 +116,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasCardFilter {
 			files[path.Join(root, cardfilter.Script)] = []byte(cardfilter.JS)
 		}
+		if r.choices > 0 {
+			files[path.Join(root, choice.Script)] = []byte(choice.JS)
+		}
 		if r.hasTabs {
 			files[path.Join(root, tabs.Script)] = []byte(tabs.JS)
 		}
@@ -176,6 +180,7 @@ type renderer struct {
 	hasVisitorList    bool
 	hasCardFilter     bool
 	hasTabs           bool
+	choices           int // on this page so far
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
 	menuSection       int            // the top-level menu item being written
@@ -228,6 +233,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasVisitorList = false
 	r.hasCardFilter = false
 	r.hasTabs = false
+	r.choices = 0
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
@@ -295,6 +301,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasCardFilter {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), cardfilter.Script)
+	}
+	if r.choices > 0 && !r.src.Preview {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), choice.Script)
 	}
 	if r.hasTabs {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), tabs.Script)
@@ -659,6 +668,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			href, behaviour = r.downloadLink(name, opens)
 			m += behaviour
 		}
+		if n.Prop("sendChoices") == "true" {
+			sc = strings.TrimSpace(sc + " " + choice.Sends)
+		}
 		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelMarker(n), r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
 		ref := n.Prop("src")
@@ -780,6 +792,8 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			r.nodes("part:"+part.ID, part.Nodes)
 			r.w("</aside>\n</div>")
 		}
+	case design.NodeChoice:
+		r.choice(np, n, m, sc)
 	case design.NodeTabs:
 		r.tabs(np, n, m, sc)
 	case design.NodeSlideshow:

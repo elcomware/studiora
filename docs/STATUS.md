@@ -49,6 +49,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   WordPress no longer thickens the line under a table header, and draws its
   caption as static HTML does; a caption can sit above, left or right. Files
   that share a name but not a type, a film and its poster, both import.
+- A **choice** (Components) asks a question with two or more options, such as
+  One-off or Monthly: joined or separate buttons, or a list with round marks.
+  A button can send what visitors picked to the page it opens, in the link's
+  address, and a choice on that page starts from it. This is not a payment or a
+  form: nothing is stored or sent elsewhere. Every style matched within a pixel
+  in static HTML and a fresh WordPress at 1300 and 390 px, in both directions.
 - **Tabs** (Components) hold any content per tab: underlined, rounded or folder
   style, five placements and a colour for the open one. Tabs are named, ordered
   and removed in the inspector, and named on the page. Visitors use them with a
