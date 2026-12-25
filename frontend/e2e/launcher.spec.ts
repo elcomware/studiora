@@ -70,6 +70,8 @@ test("draws only the project pictures near the view", async ({ page }) => {
   expect(covers).toBeLessThan(20);
   await page.locator(".desk-project-card").last().scrollIntoViewIfNeeded();
   await expect(page.locator(".desk-project-card").first().locator("iframe")).toHaveCount(0);
+  // Pictures asked for by the scroll may still be on their way.
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 const hidden = (page: Page) => page.locator("main").evaluate((main) => [main.scrollWidth - main.clientWidth, main.scrollHeight - main.clientHeight]);

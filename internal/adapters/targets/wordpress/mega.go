@@ -29,9 +29,13 @@ func usesMegaMenu(d *design.Document) bool {
 // applies only to a nonmodal desktop menu, including overlay: never.
 // Inline triggers in a block item keep the panel's static vertical
 // position below them while fixed inline insets bound it to the viewport.
+const (
+	megaBarList  = `:is(.studiora-mega-menu > .wp-block-navigation__container, .studiora-mega-menu .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container)`
+	megaBarPanel = megaBarList + " > .has-child > .wp-block-navigation__submenu-container"
+)
+
 func writeMegaCSS(b *strings.Builder) {
-	const list = `:is(.studiora-mega-menu > .wp-block-navigation__container, .studiora-mega-menu .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container)`
-	const item = ":root " + list + " > .has-child"
+	const item = ":root " + megaBarList + " > .has-child"
 	const panel = item + " > .wp-block-navigation__submenu-container"
 	b.WriteString(`@media (min-width: 600px) {
   ` + item + ` { display: block; }

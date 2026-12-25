@@ -31,13 +31,13 @@ func presetVar(kind, slug string) string {
 	return "var(--wp--preset--" + kind + "--" + presetSlug(slug) + ")"
 }
 
-// presetColors rewrites the colour spans of rich text to the generated
+// presetInline rewrites the colour, font and size spans of rich text to the generated
 // slugs, leaving the design's own tree alone.
-func presetColors(nodes []design.Inline) []design.Inline {
+func presetInline(nodes []design.Inline) []design.Inline {
 	out := make([]design.Inline, len(nodes))
 	for i, n := range nodes {
-		n.Color = presetSlug(n.Color)
-		n.Children = presetColors(n.Children)
+		n.Color, n.Font, n.Size = presetSlug(n.Color), presetSlug(n.Font), presetSlug(n.Size)
+		n.Children = presetInline(n.Children)
 		out[i] = n
 	}
 	return out

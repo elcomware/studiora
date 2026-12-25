@@ -21,7 +21,8 @@ test("left-click selects and right-click opens block actions, without reloading"
   await expect(context).toBeVisible();
   await expect(context.getByRole("menuitem", { name: "Add near selected element" })).toBeFocused();
   await page.keyboard.press("ArrowDown");
-  await expect(context.getByRole("menuitem", { name: "Delete selected element" })).toBeFocused();
+  await expect(context.getByRole("menuitem", { name: "Copy" })).toBeFocused();
+  await expect(context.getByRole("menuitem", { name: "Delete selected element" })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(context).toHaveCount(0);
   await expect(heading).toHaveAttribute("data-studiora-selected", "");

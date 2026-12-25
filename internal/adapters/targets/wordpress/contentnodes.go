@@ -17,7 +17,7 @@ import (
 func richText(n design.Node) string {
 	if rich := n.Prop("rich"); rich != "" {
 		if tree, err := design.ParseInline(rich); err == nil {
-			return design.InlineHTML(presetColors(tree))
+			return design.InlineHTML(presetInline(tree))
 		}
 	}
 	return esc(n.Prop("text"))

@@ -99,6 +99,7 @@ export const styleSections: {
       { key: "lineHeight", label: "Line height", kind: "number" },
       { key: "letterSpacing", label: "Letter spacing", kind: "length" },
       { key: "textTransform", label: "Case", kind: "enum", values: ["none", "uppercase", "lowercase", "capitalize"] },
+      { key: "textDecoration", label: "Underline", kind: "enum", values: ["none", "underline"] },
       { key: "textAlign", label: "Alignment", kind: "enum", values: ["left", "center", "right"] },
     ],
   },
@@ -115,6 +116,7 @@ export const styleSections: {
     props: [
       { key: "borderWidth", label: "Width", kind: "length" },
       { key: "borderStyle", label: "Style", kind: "enum", values: ["none", "solid", "dashed", "dotted"] },
+      { key: "borderSides", label: "Edges", kind: "enum", values: ["top", "right", "bottom", "left", "top bottom"] },
       { key: "borderColor", label: "Colour", kind: "color" },
       { key: "borderRadius", label: "Corners", kind: "box" },
     ],
@@ -202,6 +204,28 @@ export function inheritedStyle(node: DNode, key: string, device: Device): string
   if (device === "desktop") return p[`${key}@tablet`] ?? p[key] ?? "";
   if (device === "tablet" || device === "mobile") return p[key] ?? "";
   return "";
+}
+
+/** Whether an element is hidden on phones, tablets and desktops. */
+export function hiddenOn(props: Record<string, string | undefined>): Record<PreviewDevice, boolean> {
+  const base = props.hidden || "false", tablet = props["hidden@tablet"] || base;
+  return {
+    mobile: (props["hidden@mobile"] || base) === "true",
+    tablet: tablet === "true",
+    desktop: (props["hidden@desktop"] || tablet) === "true",
+  };
+}
+
+/** The shortest settings that hide an element on exactly these sizes. A
+ * tablet setting also reaches desktops, so a desktop may need its own "no". */
+export function hiddenProps(hide: Record<PreviewDevice, boolean>): Record<string, string> {
+  if (hide.mobile && hide.tablet && hide.desktop) return { hidden: "true", "hidden@mobile": "", "hidden@tablet": "", "hidden@desktop": "" };
+  return {
+    hidden: "",
+    "hidden@mobile": hide.mobile ? "true" : "",
+    "hidden@tablet": hide.tablet ? "true" : "",
+    "hidden@desktop": hide.desktop === hide.tablet ? "" : String(hide.desktop),
+  };
 }
 
 // The canvas value can supply a fallback only when it shows the requested

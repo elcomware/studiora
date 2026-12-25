@@ -3,6 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import type { ColumnSide } from "./columnSelection";
 import type { RowSide } from "./adjacentRows";
 import { Icon } from "./icons";
+import type { Command } from "./Ribbon";
 import "./canvas-actions.css";
 
 // Selection actions occupy reserved editor chrome, never the page surface.
@@ -34,10 +35,13 @@ export function CanvasActions({ path, onAdd, onDelete, onMove, onDragStart, onDr
 }
 
 
+const contextKeys: Record<string, string> = { copy: "Ctrl+C", paste: "Ctrl+V" };
+
 export type CanvasContext = { path: string; x: number; y: number };
 
-export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove, onAddColumn, columnLimit, onAddRow }: {
+export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, onDelete, onMove, onAddColumn, columnLimit, onAddRow, commands = [] }: {
   doc: Document;
+  commands?: Command[];
   frame: RefObject<HTMLIFrameElement>;
   point: CanvasContext;
   scale: number;
@@ -92,6 +96,12 @@ export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, 
       {onAdd && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(false); onAdd(point.path); }}>
         <Icon name="new" size={16} /><span>{text("canvas.addAt")}</span>
       </button>}
+      {commands.map(command => <button key={command.id} type="button" role="menuitem" tabIndex={-1} data-context={command.id}
+        aria-disabled={!!command.disabled || undefined} title={command.disabled ? caption(command.disabled) : undefined}
+        onClick={() => { if (!command.disabled) { close(true); void command.run?.(); } }}>
+        <Icon name={command.icon} size={16} /><span>{caption(command.label)}</span>
+        {contextKeys[command.id] && <kbd aria-hidden="true">{contextKeys[command.id]}</kbd>}
+      </button>)}
       {onDelete && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(true); onDelete(point.path); }}>
         <Icon name="trash" size={16} /><span>{text("canvas.deleteSelected")}</span><kbd aria-hidden="true">{text("canvas.deleteKey")}</kbd>
       </button>}
@@ -172,9 +182,14 @@ export function ColumnEdgeActions({ doc, path, scale, fresh, queueMeasure, onAdd
             const start = (side === "before") !== reverse;
             const edge = horizontal ? (start ? box.left : box.right) : (start ? box.top : box.bottom);
             if (edge < 0 || edge > (horizontal ? w : h)) continue;
+            // Sit in the middle of the gap, at the top, clear of the words.
+            const sibling = side === "before" ? column.previousElementSibling : column.nextElementSibling;
+            const other = sibling?.getBoundingClientRect();
+            const middle = !other ? edge : horizontal ? (start ? other.right + box.left : box.right + other.left) / 2
+              : (start ? other.bottom + box.top : box.bottom + other.top) / 2;
             next.push({ side,
-              x: clamp(horizontal ? edge : (left + right) / 2, w),
-              y: clamp(horizontal ? (top + bottom) / 2 : edge, h),
+              x: clamp(horizontal ? middle + (other ? 0 : (start ? -15 : 15) / scale) : (left + right) / 2, w),
+              y: clamp(horizontal ? top : middle, h),
             });
           }
         }

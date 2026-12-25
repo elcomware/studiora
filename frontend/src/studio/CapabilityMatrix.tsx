@@ -31,7 +31,7 @@ const states: Record<string, Message> = {
 
 const tokenLabels: Record<string, string> = {
   colors: "Colour scheme", fonts: "Fonts", fontSizes: "Font sizes",
-  contentWidth: "Content width", wideWidth: "Wide width", base: "Text and tables",
+  contentWidth: "Content width", wideWidth: "Wide width", regionGap: "Space between header, page and footer", base: "Text and tables",
   spacing: "Spacing scale", body: "Body", elements: "Element defaults",
 };
 

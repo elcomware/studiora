@@ -25,10 +25,17 @@ func menuItemArtworkClasses(it design.MenuItem, top bool) string {
 	if _, builtin := design.Icons[it.Icon]; builtin || (design.LocalIcon(it.Icon) && themeAsset(it.Icon) != "") {
 		cls = append(cls, menuArtworkClass("icon", it.Icon))
 	}
-	if top && len(it.Items) > 0 && design.MenuPanelImage(it.PanelImage) && themeAsset(it.PanelImage) != "" {
-		cls = append(cls, menuArtworkClass("panel", it.PanelImage))
+	if top && len(it.Items) > 0 {
+		cls = append(cls, panelArtworkClass(it))
 	}
-	return strings.Join(cls, " ")
+	return strings.TrimSpace(strings.Join(cls, " "))
+}
+
+func panelArtworkClass(it design.MenuItem) string {
+	if !design.MenuPanelImage(it.PanelImage) || themeAsset(it.PanelImage) == "" {
+		return ""
+	}
+	return menuArtworkClass("panel", it.PanelImage)
 }
 
 func eachMenuArtwork(d *design.Document, visit func(path, kind, ref string)) {
@@ -91,6 +98,9 @@ func menuArtworkCSS(src ports.Source) string {
 			// dialog. The pseudo-element cannot be focused or intercept clicks.
 			const panel = ".studiora-mega-menu .wp-block-navigation__container > .%s > .wp-block-navigation__submenu-container::after"
 			rules[class] = fmt.Sprintf(panel+" { content: \"\"; display: block; inline-size: 100%%; aspect-ratio: 16 / 7; grid-column: 1 / -1; background: url(\"assets/%s\") center / cover no-repeat; pointer-events: none; }\n", class, name)
+			// With a caption the picture belongs to the link that names it.
+			const feature = ".studiora-mega-menu .studiora-mega-feature.%s > .wp-block-navigation-item__content::before"
+			rules[class] += fmt.Sprintf(feature+" { content: \"\"; display: block; inline-size: 100%%; aspect-ratio: 4 / 3; margin-block-end: .5rem; background: url(\"assets/%s\") center / cover no-repeat; }\n", class, name)
 		}
 	})
 	var b strings.Builder

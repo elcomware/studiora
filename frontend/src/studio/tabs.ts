@@ -512,6 +512,19 @@ function regionContainerCmd(ctx: TabContext, area: "header" | "footer"): Command
   };
 }
 
+// headerRow is where a header's navigation belongs: its outermost row, next
+// to the logo, whatever small box happens to be selected.
+function headerRow(doc: Doc, part: Part): string {
+  let level = (part.nodes ?? []).map((node, index) => ({ node, path: `part:${part.id}/${index}` }));
+  while (level.length) {
+    const row = level.find(({ node }) => node.type === "group" && (node.props?.layout === "row" || node.props?.layout === "wrap"));
+    if (row) return row.path;
+    level = level.flatMap(({ node, path }) => node.type !== "group" ? [] :
+      (node.children ?? []).map((child, index) => ({ node: child, path: `${path}/${index}` })));
+  }
+  return regionTarget(doc, part, "menu");
+}
+
 function headerNavigationCmd(ctx: TabContext): Command {
   const h = regionPart(ctx, "header");
   const found = h ? findFirst(ctx.doc, `part:${h.id}`, "menu") : "";
@@ -535,8 +548,7 @@ function headerNavigationCmd(ctx: TabContext): Command {
           if (page.status === "publish") doc = addItem(doc, menuId, [], { label: page.title, page: page.id });
         }
       }
-      const spot = regionSpot({ ...ctx, doc }, "header", "menu");
-      const inserted = insertNear(doc, spot.anchor, spot.into, { type: "menu", props: { menu: menuId } });
+      const inserted = insert(doc, headerRow(doc, h), { type: "menu", props: { menu: menuId } });
       if (inserted) ctx.edit(inserted.doc, inserted.path);
     },
   };
@@ -890,6 +902,7 @@ const richCmd = (ctx: TabContext, id: string, label: string, icon: IconName, cmd
   icon,
   keywords: "format inline rich text",
   run: () => {
+    if (richCommand(cmd, true)) return;
     const inspector = document.querySelector(".inspector:not([hidden])");
     if (inspector && !inspector.querySelector('[data-inspector-tab="content"][aria-selected="false"]') && richCommand(cmd)) return;
     ctx.select(ctx.selected);
@@ -1548,6 +1561,18 @@ function baseTabs(ctx: TabContext): Tab[] {
             { id: "copy", label: "Copy", icon: "duplicate", small: true, keywords: "clipboard ctrl+c", run: ctx.copy },
             pasteCmd(ctx),
             {
+              id: "paste-look", label: "Paste look", icon: "textColor", small: true,
+              keywords: "style format painter copy appearance colours border font",
+              disabled: ctx.clipboard ? undefined : "Copy an element first",
+              run: async () => {
+                const from = ctx.clipboard;
+                if (!from) return;
+                const { pasteLookLatest } = await import("./pasteLook");
+                const next = pasteLookLatest(ctx.latestDoc?.() ?? doc, doc, selected, from);
+                if (next) ctx.edit(next, selected);
+              },
+            },
+            {
               id: "library-save",
               label: "Save to library…",
               icon: "library",
@@ -1649,6 +1674,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               { ...richCmd(ctx, "subscript", "Subscript", "subscript", "subscript"), small: true },
               { ...richCmd(ctx, "superscript", "Superscript", "superscript", "superscript"), small: true },
               { ...richCmd(ctx, "inline-colour", "Colour of words", "textColor", "colour"), small: true },
+              { ...richCmd(ctx, "inline-words", "Font of words", "font", "words"), small: true },
             ],
           },
           {

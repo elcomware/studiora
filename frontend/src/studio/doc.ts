@@ -2,7 +2,6 @@ import { applyColumnTransfer, columnTransfer } from "./columnMove";
 import { gridSizeOf } from "./gridShape";
 import { hasGridPlacement, readGridPlacement } from "./gridPlacement";
 import { maxColumns, weightedColumns } from "./columnWidths";
-import glyphs from "../../../internal/domain/design/icons.json";
 // Pure helpers over the design document (design/site.json). Every edit in
 // Studio goes through here and returns a new document, so edits are easy to
 // test and undo. The Go validator stays the authority: these helpers keep
@@ -45,6 +44,8 @@ export interface Page {
   seo?: PageSEO;
   language?: string;
   translationOf?: string;
+  // The page whose menu item stands for this one in menus.
+  belongsTo?: string;
   nodes: DNode[] | null;
 }
 export type OuterRegion = "before-header" | "after-footer";
@@ -64,6 +65,14 @@ export interface Template {
   // S4: a sidebar part beside the content slot.
   sidebar?: { part: string; side: "left" | "right"; width?: string; height?: "" | "content" | "full" } | null;
 }
+export interface MenuPanel {
+  title?: string;
+  intro?: string;
+  link?: string;
+  caption?: string;
+  captionPage?: string;
+  captionUrl?: string;
+}
 export interface MenuItem {
   label: string;
   page?: string;
@@ -72,6 +81,10 @@ export interface MenuItem {
   icon?: string;
   // Decorative local raster art shown only on an open top-level mega panel.
   panelImage?: string;
+  description?: string;
+  // Starts a named column in a Mega panel with this link.
+  groupTitle?: string;
+  panel?: MenuPanel | null;
   items?: MenuItem[] | null;
 }
 export interface Menu {
@@ -146,6 +159,7 @@ export interface Doc {
     fontSizes: { slug: string; name: string; value: string }[] | null;
     contentWidth: string;
     wideWidth: string;
+    regionGap?: string; // schema 28
     base: { background: string; text: string; font: string; headingFont?: string; lineHeight: string };
     // Batch S1 (optional): spacing scale, page body style, element defaults.
     spacing?: { slug: string; name: string; value: string }[] | null;
@@ -596,7 +610,7 @@ export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
 export function updatePage(
   doc: Doc,
   id: string,
-  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf">>,
+  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf" | "belongsTo">>,
 ): Doc {
   const next = clone(doc);
   const page = next.pages?.find((p) => p.id === id);
@@ -605,6 +619,7 @@ export function updatePage(
   if (page.template === "") delete page.template; // "" means automatic
   if (page.language === "") delete page.language;
   if (page.translationOf === "") delete page.translationOf;
+  if (!page.belongsTo) delete page.belongsTo;
   if (page.seo && !Object.values(page.seo).some(Boolean)) delete page.seo;
   return next;
 }
@@ -616,9 +631,13 @@ export function removePage(doc: Doc, id: string): Doc {
   if (!page || page.home) return doc;
   const next = clone(doc);
   next.pages = (next.pages ?? []).filter((p) => p.id !== id);
-  for (const remaining of next.pages) if (remaining.translationOf === id) delete remaining.translationOf;
+  for (const remaining of next.pages) {
+    if (remaining.translationOf === id) delete remaining.translationOf;
+    if (remaining.belongsTo === id) delete remaining.belongsTo;
+  }
   const unlinkItems = (items: MenuItem[] | null | undefined): MenuItem[] =>
-    (items ?? []).filter((it) => it.page !== id).map((it) => ({ ...it, items: unlinkItems(it.items) }));
+    (items ?? []).filter((it) => it.page !== id).map((it) => ({ ...it, items: unlinkItems(it.items),
+      ...(it.panel?.captionPage === id && { panel: { ...it.panel, captionPage: undefined } }) }));
   for (const m of next.menus ?? []) m.items = unlinkItems(m.items);
   const unlinkNodes = (nodes: DNode[] | null | undefined) => {
     for (const n of nodes ?? []) {
@@ -1443,6 +1462,13 @@ function dropFirstOutsidePost(nodes: DNode[], post: DNode[]): DNode[] {
 // ---- Tokens ------------------------------------------------------------------
 
 export type Tokens = Doc["tokens"];
+/** The tokens a run of words can use, for the writing tools. */
+export const wordTokens = ({ tokens }: Doc) => ({
+  colours: tokens.colors ?? [],
+  fonts: (tokens.fonts ?? []).map(({ slug, name, stack }) => ({ slug, name, value: stack })),
+  sizes: tokens.fontSizes ?? [],
+});
+
 export type TokenList = "colors" | "fonts" | "fontSizes" | "spacing";
 
 // updateTokens edits a copy of the tokens.
@@ -1480,7 +1506,11 @@ export interface Spec {
   make: (doc: Doc) => DNode;
 }
 
-const opts = (...values: string[]) => values.map((v) => ({ value: v, label: v === "" ? "Default" : v }));
+// "value" or "value:Label", for values whose own word would not help.
+const opts = (...values: string[]) => values.map((v) => {
+  const [value, label] = v.split(":");
+  return { value, label: label ?? (value || "Default") };
+});
 const align: Field = { key: "align", label: "Alignment", kind: "select", options: opts("", "left", "center", "right") };
 const length = (key: string, label: string): Field => ({ key, label, kind: "length" });
 
@@ -1503,7 +1533,6 @@ export const socialServices = [
 ];
 
 // The targets and editor read the same static glyph catalogue.
-export const iconNames = Object.keys(glyphs).sort();
 
 // The video element's fields; ratio joins them with S6b.
 const videoFields: Field[] = [
@@ -1561,10 +1590,10 @@ export const specs: Spec[] = [
         key: "tag",
         label: "HTML element",
         kind: "select",
-        options: opts("", "div", "header", "footer", "main", "section", "aside", "nav"),
+        options: opts("", "div:Plain box (div)", "header", "footer", "main", "section", "aside", "nav"),
       },
-      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack", "row", "constrained", "wrap") },
-      { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between") },
+      { key: "layout", label: "Layout", kind: "select", options: opts("", "stack:One under the other", "row:Side by side", "constrained:Centred, text width", "wrap:Side by side, tops lined up") },
+      { key: "justify", label: "Justify", kind: "select", options: opts("", "start", "center", "end", "space-between:Spread apart") },
       length("gap", "Gap"),
     ],
     make: () => ({ type: "group", props: { layout: "stack" }, children: [] }),
@@ -1573,7 +1602,7 @@ export const specs: Spec[] = [
     type: "columns",
     label: "Columns",
     container: true,
-    fields: [],
+    fields: [length("gap", "Gap")],
     make: () => makeRow("2", true),
   },
   {
@@ -1613,7 +1642,7 @@ export const specs: Spec[] = [
       { key: "text", label: "Label", kind: "text", required: true },
       { key: "page", label: "Links to page", kind: "page" },
       { key: "url", label: "…or URL", kind: "url" },
-      { key: "style", label: "Style", kind: "select", options: opts("", "fill", "outline") },
+      { key: "style", label: "Style", kind: "select", options: opts("", "fill:Filled", "outline:Outline", "text:Text link") },
     ],
     make: () => ({ type: "button", props: { text: "Learn more", url: "#" } }),
   },
@@ -1638,7 +1667,7 @@ export const specs: Spec[] = [
   {
     type: "site-title",
     label: "Site title",
-    fields: [{ key: "level", label: "Heading level", kind: "select", options: opts("", "0", "1", "2", "3") }],
+    fields: [{ key: "level", label: "Heading level", kind: "select", options: opts("", "0:Not a heading", "1", "2", "3") }],
     make: () => ({ type: "site-title" }),
   },
   {
@@ -1664,10 +1693,12 @@ export const specs: Spec[] = [
         kind: "select",
         options: [
           { value: "", label: "On phones" },
+          { value: "tablet", label: "On phones and tablets" },
           { value: "always", label: "Always" },
           { value: "never", label: "Never" },
         ],
       },
+      length("itemGap", "Space between items"),
       {
         key: "submenu",
         label: "Submenus open",
@@ -1686,6 +1717,9 @@ export const specs: Spec[] = [
         { value: "", label: "Colour only" }, { value: "line", label: "Line underneath" }, { value: "bold", label: "Bold" },
       ] },
       { key: "activeColor", label: "Active item colour", kind: "color" },
+      { key: "panelBackdrop", label: "Behind a Mega panel", kind: "select", options: [
+        { value: "", label: "Unchanged" }, { value: "dim", label: "Dim the page" },
+      ] },
     ],
     make: (doc) => ({ type: "menu", props: { menu: doc.menus?.[0]?.id ?? "" } }),
   },

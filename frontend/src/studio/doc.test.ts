@@ -1,3 +1,4 @@
+import glyphs from "../../../internal/domain/design/icons.json";
 import simpleJSON from "../../../starters/designs/simple.json?raw";
 import vocabularyGo from "../../../internal/domain/design/vocabulary.go?raw";
 import samplesGo from "../../../internal/domain/design/samples.go?raw";
@@ -39,7 +40,6 @@ import {
   spec,
   updateTokens,
   specs,
-  iconNames,
   socialServices,
   updatePage,
   makeRow,
@@ -239,7 +239,7 @@ describe("vocabulary", () => {
   });
   it("offers a portable icon by default and mirrors the Go social services", () => {
     expect(spec("icon")?.make(simple()).props?.name).toBe("star");
-    expect(iconNames).toContain("star");
+    expect(Object.keys(glyphs)).toContain("star");
     const goServices = /SocialServices = \[\]string\{([^}]*)\}/
       .exec(vocabularyGo)![1]
       .match(/"([a-z]+)"/g)!
@@ -834,4 +834,13 @@ it("protects custom palette colours used by gradients, overlays and selected wor
   ] });
   expect(tokenUses(doc, "colors", slug)).toBe(4);
   expect(tokenUses(doc, "colors", slug.slice(0, -1))).toBe(0);
+});
+
+it("counts fonts and sizes given to some words", () => {
+  const doc = simple();
+  doc.pages![0].nodes!.push({ type: "heading", props: { text: "A heading",
+    rich: '<span data-color="red" data-font="rare" data-size="giant" data-weight="400">A</span> heading' } });
+  expect(tokenUses(doc, "fonts", "rare")).toBe(1);
+  expect(tokenUses(doc, "fontSizes", "giant")).toBe(1);
+  expect(tokenUses(doc, "fonts", "giant")).toBe(0);
 });

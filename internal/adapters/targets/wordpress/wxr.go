@@ -218,7 +218,7 @@ func compilePortableContent(src ports.Source, collectionPreflight bool) (export.
 	}
 	for _, m := range src.Design.Menus {
 		w := writer()
-		w.menuItems(m.Items)
+		w.menuBranch(m.Items, true, false)
 		add(m.Name, m.ID, portableOrigin, "wp_navigation", "publish", w.b.String())
 	}
 

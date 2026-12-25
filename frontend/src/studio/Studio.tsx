@@ -39,6 +39,7 @@ import {
   setProp,
   spec,
   updateNode,
+  wordTokens,
   type Doc,
   type DNode,
   type PostView,
@@ -1334,6 +1335,17 @@ export function Studio(props: StudioProps) {
     });
   }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteClipboard, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
 
+  // The Structure panel follows the selection into the header and footer.
+  const regions = doc?.parts?.filter((part) => (part.area === "header" || part.area === "footer") && part.nodes?.length) ?? [];
+  const shownPart = regions.find((part) => selected.startsWith(`part:${part.id}/`));
+  const shownNodes = shownPart ? shownPart.nodes : page?.nodes;
+
+  const contextCommands = useMemo(() => {
+    const format = tabs.find((t) => t.id === "format")?.groups.flatMap((group) => group.commands) ?? [];
+    return ["copy", "paste", "paste-look", "duplicate", "select-parent", "move-up", "move-down", "library-save"]
+      .flatMap((id) => format.find((command) => command.id === id) ?? []);
+  }, [tabs]);
+
   if (loadError)
     return (
       <div className="studio-error">
@@ -1557,13 +1569,18 @@ export function Studio(props: StudioProps) {
                 onKeyDown={event => {
                   const row = (event.target as HTMLElement).closest("button[data-outline-path]");
                   if (event.defaultPrevented || event.nativeEvent.isComposing || event.altKey || !(event.ctrlKey || event.metaKey) ||
-                      event.key.toLowerCase() !== "g" || !row || structureFilter.trim()) return;
+                      event.key.toLowerCase() !== "g" || !row || shownPart || structureFilter.trim()) return;
                   event.preventDefault();
                   if (!event.repeat) void changeBlockGroup(event.shiftKey ? undefined : "stack");
                 }}>
-                <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: page.title })}</h3>
+                <h3 id="outline-structure-heading">{text("studio.outlineStructure", { name: shownPart?.name ?? page.title })}</h3>
                 {!canvasFocus && showPages && <Suspense fallback={null}><OutlineHelp /></Suspense>}
-                {page.nodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
+                {regions.length > 0 && <div className="outline-regions" role="group" aria-labelledby="outline-structure-heading">
+                  <button type="button" aria-pressed={!shownPart} onClick={() => setSelected("")}>{caption("Page")}</button>
+                  {regions.map((part) => <button key={part.id} type="button" aria-pressed={shownPart?.id === part.id}
+                    onClick={() => setSelected(`part:${part.id}/0`)}>{part.name}</button>)}
+                </div>}
+                {shownNodes?.length && <OutlineSearch label={text("studio.outlineFindElement")}
                   value={structureFilter}
                   onChange={(value) => { clearBlockRange(); setElementSearch({ pageId: page.id, value }); }} />}
                 {range && <div className="outline-group-actions" role="group"
@@ -1578,16 +1595,16 @@ export function Studio(props: StudioProps) {
                   </button>
                 </div>}
                 <div className="outline-scroll">
-                {page.nodes?.length ? (
+                {shownNodes?.length ? (
                   <Suspense fallback={null}><NodeOutline
                     filter={structureFilter}
-                    nodes={page.nodes}
-                    scope={`page:${page.id}`}
+                    nodes={shownNodes}
+                    scope={shownPart ? `part:${shownPart.id}` : `page:${page.id}`}
                     selected={selected}
                     range={range ? new Set(range.capture.paths) : undefined}
-                    grouping={!range ? { doc, onUngroup: () => void changeBlockGroup() } : undefined}
+                    grouping={!range && !shownPart ? { doc, onUngroup: () => void changeBlockGroup() } : undefined}
                     onSelect={setSelected}
-                    onExtend={selectStructure}
+                    onExtend={shownPart ? setSelected : selectStructure}
                     onMove={openMove}
                     onNudge={(path, item, delta) => {
                       const current = docRef.current;
@@ -1650,6 +1667,7 @@ export function Studio(props: StudioProps) {
                 onBoxResizePreview={(path, values) => setBoxPreview(values ? { path, values } : undefined)}
                 onBoxResize={edit}
                 applyGridSpan={edit} latestDesign={() => docRef.current}
+                contextCommands={contextCommands}
                 onDeleteAt={deleteNode}
                 onMoveAt={openMove}
                 dragMove={dragMove}
@@ -1850,7 +1868,7 @@ export function Studio(props: StudioProps) {
           journalScope={[projectID, textDraft]}
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
-          colours={textDraft.base.tokens.colors ?? []}
+          {...wordTokens(textDraft.base)}
           closeBlocked={writingExitBlocked}
           closeNotice={closeNotice}
           onDraftChange={(value, write) => {

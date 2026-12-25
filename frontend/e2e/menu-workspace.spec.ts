@@ -59,7 +59,7 @@ test("finds and manages a third-level link without opening every form", async ({
   await expect(dialog.getByRole("navigation", { name: "Current placement" })).toContainText("Section 3");
   await dialog.getByRole("combobox", { name: "Place under" }).selectOption({ label: "Section 2 › Group 2.1" });
   await expect(dialog.getByRole("navigation", { name: "Current placement" })).toContainText("Group 2.1");
-  await dialog.getByRole("button", { name: "Move Link 3.4.2 up" }).click();
+  await dialog.getByRole("button", { name: "Move up: Link 3.4.2" }).click();
   await expect(dialog.getByRole("textbox", { name: "Address of Link 3.4.2" })).toHaveValue("https://example.com/2/3/1");
   await expect(dialog.getByText("All changes saved")).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();

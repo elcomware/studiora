@@ -204,7 +204,9 @@ test("adds a single icon and chooses the visual variant in the Inspector", async
   await inspector.getByText("Choose icon", { exact: true }).click();
   await expect(inspector.getByRole("radio", { name: "Star", exact: true })).toBeChecked();
   await inspector.getByRole("searchbox", { name: "Search icons" }).fill("hear");
-  await expect(inspector.getByRole("radio")).toHaveCount(1);
+  // Other icons with a heart match too, but nothing else does.
+  await expect(inspector.getByRole("radio", { name: "Star", exact: true })).toHaveCount(0);
+  await expect(inspector.getByRole("radio", { name: /hear|solidarity/i })).toHaveCount(await inspector.getByRole("radio").count());
   await inspector.getByText("Heart", { exact: true }).click();
   await expect(inspector.getByRole("radio", { name: "Heart", exact: true })).toBeChecked();
   await expect.poll(() => glyph.innerHTML()).not.toBe(star);

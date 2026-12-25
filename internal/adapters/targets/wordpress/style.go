@@ -30,10 +30,12 @@ var styleOpts = stylecss.Options{ColumnAlignmentImportant: true, ImageFigure: tr
 var wpElementSelectors = map[string]string{
 	"link":                 ":root a:where(:not(.wp-element-button))",
 	"link:hover":           ":root a:where(:not(.wp-element-button)):hover",
-	"button":               ":root .wp-block-button:not(.is-style-outline) .wp-block-button__link",
-	"button:hover":         ":root .wp-block-button:not(.is-style-outline) .wp-block-button__link:hover",
+	"button":               ":root .wp-block-button:not(.is-style-outline, .is-style-text) .wp-block-button__link",
+	"button:hover":         ":root .wp-block-button:not(.is-style-outline, .is-style-text) .wp-block-button__link:hover",
 	"button-outline":       ":root .wp-block-button.is-style-outline .wp-block-button__link",
 	"button-outline:hover": ":root .wp-block-button.is-style-outline .wp-block-button__link:hover",
+	"button-text":          ":root .wp-block-button.is-style-text .wp-block-button__link",
+	"button-text:hover":    ":root .wp-block-button.is-style-text .wp-block-button__link:hover",
 	"heading":              ":root :is(h1, h2, h3, h4, h5, h6)",
 	"h1":                   ":root h1", "h2": ":root h2", "h3": ":root h3", "h4": ":root h4", "h5": ":root h5", "h6": ":root h6",
 	"site-title": ":root .wp-block-site-title", "menu": ":root .wp-block-navigation",
@@ -89,7 +91,7 @@ func nodeSelector(n design.Node, class string) string {
 // the canvas does: there every <a> takes the element layer's link colour
 // unless a rule of that layer is more specific. Core Navigation sets its
 // links to inherit at (0,2,0), above the global link rule, and the outline
-// button variation colours its text and border with currentColor.
+// and text button styles colour themselves with currentColor.
 func linkReach(b *strings.Builder, t design.Tokens) {
 	for _, state := range []string{"", ":hover"} {
 		color := map[string]string{}
@@ -102,17 +104,23 @@ func linkReach(b *strings.Builder, t design.Tokens) {
 			continue
 		}
 		styleOpts.Rules(b, t, "", ":root .wp-block-navigation a.wp-block-navigation-item__content"+state, color)
-		outline := map[string]string{}
-		for k, v := range color {
-			if _, own := t.Elements["button-outline"+state][k]; !own {
-				outline[k] = v
+		for _, style := range []string{"outline", "text"} {
+			reached := map[string]string{}
+			for k, v := range color {
+				if _, own := t.Elements["button-"+style+state][k]; !own {
+					reached[k] = v
+				}
 			}
-		}
-		if len(outline) > 0 {
-			styleOpts.Rules(b, t, "", ":root .wp-block-button.is-style-outline > .wp-block-button__link:not(.has-text-color)"+state, outline)
+			if len(reached) > 0 {
+				styleOpts.Rules(b, t, "", ":root .wp-block-button.is-style-"+style+" > .wp-block-button__link:not(.has-text-color)"+state, reached)
+			}
 		}
 	}
 }
+
+// textButtonCSS draws the Text style, which core buttons do not have.
+const textButtonCSS = `:root .wp-block-button.is-style-text .wp-block-button__link { padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; text-align: start; text-decoration: underline; text-underline-offset: .25em; }
+`
 
 // customCSS is theme.json styles.css: body, element defaults, node styles.
 func customCSS(d *design.Document) string {
@@ -125,14 +133,27 @@ func customCSS(d *design.Document) string {
 `)
 	}
 	b.WriteString(stylecss.FooterFlowCSS(".wp-site-blocks", ":is(main, .wp-block-post-content, .with-sidebar)", "var(--wp-admin--admin-bar--height, 0px)"))
+	b.WriteString(stylecss.RegionGapCSS(d.Tokens, ":root .wp-site-blocks > header + *, :root .wp-site-blocks > footer"))
 	// WordPress's global root block gap should not detach an optional site strip from its immediate neighbor.
 	b.WriteString(stylecss.OuterStripFlowCSS(":root .wp-site-blocks"))
 	b.WriteString(depthLayoutCSS(d))
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
 	}
+	if usesType(d, design.NodeColumn) {
+		// Core counts a column's padding on top of its width.
+		b.WriteString(".wp-block-column { box-sizing: border-box; }\n")
+	}
+	if usesNode(d, design.Node.TextButton) {
+		b.WriteString(textButtonCSS)
+	}
+	b.WriteString(menuPanelCSS(d))
 	if d.MarksActiveMenuItems() {
 		b.WriteString(stylecss.MenuActiveCSS(menuActive))
+		// A Mega panel opens right under its item, so leave room for the line.
+		// The item's padding keeps the pointer on it across that gap.
+		b.WriteString(":root " + megaBarList + ":is(.menu-active-line *) > .wp-block-navigation-item { padding-block-end: .4rem; }\n")
+		b.WriteString(":root " + megaBarList + ":is(.menu-active-line *) > .has-child > .wp-block-navigation__submenu-container { margin-block-start: .4rem; }\n")
 	}
 	if usesMegaMenu(d) {
 		writeMegaCSS(&b)

@@ -33,7 +33,7 @@ func TestMenuActiveItemReachesTheNavigationBlock(t *testing.T) {
 	}
 	// WordPress marks only links that carry a post ID, so the theme does it.
 	php := string(files["my-site/functions.php"])
-	for _, want := range []string{"render_block_core/navigation-link", "render_block_core/navigation-submenu", "set_attribute( 'aria-current', 'page' )"} {
+	for _, want := range []string{"render_block_core/navigation-link", "render_block_core/navigation-submenu", "set_attribute( 'aria-current', $current )"} {
 		if !strings.Contains(php, want) {
 			t.Errorf("functions.php lacks %q", want)
 		}

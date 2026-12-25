@@ -91,9 +91,11 @@ var StyleProps = map[string]StyleProp{
 	"marginY":            {Kind: KindSpacing, Auto: true},
 	"borderWidth":        {Kind: KindLength},
 	"borderStyle":        {Kind: KindEnum, Values: []string{"none", "solid", "dashed", "dotted"}},
-	"borderColor":        {Kind: KindColor},
-	"borderRadius":       {Kind: KindBox},
-	"shadow":             {Kind: KindEnum, Values: []string{"none", "small", "medium", "large"}},
+	// Schema 28: the edges that carry the border; every edge when empty.
+	"borderSides":  {Kind: KindEnum, Values: []string{"top", "right", "bottom", "left", "top bottom"}},
+	"borderColor":  {Kind: KindColor},
+	"borderRadius": {Kind: KindBox},
+	"shadow":       {Kind: KindEnum, Values: []string{"none", "small", "medium", "large"}},
 	// Box dimensions are independent of a column basis or media attributes.
 	"boxWidth":      {Kind: KindLength},
 	"boxHeight":     {Kind: KindLength},
@@ -109,7 +111,9 @@ var StyleProps = map[string]StyleProp{
 	"lineHeight":    {Kind: KindNumber},
 	"letterSpacing": {Kind: KindLength},
 	"textTransform": {Kind: KindEnum, Values: []string{"none", "uppercase", "lowercase", "capitalize"}},
-	"textAlign":     {Kind: KindEnum, Values: []string{"left", "center", "right"}},
+	// Schema 28: underline or not, mostly for buttons and links.
+	"textDecoration": {Kind: KindEnum, Values: []string{"none", "underline"}},
+	"textAlign":      {Kind: KindEnum, Values: []string{"left", "center", "right"}},
 	// hidden hides the node, usually per device: "hidden@desktop": "true".
 	"hidden":    {Kind: KindEnum, Values: []string{"true", "false"}},
 	"position":  {Kind: KindEnum, Values: []string{"static", "relative", "absolute", "sticky", "fixed"}},
@@ -200,6 +204,8 @@ var ResponsiveContentProps = []string{"gap", "width", "align", "layout", "justif
 // ":hover" suffix styles the hover state of links and buttons.
 var ElementKeys = []string{
 	"link", "link:hover", "button", "button:hover", "button-outline", "button-outline:hover",
+	// Schema 28: buttons that look like a text link.
+	"button-text", "button-text:hover",
 	"heading", "h1", "h2", "h3", "h4", "h5", "h6", "site-title", "menu",
 	// S6b (R18): defaults for more content elements; table-header styles
 	// the header row's cells.
