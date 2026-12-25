@@ -11,11 +11,6 @@
 }
 /* Whole words: a command grows to fit "Background" or "Sélectionner". */
 .ribbon .ribbon-group .cmd:not(.small) { min-inline-size: min-content; max-inline-size: 84px; padding-inline: 3px; }
-/* On a wide command the note stays beside the icon, not in the far corner. */
-.ribbon .cmd:not(.small) .cmd-capability { inset-inline-end: max(2px, calc(50% - 26px)); }
-.ribbon .cmd:not(.small):has(.cmd-capability) { padding-inline-end: 4px; }
-/* The export note sits clear of a short label instead of on top of it. */
-.ribbon .cmd.small:has(.cmd-capability) { padding-inline-end: 18px; }
 
 .ribbon .ribbon-groups { overflow: visible; flex-wrap: nowrap; }
 .ribbon .ribbon-tabs { flex-wrap: wrap; }
@@ -135,3 +130,5 @@
 .ribbon-tip > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .ribbon-tip kbd { color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding-inline: 3px; font-size: 10px; }
 .ribbon-tip p { margin: 3px 0 0; color: var(--muted); }
+.ribbon-tip .ribbon-tip-note { margin-block-start: 7px; padding-block-start: 6px; border-block-start: 1px solid var(--line); font-size: 11px; }
+.ribbon-tip-note > b { display: block; color: var(--text); font-weight: 600; }

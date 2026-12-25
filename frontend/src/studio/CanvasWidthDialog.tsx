@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { Icon } from "./icons";
 import { ToolDialog } from "./ToolDialog";
 
 const samples = [
@@ -68,7 +69,7 @@ export default function CanvasWidthControl({ width, disabled, onChange }: {
   return <>
     <button className="canvas-size" type="button" aria-haspopup="dialog" aria-label={`${size}, ${text("studio.canvasWidth")}`}
       disabled={disabled} onClick={() => setOpen(true)} title={text("studio.canvasWidth")}>
-      {size} <span aria-hidden="true">▾</span>
+      {number.format(width)} px <Icon name="forward" size={11} />
     </button>
     {open && <CanvasWidthDialog initial={width} onClose={close} onApply={next => { onChange(next); close(); }} />}
   </>;

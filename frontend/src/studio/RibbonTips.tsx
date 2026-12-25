@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
-type Tip = { anchor: HTMLElement; label: string; detail?: string; shortcut?: string };
+type Tip = { anchor: HTMLElement; label: string; detail?: string; status?: string; note?: string; shortcut?: string };
 const targetOf = (node: EventTarget | null) => node instanceof Element ? node.closest<HTMLElement>("[data-ribbon-tip]") : null;
 
 export function RibbonTips({ root, reset }: { root: RefObject<HTMLDivElement | null>; reset: string }) {
@@ -29,10 +29,10 @@ export function RibbonTips({ root, reset }: { root: RefObject<HTMLDivElement | n
       if (anchor === open) return;
       timer = window.setTimeout(() => {
         if (!anchor.isConnected || !element.contains(anchor) || !anchor.getClientRects().length) { hide(); return; }
-        const { ribbonTip: label, ribbonDetail: detail, ribbonShortcut: shortcut } = anchor.dataset;
+        const { ribbonTip: label, ribbonDetail: detail, ribbonStatus: status, ribbonNote: note, ribbonShortcut: shortcut } = anchor.dataset;
         if (!label) { hide(); return; }
         open = anchor;
-        setTip({ anchor, label, detail, shortcut });
+        setTip({ anchor, label, detail, status, note, shortcut });
       }, anchor === hovered ? 350 : 180);
     };
     const over = (e: PointerEvent) => {
@@ -114,6 +114,7 @@ export function RibbonTips({ root, reset }: { root: RefObject<HTMLDivElement | n
     <div className="ribbon-tip" role="tooltip" ref={card}>
       <div><strong>{tip.label}</strong>{tip.shortcut && <kbd>{tip.shortcut}</kbd>}</div>
       {tip.detail && <p>{tip.detail}</p>}
+      {tip.status && <p className="ribbon-tip-note"><b>{tip.status}</b>{tip.note}</p>}
     </div>,
     tip.anchor.closest("dialog[open]") ?? document.body,
   ) : null;

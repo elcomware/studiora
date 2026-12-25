@@ -4,7 +4,7 @@ import { Icon, type IconName } from "./icons";
 import { BackArrow } from "./BackArrow";
 import { RibbonTips } from "./RibbonTips";
 import { useText } from "../i18n/InterfaceLanguage";
-import type { Message } from "../i18n/messages";
+import { isMessage, type Message } from "../i18n/messages";
 import { useRovingButtons } from "./rovingButtons";
 import { useRibbonKeyTips } from "./ribbonKeyTips";
 import { reconcileRibbon, runRibbonCommand, type CommandRoute } from "./ribbonSnapshot";
@@ -41,6 +41,7 @@ export type Command = {
   capability?: CapabilityAdvisory;
   opensDialog?: boolean;
   shortcut?: string;
+  // tip explains the command; without one, a "tip.<id>" message is used.
   tip?: Message;
   // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
   navigatesRibbon?: boolean;
@@ -220,7 +221,7 @@ export function Ribbon(props: {
         {props.fileOpen && props.fileMenu}
       </div>
       {props.palette && <Suspense fallback={null}>
-        <CommandSearch tabs={view} label={c => commandLabel(c, labels)} description={c => capabilityDescription(c, labels)}
+        <CommandSearch tabs={view} label={c => commandLabel(c, labels)} help={c => commandHelp(c, labels)}
           onReveal={props.onActivate} onClose={() => props.onPalette(false)} />
       </Suspense>}
       <div className={showingPeek ? "ribbon-dock ribbon-dock-peek" : "ribbon-dock"}>
@@ -233,7 +234,7 @@ export function Ribbon(props: {
           hidden={!showingPanel}
           onClick={(event) => {
             const command = (event.target as Element).closest<HTMLButtonElement>("button.cmd");
-            if (!command) return;
+            if (!command || command.ariaDisabled === "true") return;
             if (command.dataset.ribbonNavigation !== undefined) {
               requestAnimationFrame(() => root.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
               return;
@@ -391,10 +392,10 @@ const GroupPopup = memo(function GroupPopup({ group, more }: { group?: Group; mo
         }
       }}
       onClickCapture={(event) => {
-        if ((event.target as Element).closest("button.cmd:not(:disabled)")) trigger.current?.focus({ preventScroll: true });
+        if ((event.target as Element).closest('button.cmd:not([aria-disabled="true"])')) trigger.current?.focus({ preventScroll: true });
       }}
       onClick={(event) => {
-        if ((event.target as Element).closest("button.cmd:not(:disabled)")) reset();
+        if ((event.target as Element).closest('button.cmd:not([aria-disabled="true"])')) reset();
       }}>
       <div className="ribbon-popup-heading">
         {more && active && <button className="ribbon-popup-back" type="button" onClick={back} aria-label={text("common.back")} title={text("common.back")}><BackArrow size={16} /></button>}
@@ -428,12 +429,23 @@ function commandLabel(c: Command, { text, caption }: ReturnType<typeof useText>)
   return c.action ? text(c.action === "add" ? "ribbon.actionAdd" : "ribbon.actionSelect", { name }) : name;
 }
 
-function capabilityDescription(c: Command, { text }: ReturnType<typeof useText>): string | undefined {
+function capabilityStatus(c: Command, { text }: ReturnType<typeof useText>): string | undefined {
   const advisory = c.capability;
   if (!advisory) return;
   const status = advisory.support === "none" ? "export.capabilityMissing" :
     advisory.support === "companion" ? "export.capabilityCompanion" : "export.capabilityEmulated";
-  return [`${advisory.target}: ${text(status)}`, advisory.companion, advisory.note].filter(Boolean).join(" · ");
+  return [`${advisory.target}: ${text(status)}`, advisory.companion].filter(Boolean).join(" · ");
+}
+
+// What a command's tooltip says below its name: why it is unavailable or what
+// it does, then how the project's home target treats what it adds.
+export type CommandHelp = { detail?: string; status?: string; note?: string };
+function commandHelp(c: Command, labels: ReturnType<typeof useText>): CommandHelp {
+  const { text, caption } = labels;
+  const own = `tip.${c.id}`;
+  const tip = c.tip ?? (isMessage(own) ? own : undefined);
+  const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
+  return { detail: [why, tip && text(tip)].filter(Boolean).join(" · ") || undefined, status: capabilityStatus(c, labels), note: c.capability?.note };
 }
 
 export function CommandButton(props: { c: Command; compact?: boolean; measuring?: boolean }) {
@@ -443,10 +455,10 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
   const label = commandLabel(c, labels);
   // The Elements and Components tabs already say that these add something.
   const brief = c.action === "add" && /^(insert|add|wave)-/.test(c.id);
-  const advisory = capabilityDescription(c, labels);
+  const { detail, status, note } = commandHelp(c, labels);
   const off = !!c.unavailable || !!c.disabled;
-  const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
-  const detail = [why, c.tip && text(c.tip), advisory].filter(Boolean).join(" · ");
+  // A name that is already on the button needs no tooltip of its own.
+  const tipped = !props.measuring && !!(detail || status || c.shortcut);
   return (
     <button
       className={[
@@ -458,24 +470,26 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       ]
         .join(" ")
         .trim()}
-      onClick={props.measuring ? undefined : c.run}
+      onClick={props.measuring || off ? undefined : c.run}
       tabIndex={props.measuring ? -1 : undefined}
-      disabled={off}
+      // Not "disabled": the arrow keys must reach it, and its tooltip says why.
+      aria-disabled={off || undefined}
       aria-label={brief ? label : undefined}
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
       aria-keyshortcuts={c.shortcut}
-      aria-description={detail || undefined}
-      data-ribbon-tip={props.measuring ? undefined : label}
-      data-ribbon-detail={props.measuring ? undefined : detail || undefined}
-      data-ribbon-shortcut={props.measuring ? undefined : c.shortcut}
+      aria-description={[detail, status, note].filter(Boolean).join(" · ") || undefined}
+      data-ribbon-tip={tipped ? label : undefined}
+      data-ribbon-detail={tipped ? detail : undefined}
+      data-ribbon-status={tipped ? status : undefined}
+      data-ribbon-note={tipped ? note : undefined}
+      data-ribbon-shortcut={tipped ? c.shortcut : undefined}
       data-command={props.measuring ? undefined : c.id}
       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >
       <Icon name={c.icon} />
       <span>{brief ? caption(c.label) : label}</span>
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
-      {advisory && !c.unavailable && <small className="cmd-capability" aria-hidden="true" data-capability={c.capability?.support}>!</small>}
     </button>
   );
 }

@@ -334,6 +334,27 @@ test("ribbon tips follow mouse and keyboard without trapping focus or clipping",
   await expect(tip).toHaveCount(0);
 });
 
+test("an unavailable command says why to the keyboard and does nothing", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Unavailable command proof");
+  await page.getByRole("tab", { name: "Pages", exact: true }).click();
+  const remove = page.locator('[data-command="delete-page"]');
+  await expect(remove).toBeDisabled();
+  const before = page.locator('[data-command="page-settings"]');
+  await before.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(remove).toBeFocused();
+  await expect(page.getByRole("tooltip")).toContainText("The home page cannot be deleted");
+  await page.keyboard.press("Enter");
+  await remove.click({ force: true });
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeDisabled();
+  // A name that says it all gets no tooltip that repeats it.
+  await page.getByRole("tab", { name: "General", exact: true }).click();
+  await expect(page.locator('[data-command="fonts"]')).not.toHaveAttribute("data-ribbon-tip");
+  await expect(page.locator('[data-command="site-colors"]')).toHaveAttribute("data-ribbon-tip", "Site colours");
+});
+
 test("palette, width and spacing explain choices on demand", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 });
   await page.goto("/");

@@ -241,6 +241,8 @@ const paths = {
   height: <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M4 3h4M16 21h4" />,
   up: <path d="M12 19V5M6 11l6-6 6 6" />,
   down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  move: <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4" />,
+  minus: <path d="M5 12h14" />,
   duplicate: (
     <>
       <rect x="8" y="8" width="12" height="12" rx="1" />
@@ -616,6 +618,8 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   height: { ink: blue },
   up: { ink: blue },
   down: { ink: blue },
+  move: { ink: blue },
+  minus: { ink: blue },
   duplicate: {
     ink: navy,
     fill: (

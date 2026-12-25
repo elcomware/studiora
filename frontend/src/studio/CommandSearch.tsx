@@ -2,13 +2,13 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { useText } from "../i18n/InterfaceLanguage";
 import { finderRank } from "./finderRanking";
-import type { Command, Tab } from "./Ribbon";
+import type { Command, CommandHelp, Tab } from "./Ribbon";
 
 // CommandSearch finds any command by name or keyword and runs it, or, for
 // an unavailable one, says when it comes. It opens over the Studio as a
 // small dialog, so the ribbon keeps only the region tabs' commands.
 export default function CommandSearch(props: {
-  tabs: Tab[]; label: (c: Command) => string; description: (c: Command) => string | undefined;
+  tabs: Tab[]; label: (c: Command) => string; help: (c: Command) => CommandHelp;
   onReveal: (tab: string) => void; onClose: () => void;
 }) {
   const { text, caption } = useText();
@@ -35,6 +35,12 @@ export default function CommandSearch(props: {
   }, [q, all, props.label, caption]);
   // A fuzzy suggestion needs an intentional arrow or pointer choice.
   const active = cursor ?? ((hits[0]?.rank ?? 4) < 4 ? 0 : -1);
+
+  const about = (c: Command) => {
+    const { detail, status, note } = props.help(c);
+    return [detail, status, note].filter(Boolean).join(" · ") || undefined;
+  };
+  const chosen = q && hits[active] ? props.help(hits[active].c) : undefined;
 
   useLayoutEffect(() => {
     const opener = document.activeElement;
@@ -93,8 +99,7 @@ export default function CommandSearch(props: {
                 role="option"
                 aria-selected={i === active}
                 aria-disabled={!!(c.disabled || c.unavailable) || undefined}
-                aria-description={props.description(c)}
-                title={props.description(c)}
+                aria-description={about(c)}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   choose(i);
@@ -108,13 +113,17 @@ export default function CommandSearch(props: {
                   </small>
                 </span>
                 {c.shortcut && <kbd className="muted small">{c.shortcut}</kbd>}
-                {c.capability && !c.unavailable && <small className="muted" aria-hidden="true">!</small>}
                 {c.unavailable && <small className="soon">{caption(c.unavailable)}</small>}
                 {c.disabled && !c.unavailable && <small className="muted">{caption(c.disabled)}</small>}
               </li>
             ))}
           </ul>
         )}
+        {/* Each option already carries this as its description. */}
+        {chosen && (chosen.detail || chosen.status) && <p className="cmd-about small" aria-hidden="true">
+          {chosen.detail && <span>{chosen.detail}</span>}
+          {chosen.status && <span><b>{chosen.status}</b> {chosen.note}</span>}
+        </p>}
         {!q && <p className="muted small">{text("ribbon.searchHelp")}</p>}
       </div>
     </div>
