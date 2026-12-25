@@ -62,7 +62,6 @@ jobs:
           go version -m bin/studiora | tee "$RUNNER_TEMP/studiora-linux-build-info"
           grep -F "vcs.revision=$SOURCE_COMMIT" "$RUNNER_TEMP/studiora-linux-build-info"
           grep -F "vcs.modified=false" "$RUNNER_TEMP/studiora-linux-build-info"
-          wails3 generate .desktop -name Studiora -exec studiora -icon studiora -outputfile "$PWD/build/linux/studiora.desktop" -categories 'Development;'
           GOARCH=amd64 wails3 tool package -name studiora -format deb -config ./build/linux/nfpm/nfpm.yaml -out "$PWD/bin"
       - name: Install and verify the exact Linux payload and native reopen
         shell: bash
@@ -90,9 +89,9 @@ jobs:
           trap cleanup EXIT
           test "$(dpkg-query -W -f='${db:Status-Status}' studiora)" = installed
           cmp "$PWD/bin/studiora" "$path"
-          desktop-file-validate /usr/share/applications/studiora.desktop
-          grep -Fx 'Name=Studiora' /usr/share/applications/studiora.desktop
-          grep -Fx 'Exec=studiora' /usr/share/applications/studiora.desktop
+          desktop-file-validate /usr/share/applications/com.elcomware.studiora.desktop
+          grep -Fx 'Name=Studiora' /usr/share/applications/com.elcomware.studiora.desktop
+          grep -Fx 'Exec=studiora' /usr/share/applications/com.elcomware.studiora.desktop
           test "$(command -v studiora)" = "$path"
           sha256sum "$package" "$path"
           # The package itself must let WebKit create its sandbox. Keep Ubuntu's

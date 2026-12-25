@@ -236,6 +236,27 @@ and French. This is not a check on the owner's Linux Mint computer or of an
 installed package.
 
 
+## Mac and Windows installers (25 December 2026)
+
+Unsigned, and proven on GitHub's hosted machines by the installed-alpha
+workflow, not on a person's own computer:
+
+- **Mac** (Apple silicon and Intel): the disk image installs. The app opens a
+  project, saves a heading typed with real keys, closes from its window and
+  reopens it. macOS refuses a downloaded copy until it is signed and notarized.
+- **Windows** (x64 and ARM): the per-user installer passes the same journey and
+  uninstalls.
+- **Live preview** boots a real WordPress with Node.js on macOS and Windows,
+  shows a saved change and stops. Before this it could not start on Windows:
+  Playground refuses folder pairs whose path has a colon. Docker is not offered
+  on Windows for the same reason.
+- An app opened from the Dock, Start menu or launcher lacks the shell's PATH, so
+  the preview now also looks where Homebrew, nvm, fnm, Volta, mise, asdf and the
+  Windows installer put Node.js (unit tests).
+
+Not proven: macOS before 15, Windows 10, the disk image's look in Finder, the
+folder chooser, and live preview inside the installed Mac and Windows windows.
+
 ## Linux test package (24 December 2026)
 
 First deb for the owner to try, version `0.1.1+test1-1`, built at `14cb930`
@@ -257,6 +278,18 @@ save. The WordPress export was imported into a new WordPress (SQLite). The
 packaged AppArmor profile was checked by the hosted `linux-deb` job, which
 builds its own deb from the same commit. This is automated evidence, not a run
 on Linux Mint or a manual acceptance run.
+
+### App icon (25 December 2026)
+
+The owner installed the deb on Linux Mint 22.3 (Cinnamon 6.6) and found the
+icon small in the menu and missing in the panel. Cinnamon 6.0 from Ubuntu
+24.04 on virtual displays showed the same: a small icon on X11, and a generic
+gear on Wayland, where the window called itself `org.wails.studiora`. The deb
+now installs one picture per size, and the window and its `.desktop` file
+share the id `com.elcomware.studiora`. With that build the panel shows the
+icon at normal size on X11 and Wayland, and libwnck finds an icon on the
+window itself. The macOS icon has the usual margin and no longer names the
+template's Wails logo; that was not run on a Mac.
 
 ## M1 automated native desktop and stock import (16 December 2026)
 
