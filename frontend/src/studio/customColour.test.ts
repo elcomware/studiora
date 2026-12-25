@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colourToken, normalColour, normalHex, opacityOf, opaquePart, withOpacity, rgbToHex, hslToHex, hexToHsl } from "./customColour";
+import { colourToken, normalColour, normalHex, opacityOf, opaquePart, withOpacity, rgbToHex, hslToHex, hexToHsl, hexToHsv, hsvToHex } from "./customColour";
 import type { Doc } from "./doc";
 
 describe("custom colour", () => {
@@ -40,4 +40,9 @@ describe("custom colour", () => {
     const result = colourToken({ tokens: { colors: [{ slug: "ink", name: "Ink", value: "#112233" }] } } as Doc, "#11223380")!;
     expect(result.doc.tokens.colors![1]).toEqual({ slug: "custom-11223380", name: "#112233 · 50%", value: "#11223380" });
   });
+});
+
+it("turns a hue, strength and brightness into the same colour and back", () => {
+  for (const hex of ["#336699", "#ff0000", "#00ff80", "#ffffff", "#000000", "#7f7f7f", "#d9a85b"]) expect(hsvToHex(hexToHsv(hex))).toBe(hex);
+  expect(hexToHsv("#336699").map((n) => Math.round(n * 100) / 100)).toEqual([210, .67, .6]);
 });

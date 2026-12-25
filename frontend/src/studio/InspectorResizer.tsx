@@ -39,7 +39,7 @@ export default function InspectorResizer() {
   const current = useRef(width);
 
   useLayoutEffect(() => {
-    grip.current?.parentElement?.style.setProperty("--inspector-width", `${width}px`);
+    grip.current?.closest<HTMLElement>(".workspace")?.style.setProperty("--inspector-width", `${width}px`);
   }, [width]);
   const update = (next: number) => { current.current = clamp(next); setWidth(current.current); };
   const remember = () => {

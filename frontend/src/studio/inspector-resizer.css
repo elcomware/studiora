@@ -1,3 +1,4 @@
+/* Placed on the workspace, not on the inspector, so it neither scrolls nor clips. */
 .inspector-resizer {
   position: absolute; z-index: 6; inset-block: 0; inset-inline-end: calc(var(--workspace-inspector) - 5px); inline-size: 10px;
   color: #aab3c2; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none;

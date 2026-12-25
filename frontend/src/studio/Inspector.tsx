@@ -215,9 +215,10 @@ export default function NodeInspector(props: {
     const pick = (next: Doc | null | undefined, slug: string) => {
       if (next && slug !== value && sameNode(getNode(next, path), node)) props.onChange(setProp(next, path, f.key, slug));
     };
-    return <div key={f.key}>
-      <FieldControl doc={doc} field={f} value={value} onChange={slug => pick(props.latestDoc(), slug)} />
+    return <div key={f.key} className="field compact property-row">
+      <label htmlFor={`f-${f.key}`}>{caption(f.label)}</label>
       <PrecisionColour label={caption(f.label)} usePalette withAlpha value={doc.tokens.colors?.find(c => c.slug === value)?.value}
+        palette={{ id: `f-${f.key}`, slug: value, colours: doc.tokens.colors ?? [], standard: text("inspector.none"), onPick: slug => pick(props.latestDoc(), slug) }}
         onApply={hex => {
           const latest = props.latestDoc(), next = latest && colourToken(latest, hex);
           pick(next?.doc, next?.slug ?? "");
@@ -782,18 +783,6 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; inherited?
         </select>
       );
       break;
-    case "color":
-      control = (
-        <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
-          <option value="">{text("inspector.none")}</option>
-          {doc.tokens.colors?.map((c) => (
-            <option key={c.slug} value={c.slug}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      );
-      break;
     case "page":
       control = (
         <select id={id} value={value} onChange={(e) => props.onChange(e.target.value)}>
@@ -849,7 +838,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; inherited?
       );
   }
   return (
-    <div className={`field compact${["select", "color", "page", "menu", "part", "length"].includes(f.kind ?? "") ? " property-row" : ""}`}>
+    <div className={`field compact${["select", "page", "menu", "part", "length"].includes(f.kind ?? "") ? " property-row" : ""}`}>
       <label htmlFor={id}>
         {caption(f.label)}
         {f.required && <span aria-hidden> *</span>}

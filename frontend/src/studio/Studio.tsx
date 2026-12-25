@@ -1846,8 +1846,8 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.inspector")}</span>
             </aside>
           )}
-          {!canvasFocus && showInspector && <Suspense fallback={null}><InspectorResizer /></Suspense>}
           <aside id="studio-inspector" className="inspector" aria-label={text("studio.inspector")} hidden={canvasFocus || !showInspector}>
+            {!canvasFocus && showInspector && <Suspense fallback={null}><InspectorResizer /></Suspense>}
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
               <div className="inspector-panel-actions">

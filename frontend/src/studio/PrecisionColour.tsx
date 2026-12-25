@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { ColourPlane } from "./ColourPlane";
+import { Icon } from "./icons";
 import { hexToHsl, hexToRgb, hslToHex, normalColour, normalHex, opacityOf, rgbToHex, withOpacity, type ColourChannels } from "./customColour";
 import "./precision-colour.css";
 
@@ -10,10 +12,23 @@ const channels = (format: Format, hex: string): ColourChannels =>
 const chip = (colour: string) => ({ "aria-hidden": true, ...(opacityOf(colour) < 100
   ? { "data-see-through": "", style: { "--chip": colour } as CSSProperties } : { style: { backgroundColor: colour } }) });
 
-export function PrecisionColour({ label, value, onApply, usePalette = false, keepFocusOnApply = false, withAlpha = false }: {
+/** The site's colours, offered before one's own. */
+export type ColourPalette = {
+  id: string;
+  /** The picked colour, "" for the default. */
+  slug: string;
+  colours: readonly { slug: string; name: string; value: string }[];
+  /** What the default is called, such as "Default" or "From All: Navy". */
+  standard: string;
+  onPick: (slug: string) => void;
+};
+
+export function PrecisionColour({ label, value, onApply, usePalette = false, keepFocusOnApply = false, withAlpha = false, palette }: {
   label: string; value?: string; onApply: (hex: string) => void; usePalette?: boolean; keepFocusOnApply?: boolean;
   /** Offer opacity; the applied value is then #rrggbbaa below 100%. */
   withAlpha?: boolean;
+  /** Makes the control one field: the picked colour, opening the palette. */
+  palette?: ColourPalette;
 }) {
   const fr = useText().locale === "fr";
   const id = useId();
@@ -35,6 +50,8 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
   const hex = format === "HEX" ? normalHex(draft) : format === "RGB" ? rgbToHex(parts) : hslToHex(parts);
   const action = fr ? "Couleur personnalisée" : "Custom colour";
   const sample = hex ?? swatch;
+  const picked = palette?.colours.find((colour) => colour.slug === palette.slug);
+  const pickedName = picked?.name ?? palette?.standard ?? "";
   const shown = withAlpha && alphaValid ? withOpacity(sample, Number(opacity)) : sample;
   const valuesHelp = format === "HEX"
     ? fr ? "Saisissez un code hexadécimal, par exemple #243347 (3 ou 6 chiffres)."
@@ -66,26 +83,44 @@ export function PrecisionColour({ label, value, onApply, usePalette = false, kee
     fr ? ["Teinte (°)", "Saturation (%)", "Luminosité (%)"] : ["Hue (°)", "Saturation (%)", "Lightness (%)"];
 
   return <div className="precision-colour">
-    <button ref={opener} type="button" className="precision-colour-open" aria-label={`${action}: ${label}`}
+    {palette ? <button ref={opener} id={palette.id} type="button" className="colour-field" value={palette.slug} data-default={!picked || undefined}
+      aria-label={`${label}: ${pickedName}`} title={selected ? `${pickedName} (${selected})` : pickedName} aria-description={selected}
+      aria-expanded={open} aria-controls={open ? id : undefined} onClick={open ? close : begin}>
+      <span className="precision-colour-chip" {...(selected ? chip(selected) : { "aria-hidden": true })} />
+      <span className="colour-field-name">{pickedName}</span>
+      {selected && opacityOf(selected) < 100 && !pickedName.includes("%") && <small>{opacityOf(selected)}%</small>}
+      <Icon name="forward" size={11} />
+    </button> : <button ref={opener} type="button" className="precision-colour-open" aria-label={`${action}: ${label}`}
       aria-expanded={open} aria-controls={open ? id : undefined} aria-describedby={selected ? selectedId : undefined}
       onClick={open ? close : begin}>
       {selected && <span className="precision-colour-chip" {...chip(selected)} />}
       <span>{action}…</span>
       {selected && <code id={selectedId} className="precision-colour-code">{selected}</code>}
-    </button>
+    </button>}
     {open && <div id={id} className="precision-colour-panel" onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); }
       if (event.key === "Enter" && event.target instanceof HTMLInputElement && !["color", "range"].includes(event.target.type)) {
         event.preventDefault(); event.stopPropagation(); apply();
       }
     }}>
+      {palette && <>
+        <strong className="precision-colour-title">{fr ? "Couleurs du site" : "Site colours"}</strong>
+        <div className="colour-swatches" role="group" aria-label={fr ? "Couleurs du site" : "Site colours"}>
+          <button type="button" className="colour-swatch" data-none="" aria-pressed={!palette.slug} aria-label={palette.standard} title={palette.standard}
+            onClick={() => palette.onPick("")}><Icon name="undo" size={14} /></button>
+          {palette.colours.map((colour) => <button key={colour.slug} type="button" className="colour-swatch" data-colour={colour.slug}
+            aria-pressed={colour.slug === palette.slug} aria-label={colour.name} title={`${colour.name} (${colour.value})`}
+            style={{ "--chip": colour.value } as CSSProperties}
+            onClick={() => { fill(normalColour(colour.value)?.slice(0, 7) ?? sample); setOpacity(String(opacityOf(colour.value))); palette.onPick(colour.slug); }} />)}
+        </div>
+        <strong className="precision-colour-title">{fr ? "Votre propre couleur" : "Your own colour"}</strong>
+      </>}
+      <ColourPlane value={sample} onChange={fill} />
+      <div className="precision-colour-top">
       <div className="precision-colour-sample" data-testid="precision-colour-sample">
         <span className="precision-colour-chip" {...chip(shown)} />
         <span>{!hex && (fr ? "Dernière valide · " : "Last valid · ")}<code>{shown}</code></span>
       </div>
-      <div className="precision-colour-top">
-        <label><span>{fr ? "Sélecteur" : "Picker"}</span>
-          <input type="color" value={sample} onChange={e => fill(e.target.value)} /></label>
         <label><span>Format</span>
           <select value={format} onChange={event => {
             const next = event.target.value as Format;
