@@ -4,6 +4,7 @@ import SlideEditing from "./SlideEditing";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
+import { CardFilterFields } from "./CardFilterFields";
 import { allowsInlineList } from "./listLayout";
 import { applyListItemDetails } from "./listItemDetailsEdit";
 import { InlineListField } from "./InlineListField";
@@ -479,6 +480,7 @@ export default function NodeInspector(props: {
             select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
         )}
         {contentFields.map(renderField)}
+        <CardFilterFields key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
           gap={node.props?.labelIconGap ?? ""} size={node.props?.labelIconSize ?? ""} button={node.type === "button"}

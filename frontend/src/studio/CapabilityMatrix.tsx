@@ -39,6 +39,8 @@ export function capabilityLabel(feature: string, text: (message: Message) => str
   if (feature === "site.scrollbar") return locale === "fr" ? "Barre de défilement du site" : "Website scrollbar";
   if (feature === "element.richListItem") return locale === "fr" ? "Éléments de liste enrichis" : "Rich list items";
   if (feature === "element.visitorList") return locale === "fr" ? "Outils de liste pour les visiteurs" : "Visitor list tools";
+  if (feature === "container.filter") return locale === "fr" ? "Filtre par étiquette" : "Filter by label";
+  if (feature === "node.common.filterLabels") return locale === "fr" ? "Étiquettes de filtre" : "Filter labels";
   if (features[feature]) return text(features[feature]);
   const [group, key] = feature.split(".", 2);
   if (feature === "node.common.anchor") return caption("Anchor");

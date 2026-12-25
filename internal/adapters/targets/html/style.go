@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -262,6 +263,9 @@ body > :not(.skip-link) + *,
 }
 `)
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
+	if d.FiltersCards() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, cardfilter.CSS)
+	}
 	if d.StacksOnTablets() {
 		fmt.Fprintf(&b, "@layer %s {%s}\n", layerBase, stylecss.TabletColumnsCSS)
 	}

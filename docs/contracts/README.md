@@ -60,6 +60,13 @@ older builds then reject the project rather than drop the setting.
 - *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
   between top-level items.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
+- *Filter by label.* A `group` with `filterCards: "true"` gives visitors one
+  button per label of its direct children, plus a first button (`filterAll`,
+  or the page language's word). Any node may carry `filterLabels`: up to 8
+  plain labels of 40 characters, separated by commas. Buttons need two
+  different labels. Labels travel as class names; the generated script draws
+  the buttons, so without it everything stays visible, and an element without
+  a label is never hidden.
 - *Regions.* `tokens.regionGap` is the space between header, page and footer.
 - *Icons.* Names added after the first 22 (`firstIcons` in `icons.go`).
 - *Gradients.* `gradientType` (`linear`, `radial`), a middle colour

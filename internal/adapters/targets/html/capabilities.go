@@ -14,6 +14,7 @@ func capabilities() []ports.Capability {
 		{Feature: "element.listColumns", Support: ports.CapabilityNative},
 		{Feature: "element.inlineList", Support: ports.CapabilityNative},
 		{Feature: "container.grid", Support: ports.CapabilityNative},
+		{Feature: "container.filter", Support: ports.CapabilityNative, Note: "Every element stays visible without JavaScript. The filter buttons run locally on published pages."},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNative},
 		{Feature: "section.gallery", Support: ports.CapabilityNative},
 		{Feature: "site.language", Support: ports.CapabilityNative},

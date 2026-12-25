@@ -14,6 +14,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
@@ -110,6 +111,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasGallery && !src.Preview {
 			files[path.Join(root, galleryScript)] = []byte(galleryJS)
 		}
+		if r.hasCardFilter {
+			files[path.Join(root, cardfilter.Script)] = []byte(cardfilter.JS)
+		}
 		if r.hasVisitorList {
 			files[path.Join(root, visitorlist.Script)] = []byte(visitorlist.JS)
 			files[path.Join(root, visitorlist.Style)] = []byte(visitorlist.CSS)
@@ -166,6 +170,7 @@ type renderer struct {
 	hasConsent        bool
 	hasGallery        bool
 	hasVisitorList    bool
+	hasCardFilter     bool
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
 	menuSection       int            // the top-level menu item being written
@@ -219,6 +224,7 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.hasConsent = false
 	r.hasGallery = false
 	r.hasVisitorList = false
+	r.hasCardFilter = false
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
@@ -283,6 +289,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasGallery && !r.src.Preview {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), galleryScript)
+	}
+	if r.hasCardFilter {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), cardfilter.Script)
 	}
 	if r.hasVisitorList {
 		r.w("<link rel=\"stylesheet\" href=\"%s%s\">\n", r.rel(), visitorlist.Style)
@@ -522,6 +531,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			}
 		}
 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
+		if n.FiltersCards() {
+			r.cardFilter(n)
+		}
 		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
 			placed := false
 			for i, child := range n.Children {

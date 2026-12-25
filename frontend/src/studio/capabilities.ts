@@ -25,7 +25,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
   const styles = (props: DNode["props"]) => {
     for (const [key, value] of Object.entries(props ?? {})) {
       if (!configured(value)) continue;
-      if (key === "anchor") result.add("node.common.anchor");
+      if (key === "anchor" || key === "filterLabels") result.add("node.common." + key);
       result.add("style." + key.split("@")[0]);
     }
   };
@@ -41,6 +41,7 @@ export function authoredFeatures(doc: Doc): Set<string> {
       result.add("element.visitorList");
     }
     if (gridSizeOf(node)) result.add("container.grid");
+    if (node.type === "group" && node.props?.filterCards) result.add("container.filter");
     if ((node.type === "separator" && node.props?.dividerKind) || (node.type === "spacer" && node.props?.dividerSpecimen === "true")) {
       result.add("element.dividerGallery");
     }

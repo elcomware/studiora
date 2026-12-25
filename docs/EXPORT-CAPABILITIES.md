@@ -6,6 +6,7 @@ Generated from the application registry. This describes the destination export, 
 
 | Feature | WordPress | Static HTML | WooCommerce | Drupal |
 | --- | --- | --- | --- | --- |
+| `container.filter` | emulated | native | emulated | none |
 | `container.grid` | emulated | native | emulated | none |
 | `element.dividerGallery` | emulated | native | emulated | none |
 | `element.inlineList` | emulated | native | emulated | none |
@@ -19,6 +20,7 @@ Generated from the application registry. This describes the destination export, 
 | `node.column` | native | native | native | none |
 | `node.columns` | native | native | native | none |
 | `node.common.anchor` | emulated | native | emulated | none |
+| `node.common.filterLabels` | emulated | native | emulated | none |
 | `node.contact-form` | companion (Studiora Contact) [≥6.6] | none | companion (Studiora Contact) [≥6.6] | none |
 | `node.content` | emulated | native | emulated | none |
 | `node.copyright` | emulated | native | emulated | none |

@@ -113,7 +113,8 @@ var containerWidthValues = []string{"", "content", "wide", "full"}
 
 // Vocabulary is the complete set of node types in schema 1.
 var Vocabulary = map[NodeType]Spec{
-	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "galleryColumns", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns"}, Allowed: map[string][]string{
+	NodeGroup: {Container: true, Props: []string{"tag", "layout", "justify", "gap", "alignItems", "containerWidth", "imageTextLayout", "imageTextRole", "imageTextShare", "imageTextTreatment", "imageTextOpacity", "imageTextSide", "imageTextFocal", "imageTextBleed", "imageTextSequence", "sectionCategory", "sectionFrame", "sectionSlot", "faqMode", "pricingData", "galleryLayout", "galleryColumns", "gridColumns", "gridRows", "gridMinCardWidth", "gridCell", "gridColumnSpan", "gridRowSpan", "gridFollowParentColumns", "filterCards", "filterAll"}, Allowed: map[string][]string{
+		"filterCards":             {"", "true"},
 		"imageTextLayout":         imageTextLayouts,
 		"imageTextTreatment":      imageTextBehindOptions["imageTextTreatment"],
 		"imageTextOpacity":        imageTextBehindOptions["imageTextOpacity"],
@@ -245,7 +246,7 @@ var PostTemplates = []string{"single", "archive"}
 
 // CommonProps are content properties every node accepts (S6b): anchor
 // gives the element an id that links ("#anchor", a menu item) jump to.
-var CommonProps = []string{"anchor"}
+var CommonProps = []string{"anchor", "filterLabels"}
 
 // SocialServices are the profiles a social-link may point to. "link" is
 // any other site; "mail" takes a mailto: address.

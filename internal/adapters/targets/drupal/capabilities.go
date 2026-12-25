@@ -13,6 +13,7 @@ const listColumnsOmissionNote = "The Drupal theme does not install this authored
 
 const listInlineOmissionNote = "The Drupal theme does not install this authored list or its inline separators."
 
+const cardFilterOmissionNote = "The Drupal theme does not install this authored group, its elements or their filter buttons."
 const gridOmissionNote = "The Drupal theme does not install this authored grid or the content in its cells."
 
 const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
@@ -30,6 +31,7 @@ func capabilities() []ports.Capability {
 		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},
 		{Feature: "element.listColumns", Support: ports.CapabilityNone, Note: listColumnsOmissionNote},
 		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},
+		{Feature: "container.filter", Support: ports.CapabilityNone, Note: cardFilterOmissionNote},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNone, Note: dividerOmissionNote},
 		{Feature: "section.gallery", Support: ports.CapabilityNone, Note: galleryOmissionNote},
 		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors will see the language configured in Drupal. Set the site's language in Drupal after installing the theme."},

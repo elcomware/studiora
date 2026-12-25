@@ -21,7 +21,7 @@ func propsNeedAuthoringControls(props map[string]string) bool {
 }
 
 func (n Node) usesAuthoringControls() bool {
-	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) ||
+	if propsNeedAuthoringControls(n.Props) || richUsesWordStyles(n.Prop("rich")) || n.Prop("filterLabels") != "" ||
 		n.Prop("labelIconGap") != "" || n.Prop("labelIconSize") != "" || newIcon(n.Prop("labelIcon")) || newIcon(n.Prop("dividerIcon")) || n.Type == NodeIcon && newIcon(n.Prop("name")) {
 		return true
 	}
@@ -31,7 +31,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeColumns:
 		return n.StacksOnTablets()
 	case NodeGroup:
-		return n.Prop("galleryColumns") != ""
+		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != ""
 	case NodeMenu:
 		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeSlideshow:
@@ -104,6 +104,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 			}
 		}
 	}
+	v.cardFilter(path, n)
 	if v.doc.Schema < AuthoringControlsSchemaVersion && n.usesAuthoringControls() {
 		v.add(path, "these controls require schema %d", AuthoringControlsSchemaVersion)
 	}
