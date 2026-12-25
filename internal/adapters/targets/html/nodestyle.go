@@ -41,6 +41,7 @@ func nodeRules(b *strings.Builder, d *design.Document, preview bool) {
 		}
 		o.NodeRules(b, d.Tokens, r.Node, sel, item)
 		stylecss.AuthoredGutterRules(b, sel, r.Node)
+		o.BackgroundRoomRules(b, d.Tokens, sel, r.Node)
 	}
 }
 
