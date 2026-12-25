@@ -55,13 +55,43 @@ function Invoke-Control($Control) {
   $invoke.Invoke()
 }
 
+function Read-Text($Control) {
+  $pattern = $null
+  if ($Control.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
+    return $pattern.Current.Value
+  }
+  if ($Control.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) {
+    return $pattern.DocumentRange.GetText(-1).Trim()
+  }
+  throw 'Installed WebView2 editor exposes no readable value or text pattern'
+}
+
 function Enter-Text($App, $Control, [string] $Value) {
-  if (!$keyboard.AppActivate($App.Id)) { throw 'No interactive Windows desktop for native keyboard input' }
-  $Control.SetFocus()
-  # WebView2 moves focus asynchronously. Keys sent earlier go elsewhere.
-  $null = Wait-Until 'keyboard focus in the field' { $Control.Current.HasKeyboardFocus } 10
-  $keyboard.SendKeys('^a')
-  $keyboard.SendKeys($Value, $true)
+  $before = Read-Text $Control
+  for ($try = 1; $try -le 3; $try++) {
+    if (!$keyboard.AppActivate($App.Id)) { throw 'No interactive Windows desktop for native keyboard input' }
+    $Control.SetFocus()
+    # WebView2 moves focus asynchronously, and activating the window can move it
+    # once more. Keys sent before it settles go elsewhere.
+    $null = Wait-Until 'settled keyboard focus in the field' {
+      if (!$Control.Current.HasKeyboardFocus) { return $false }
+      Start-Sleep -Milliseconds 400
+      $Control.Current.HasKeyboardFocus
+    } 10
+    $keyboard.SendKeys('^a')
+    $keyboard.SendKeys($Value, $true)
+    $deadline = [DateTime]::UtcNow.AddSeconds(6)
+    do {
+      $seen = Read-Text $Control
+      if ($seen -ceq $Value) { return }
+      Start-Sleep -Milliseconds 200
+    } while ([DateTime]::UtcNow -lt $deadline)
+    # Only keys that never reached the field are worth sending again. Part of
+    # the text would mean Studiora lost some of it.
+    if ($seen -cne $before) { break }
+    Write-Output "No key reached the field on try $try."
+  }
+  throw "Typed '$Value' but the field holds '$seen'"
 }
 
 function Save-Screen([string] $Name) {
@@ -73,17 +103,6 @@ function Save-Screen([string] $Name) {
   $graphics.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
   $picture.Save((Join-Path $Screens "$Name.png"))
   $graphics.Dispose(); $picture.Dispose()
-}
-
-function Read-Text($Control) {
-  $pattern = $null
-  if ($Control.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
-    return $pattern.Current.Value
-  }
-  if ($Control.TryGetCurrentPattern([System.Windows.Automation.TextPattern]::Pattern, [ref]$pattern)) {
-    return $pattern.DocumentRange.GetText(-1).Trim()
-  }
-  throw 'Installed WebView2 editor exposes no readable value or text pattern'
 }
 
 function Open-Studiora($App) {
