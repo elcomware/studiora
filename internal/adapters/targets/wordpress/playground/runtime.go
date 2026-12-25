@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -131,6 +130,7 @@ type Runtime struct {
 	// mounted into every site. Empty skips it.
 	CompanionDir string
 
+	nodeDirs       func() []string // default thisHost().nodeDirs
 	mu             sync.Mutex
 	sites          map[string]*site
 	prepared       map[previewCacheKey]bool
@@ -146,6 +146,11 @@ type site struct {
 var _ ports.SiteRuntime = (*Runtime)(nil)
 
 func (r *Runtime) defaults() {
+	if r.nodeDirs == nil {
+		r.nodeDirs = thisHost().nodeDirs
+	}
+	// A caller that names its own commands gets exactly those.
+	search := r.Npx == "" && r.Node == ""
 	if r.Npx == "" {
 		r.Npx = "npx"
 	}
@@ -165,22 +170,40 @@ func (r *Runtime) defaults() {
 		r.Ready = httpReady
 	}
 	if r.NodeVersion == nil {
-		r.NodeVersion = func(ctx context.Context) (string, error) {
-			out, err := exec.CommandContext(ctx, r.Node, "--version").Output()
+		version := func(ctx context.Context, node string) (string, error) {
+			// A broken shim must not hold up the search.
+			ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+			defer cancel()
+			out, err := toolCommand(ctx, node, "--version").Output()
 			return strings.TrimSpace(string(out)), err
+		}
+		r.NodeVersion = func(ctx context.Context) (string, error) {
+			if !search {
+				return version(ctx, r.Node)
+			}
+			out, node, npx, err := findNode(ctx, r.nodeDirs(), version)
+			r.mu.Lock()
+			r.Node, r.Npx = node, npx
+			r.mu.Unlock()
+			return out, err
 		}
 	}
 	if r.sites == nil {
 		r.sites = map[string]*site{}
 	}
 	if r.Docker == "" {
-		r.Docker = "docker"
+		r.Docker = findDocker(thisHost().dockerDirs())
 	}
 	if r.Image == "" {
 		r.Image = DefaultImage
 	}
 	if r.DockerCheck == nil {
-		r.DockerCheck = func(ctx context.Context) error { return dockerAvailable(ctx, r.Docker) }
+		r.DockerCheck = func(ctx context.Context) error {
+			if !thisHost().dockerRuns() {
+				return errDockerPaths
+			}
+			return dockerAvailable(ctx, r.Docker)
+		}
 	}
 }
 
@@ -218,7 +241,7 @@ func (r *Runtime) Preflight(ctx context.Context, spec ports.SiteSpec) (ports.Liv
 		if forced != EngineDocker {
 			tools = append(tools, fmt.Sprintf("Node.js %d.%d.%d+", MinNode[0], MinNode[1], MinNode[2]))
 		}
-		if forced != EngineNode {
+		if forced != EngineNode && thisHost().dockerRuns() {
 			tools = append(tools, "Docker")
 		}
 		return ports.LivePreparation{}, &ports.LiveProblem{Code: ports.LiveRuntimeRequired, Err: err, Tools: tools}

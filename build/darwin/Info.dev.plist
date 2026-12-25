@@ -1,10 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
     <dict>
         <key>CFBundlePackageType</key>
             <string>APPL</string>
         <key>CFBundleName</key>
-            <string>My Product</string>
+            <string>Studiora</string>
+        <key>CFBundleDisplayName</key>
+            <string>Studiora</string>
         <key>CFBundleExecutable</key>
             <string>studiora</string>
         <key>CFBundleIdentifier</key>
@@ -12,7 +15,7 @@
         <key>CFBundleVersion</key>
             <string>0.1.1</string>
         <key>CFBundleGetInfoString</key>
-            <string>This is a comment</string>
+            <string>Studiora website builder</string>
         <key>CFBundleShortVersionString</key>
             <string>0.1.1</string>
         <key>CFBundleIconFile</key>
@@ -22,7 +25,7 @@
         <key>LSMinimumSystemVersion</key>
             <string>12.0.0</string>
         <key>NSHighResolutionCapable</key>
-            <string>true</string>
+            <true/>
         <key>NSHumanReadableCopyright</key>
             <string>© 2026, Elcomware Inc.</string>
         <key>NSAppTransportSecurity</key>

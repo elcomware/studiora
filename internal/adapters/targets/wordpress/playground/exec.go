@@ -1,6 +1,7 @@
 package playground
 
 import (
+	"context"
 	"io"
 	"os/exec"
 	"time"
@@ -15,7 +16,7 @@ type execProcess struct {
 }
 
 func execLauncher(name string, args []string, dir string, log io.Writer) (Process, error) {
-	cmd := exec.Command(name, args...)
+	cmd := toolCommand(context.Background(), name, args...)
 	cmd.Dir = dir
 	cmd.Stdout = log
 	cmd.Stderr = log
