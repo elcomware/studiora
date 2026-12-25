@@ -23,8 +23,8 @@
     "wideWidth": "1200px",
     "base": { "background": "base", "text": "contrast", "font": "body", "headingFont": "heading", "lineHeight": "1.6" },
     "elements": {
-      "h1": { "fontWeight": "400", "fontSize": "huge", "fontSize@tablet": "3.5rem", "lineHeight": "1.08", "letterSpacing": "-0.02em" },
-      "h2": { "fontWeight": "400", "fontSize": "large", "lineHeight": "1.25", "letterSpacing": "-0.015em" },
+      "h1": { "fontSize": "huge", "fontSize@tablet": "3.5rem", "lineHeight": "1.08", "letterSpacing": "-0.02em" },
+      "h2": { "fontSize": "large", "lineHeight": "1.25", "letterSpacing": "-0.015em" },
       "button": { "background": "contrast", "color": "base", "borderWidth": "0px", "borderRadius": "4px", "padding": "0.75rem 1.25rem", "fontWeight": "600" },
       "button:hover": { "background": "accent", "color": "base" },
       "button-outline": { "color": "contrast", "borderColor": "contrast", "borderRadius": "4px", "padding": "0.75rem 1.25rem", "fontWeight": "600" },
