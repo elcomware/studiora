@@ -145,6 +145,8 @@ test("resizes Pages and Structure by pointer or keyboard without editing the pro
   await expect.poll(gapUnderToolbar).toBeLessThanOrEqual(8);
   await toolbar.getByRole("button").focus();
   await page.keyboard.press("Tab");
+  await expect(toolbar.getByRole("combobox", { name: "Filter by type" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(splitter).toBeFocused();
   await page.mouse.move(4, 4);
   at = (await splitter.boundingBox())!;
