@@ -1,43 +1,50 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 
-test("adds tabs, writes in them on the page and arranges them", async ({ page }) => {
-  await page.goto("/");
-  await createProject(page, "Tabs");
-  await page.getByRole("tab", { name: "Components", exact: true }).click();
-  await page.getByRole("button", { name: "Add Tabs", exact: true }).click();
-  const canvas = page.frameLocator("iframe").first();
-  const inspector = page.locator(".inspector");
-  const labels = canvas.locator(".studiora-tab-label");
-  const panels = canvas.locator(".studiora-tab");
-  await expect(labels).toHaveText(["First tab", "Second tab", "Third tab"]);
-  await inspector.getByLabel("Name of tab 1", { exact: true }).fill("Rooms");
-  await inspector.getByRole("button", { name: "Move Third tab earlier" }).click();
-  await expect(labels).toHaveText(["Rooms", "Third tab", "Second tab"]);
-  await inspector.getByRole("button", { name: "Add tab", exact: true }).click();
-  await inspector.getByRole("button", { name: "Remove New tab" }).click();
-  await inspector.getByRole("button", { name: "Remove tab", exact: true }).click();
-  await expect(labels).toHaveCount(3);
-  await inspector.getByLabel("Open first", { exact: true }).selectOption({ label: "Third tab" });
-  await expect(labels.nth(1)).toHaveAttribute("aria-selected", "true");
+// WebKit's window sends no events from the canvas, so clicks take another way in.
+for (const [engine, userAgent] of [
+  ["Chromium", undefined],
+  ["WebKit", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15"],
+] as const) test.describe(engine, () => {
+  test.use(userAgent ? { userAgent } : {});
+  test("adds tabs, writes in them on the page and arranges them", async ({ page }) => {
+    await page.goto("/");
+    await createProject(page, `Tabs ${engine}`);
+    await page.getByRole("tab", { name: "Components", exact: true }).click();
+    await page.getByRole("button", { name: "Add Tabs", exact: true }).click();
+    const canvas = page.frameLocator("iframe").first();
+    const inspector = page.locator(".inspector");
+    const labels = canvas.locator(".studiora-tab-label");
+    const panels = canvas.locator(".studiora-tab");
+    await expect(labels).toHaveText(["First tab", "Second tab", "Third tab"]);
+    await inspector.getByLabel("Name of tab 1", { exact: true }).fill("Rooms");
+    await inspector.getByRole("button", { name: "Move Third tab earlier" }).click();
+    await expect(labels).toHaveText(["Rooms", "Third tab", "Second tab"]);
+    await inspector.getByRole("button", { name: "Add tab", exact: true }).click();
+    await inspector.getByRole("button", { name: "Remove New tab" }).click();
+    await inspector.getByRole("button", { name: "Remove tab", exact: true }).click();
+    await expect(labels).toHaveCount(3);
+    await inspector.getByLabel("Open first", { exact: true }).selectOption({ label: "Third tab" });
+    await expect(labels.nth(1)).toHaveAttribute("aria-selected", "true");
 
-  // Clicking a tab opens it; clicking again writes its name.
-  await labels.nth(2).click();
-  await expect(panels.nth(2)).toBeVisible();
-  await expect(panels.nth(1)).toBeHidden();
-  await labels.nth(2).click();
-  await page.keyboard.press("Control+a");
-  await page.keyboard.type("Prices");
-  await page.keyboard.press("Enter");
-  await expect(labels.nth(2)).toHaveText("Prices");
-  await expect(inspector.getByRole("textbox", { name: "Tab name", exact: true })).toHaveValue("Prices");
+    // Clicking a tab opens it; clicking again writes its name.
+    await labels.nth(2).click();
+    await expect(panels.nth(2)).toBeVisible();
+    await expect(panels.nth(1)).toBeHidden();
+    await labels.nth(2).click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("Prices");
+    await page.keyboard.press("Enter");
+    await expect(labels.nth(2)).toHaveText("Prices");
+    await expect(inspector.getByRole("textbox", { name: "Tab name", exact: true })).toHaveValue("Prices");
 
-  // The tab stays open while the person works in it, and elsewhere.
-  await panels.nth(2).locator("p").click();
-  await expect(panels.nth(2)).toBeVisible();
-  await canvas.locator("h1").first().click();
-  await expect(panels.nth(2)).toBeVisible();
-  await expect(page.getByText("All changes saved")).toBeVisible();
+    // The tab stays open while the person works in it, and elsewhere.
+    await panels.nth(2).locator("p").click();
+    await expect(panels.nth(2)).toBeVisible();
+    await canvas.locator("h1").first().click();
+    await expect(panels.nth(2)).toBeVisible();
+    await expect(page.getByText("All changes saved")).toBeVisible();
+  });
 });
 
 test("works as tabs for visitors, by keyboard, by link and in Arabic", async ({ page }) => {
