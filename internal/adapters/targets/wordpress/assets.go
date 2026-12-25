@@ -196,11 +196,12 @@ type themeFeatures struct {
 	Videos         themeVideos
 	ImageHooks     string
 	PhoneScroll    bool
+	Downloads      bool
 	MenuActive     string // marks the current page in menus (menu_active.go)
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -259,6 +260,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	b.WriteString(f.ImageHooks)
 	if f.PhoneScroll {
 		b.WriteString(phoneColumnsPHP)
+	}
+	if f.Downloads {
+		b.WriteString(downloadButtonPHP)
 	}
 	if f.MenuActive != "" {
 		b.WriteString(f.MenuActive)

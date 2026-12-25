@@ -142,3 +142,9 @@ func TestArrowWordsMatchTheScript(t *testing.T) {
 		}
 	}
 }
+
+func TestSeeThroughWordsKeepTheirTextSize(t *testing.T) {
+	if !strings.Contains(CSS, ".arrows-clear:not(.arrows-words) { --arrow-glyph: 2rem; }") {
+		t.Error("the size of a lone arrow would also enlarge Previous and Next")
+	}
+}

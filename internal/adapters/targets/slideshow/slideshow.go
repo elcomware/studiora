@@ -173,7 +173,7 @@ const CSS = `:where(.studiora-slideshow) { --slides: 1; --slide-gap: 0px; }
 :root .studiora-slideshow > .slideshow-count { position: absolute; inset-inline: .75rem; top: var(--selector-top); bottom: var(--selector-bottom); z-index: 2; display: flex; justify-content: var(--selector-justify); margin: 0; pointer-events: none; font-size: .875rem; line-height: 1; font-variant-numeric: tabular-nums; }
 :root .studiora-slideshow > .slideshow-count > span { padding: .4em .7em; border-radius: 1em; background: var(--arrow-bg); color: var(--arrow-ink); }
 :root .studiora-slideshow.indicators-at-below > .slideshow-count > span { background: transparent; color: inherit; }
-:root .studiora-slideshow.arrows-clear { --arrow-glyph: 2rem; }
+:root .studiora-slideshow.arrows-clear:not(.arrows-words) { --arrow-glyph: 2rem; }
 :root .studiora-slideshow.arrows-clear .slideshow-arrow { --arrow-bg: transparent; --arrow-ink: #151515; }
 :root .studiora-slideshow.arrows-clear.navigation-light .slideshow-arrow { --arrow-ink: #fff; }
 :root .slideshow-arrow[aria-disabled="true"] { opacity: .4; cursor: default; }

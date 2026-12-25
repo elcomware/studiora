@@ -5,12 +5,15 @@ import (
 	"errors"
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 const MaxDownloadSelectionBytes = 12 * 1024
 const MaxDownloadSelectionFiles = 32
 
 var ErrDownloadSelection = errors.New("invalid download selection")
+var ErrDownloadLabels = errors.New("invalid download labels")
 var downloadFilename = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}\.(png|jpe?g|pdf)$`)
 
 // DownloadFilename identifies only canonical flat storage keys. It's not a
@@ -47,10 +50,65 @@ func ParseDownloadSelection(raw string) ([]string, error) {
 
 // DownloadSelection never treats a property on an unrelated node as an export choice.
 func (n Node) DownloadSelection() ([]string, error) {
-	if n.Type != NodeDownloadList {
+	switch n.Type {
+	case NodeDownloadList:
+		return ParseDownloadSelection(n.Prop("downloadSelection"))
+	case NodeButton:
+		name := n.Prop("download")
+		if name == "" {
+			return nil, nil
+		}
+		if !DownloadFilename(name) {
+			return nil, ErrDownloadSelection
+		}
+		return []string{name}, nil
+	}
+	return nil, nil
+}
+
+// DownloadButton returns the managed file a button links to, and whether the
+// visitor's browser opens it in a new tab instead of saving it.
+func (n Node) DownloadButton() (name string, opens bool) {
+	if n.Type != NodeButton {
+		return "", false
+	}
+	return n.Prop("download"), n.Prop("downloadOpen") == "true"
+}
+
+// SavesDownload reports a button whose file is saved, not opened.
+func (n Node) SavesDownload() bool {
+	name, opens := n.DownloadButton()
+	return name != "" && !opens
+}
+
+const maxDownloadLabel = 200
+
+// DownloadLabels returns the words that stand in for file names in a list of
+// downloads. A file without its own words keeps its name.
+func (n Node) DownloadLabels() (map[string]string, error) {
+	raw := strings.TrimSpace(n.Prop("downloadLabels"))
+	if n.Type != NodeDownloadList || raw == "" {
 		return nil, nil
 	}
-	return ParseDownloadSelection(n.Prop("downloadSelection"))
+	var labels map[string]string
+	if len(raw) > 2*MaxDownloadSelectionBytes || !strings.HasPrefix(raw, "{") || json.Unmarshal([]byte(raw), &labels) != nil || len(labels) > MaxDownloadSelectionFiles {
+		return nil, ErrDownloadLabels
+	}
+	for name, label := range labels {
+		if !DownloadFilename(name) || strings.TrimSpace(label) == "" || utf8.RuneCountInString(label) > maxDownloadLabel ||
+			strings.ContainsFunc(label, unicode.IsControl) {
+			return nil, ErrDownloadLabels
+		}
+	}
+	return labels, nil
+}
+
+// DownloadLabel is what visitors read for one file of a download list.
+func (n Node) DownloadLabel(name string) string {
+	if labels, _ := n.DownloadLabels(); labels[name] != "" {
+		return labels[name]
+	}
+	return name
 }
 
 func (n Node) needsPDFDownloadSchema() bool {
@@ -66,10 +124,18 @@ func (n Node) needsPDFDownloadSchema() bool {
 	return false
 }
 
+// UsesDownloadLists reports a design that offers managed files, in a list or
+// from a button.
 func (d Document) UsesDownloadLists() bool {
 	return d.Schema >= DownloadListSchemaVersion && d.anyDesignNode(func(n Node) bool {
-		return n.Type == NodeDownloadList
+		name, _ := n.DownloadButton()
+		return n.Type == NodeDownloadList || name != ""
 	}, false)
+}
+
+// ListsDownloads reports whether any page shows a list of project files.
+func (d Document) ListsDownloads() bool {
+	return d.anyDesignNode(func(n Node) bool { return n.Type == NodeDownloadList }, false)
 }
 
 // SelectedStarterDownloadNames observes authored selections, including draft

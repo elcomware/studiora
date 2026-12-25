@@ -312,12 +312,14 @@ export function setProp(doc: Doc, path: string, key: string, value: string): Doc
     else {
       props[key] = value;
       // The button always links to one destination.
-      if (node.type === "button" && key === "page") delete props.url;
-      if (node.type === "button" && key === "url") delete props.page;
+      if (node.type === "button") for (const other of buttonLinks) if (other !== key && buttonLinks.includes(key)) delete props[other];
     }
+    if (node.type === "button" && !props.download) delete props.downloadOpen;
     return { ...node, props };
   });
 }
+
+const buttonLinks = ["page", "url", "download"];
 
 export const MAX_LIST_LEVELS = 6;
 
@@ -1653,6 +1655,7 @@ export const specs: Spec[] = [
       { key: "text", label: "Label", kind: "text", required: true },
       { key: "page", label: "Links to page", kind: "page" },
       { key: "url", label: "…or URL", kind: "url" },
+      { key: "download", label: "…or download", kind: "text" },
       { key: "style", label: "Style", kind: "select", options: opts("", "fill:Filled", "outline:Outline", "text:Text link") },
     ],
     make: () => ({ type: "button", props: { text: "Learn more", url: "#" } }),

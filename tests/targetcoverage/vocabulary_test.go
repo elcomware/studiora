@@ -140,7 +140,7 @@ func vocabularySamples() map[design.NodeType]vocabularySample {
 		design.NodeDownloadList: {
 			design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["vocabulary-map.png"]`}},
 			[]string{`<ul class="studiora-download-list"`, `href="downloads/vocabulary-map.png" download`, "PNG"},
-			[]string{"<!-- wp:list -->", "<!-- wp:list-item -->", `download="vocabulary-map.png"`, "PNG"},
+			[]string{`<!-- wp:list {"className":"studiora-download-list"} -->`, "<!-- wp:list-item -->", `download="vocabulary-map.png"`, "PNG"},
 		},
 		design.NodeList: {
 			design.Node{Type: design.NodeList, Props: map[string]string{"ordered": "true", "start": "7"}, Children: []design.Node{item}},

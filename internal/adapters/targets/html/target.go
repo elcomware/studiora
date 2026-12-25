@@ -648,6 +648,11 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if s := n.Prop("style"); s != "" {
 			style = s
 		}
+		if name, opens := n.DownloadButton(); name != "" {
+			var behaviour string
+			href, behaviour = r.downloadLink(name, opens)
+			m += behaviour
+		}
 		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
 		ref := n.Prop("src")

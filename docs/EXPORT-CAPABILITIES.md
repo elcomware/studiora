@@ -147,6 +147,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.textAlign` | emulated | native | emulated | none |
 | `style.textDecoration` | emulated | native | emulated | none |
 | `style.textTransform` | emulated | native | emulated | none |
+| `style.textWrap` | emulated | native | emulated | none |
 | `style.texture` | emulated | native | emulated | none |
 | `style.textureOpacity` | emulated | native | emulated | none |
 | `style.textureTone` | emulated | native | emulated | none |

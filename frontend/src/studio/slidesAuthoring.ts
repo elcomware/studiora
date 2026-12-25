@@ -24,15 +24,20 @@ export function setSlideshowHeight(doc: Doc, show: string, key: string, value: s
   return next;
 }
 
+const slideFrame = /^(?:minHeight|textAlign|padding(?:Top|Right|Bottom|Left|X|Y)?)(?:@|$)/;
+
 export function editSlide(doc: Doc, show: string, snapshot: DNode, index: number, action: SlideEdit) {
   const owner = getNode(doc, show);
   if (owner !== snapshot || owner.type !== "slideshow") return null;
   const count = owner.children?.length ?? 0;
   const valid = Number.isInteger(index) && index >= 0 && index < count;
   if (action === "add") {
-    // A new slide is as tall as its neighbour, so the slideshow keeps its height.
-    const heights = Object.entries(owner.children?.[valid ? index : 0]?.props ?? {}).filter(([key]) => key.split("@")[0] === "minHeight");
-    return insert(doc, show, { type: "slide", props: heights.length ? Object.fromEntries(heights) : { minHeight: "50vh" } }, valid ? index + 1 : undefined);
+    // A new slide is as tall as its neighbour, so the slideshow keeps its
+    // height, and its words start where the neighbour's do.
+    const look = Object.entries(owner.children?.[valid ? index : 0]?.props ?? {}).filter(([key]) => slideFrame.test(key));
+    const props = Object.fromEntries(look);
+    if (!look.some(([key]) => key.startsWith("minHeight"))) props.minHeight = "50vh";
+    return insert(doc, show, { type: "slide", props }, valid ? index + 1 : undefined);
   }
   const path = show + "/" + index;
   if (!valid || getNode(doc, path)?.type !== "slide") return null;

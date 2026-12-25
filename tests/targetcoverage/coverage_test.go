@@ -99,6 +99,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"letterSpacing":            {"2px", "letter-spacing: 2px"},
 		"borderSides":              {"bottom", "border-width: 0 0 1px 0"},
 		"textDecoration":           {"underline", "text-decoration: underline"},
+		"textWrap":                 {"balance", "text-wrap: balance"},
 		"textTransform":            {"uppercase", "text-transform: uppercase"},
 		"textAlign":                {"right", "text-align: right"},
 		"position":                 {"relative", "position: relative"},
@@ -183,7 +184,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
-					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || design.SlideshowStyleProp(field) ||
+					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || field == "textWrap" || design.SlideshowStyleProp(field) ||
 						field == "backgroundWidth" || field == "backgroundRepeat" || field == "backgroundInset" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
 						*src.Design = src.Design.ForWrite()
 					}

@@ -111,6 +111,7 @@ export const styleSections: {
       { key: "letterSpacing", label: "Letter spacing", kind: "length" },
       { key: "textTransform", label: "Case", kind: "enum", values: ["none", "uppercase", "lowercase", "capitalize"] },
       { key: "textDecoration", label: "Underline", kind: "enum", values: ["none", "underline"] },
+      { key: "textWrap", label: "Line lengths", kind: "enum", values: ["wrap", "balance"] },
       { key: "textAlign", label: "Alignment", kind: "enum", values: ["left", "center", "right"] },
     ],
   },

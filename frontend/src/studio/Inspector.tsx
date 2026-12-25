@@ -5,6 +5,7 @@ import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
 import { CardFilterFields } from "./CardFilterFields";
+import { DownloadButtonField, DownloadListFields } from "./DownloadFields";
 import { allowsInlineList } from "./listLayout";
 import { applyListItemDetails } from "./listItemDetailsEdit";
 import { InlineListField } from "./InlineListField";
@@ -68,7 +69,6 @@ import { inlineTextTypes } from "./TextWriting";
 
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
-const DownloadPicker = lazy(() => import("./DownloadPicker"));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
 const containerWidthCopy = {
@@ -119,7 +119,6 @@ export default function NodeInspector(props: {
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
-  const [downloadRequest, setDownloadRequest] = useState<{ raw: string; names: string[] }>();
   const [detailsRequest, setDetailsRequest] = useState<{ path: string; snapshot: DNode }>();
   const [visitors, setVisitors] = useState<{ path: string; snapshot: DNode }>();
   if (!node || !p) return <p className="muted">{text("inspector.missing")}</p>;
@@ -220,6 +219,8 @@ export default function NodeInspector(props: {
       if (!latest || !sameNode(getNode(latest, path), node)) return;
       props.onChange(setProp(setProp(latest, path, "page", page), path, "pageAnchor", anchor));
     }} />
+  ) : node.type === "button" && f.key === "download" ? (
+    <DownloadButtonField key={`${path}:download`} label={caption(f.label)} dir={props.projectDir} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
   ) : f.key === "captionTone" ? (() => {
     const tone = node.props?.captionTone ?? "";
     const fixed = node.props?.captionFixedBackground ?? "";
@@ -504,18 +505,8 @@ export default function NodeInspector(props: {
         {node.type === "published-page-list" && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
           <PublishedPageListFields node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />
         </Suspense>}
-        {node.type === "download-list" && <div className="field compact">
-          <p className="muted small">{caption("Choose which project files appear in this list.")}</p>
-          <button type="button" onClick={() => {
-            const raw = node.props?.downloadSelection ?? "";
-            let names: string[] = [];
-            try {
-              const saved = JSON.parse(raw || "[]");
-              if (Array.isArray(saved)) names = saved.filter((name): name is string => typeof name === "string");
-            } catch { /* The backend only saves arrays; let the author repair legacy/invalid local state. */ }
-            setDownloadRequest({ raw, names });
-          }}><Icon name="export" size={15} /> {caption("Choose downloads")}</button>
-        </div>}
+        {node.type === "download-list" && <DownloadListFields key={`${path}:downloads`} dir={props.projectDir} node={node} path={path} latest={props.latestDoc} onChange={props.onChange} />}
+        {node.type === "slideshow" && <p className="muted small">{text("studio.slideshowElsewhere")}</p>}
         {resourceMenu && <p className="muted small">{caption("Resource links follow the selected menu.")}</p>}
         {(node.type === "list" || node.type === "list-item" && parent?.type === "list") && (
           <div className="field compact"><button type="button" className="btn small" aria-haspopup="dialog" onClick={() => setVisitors({path, snapshot:node})}>
@@ -566,17 +557,6 @@ export default function NodeInspector(props: {
             if (!next) return false;
             setDetailsRequest(undefined);
             if (next !== latest) props.onChange(next, path);
-            return true;
-          }} />
-      </Suspense>}
-      {downloadRequest && <Suspense fallback={<p className="muted small" role="status">{text("project.loading")}</p>}>
-        <DownloadPicker dir={props.projectDir} initial={downloadRequest.names} onClose={() => setDownloadRequest(undefined)}
-          onApply={(names) => {
-            const current = props.latestDoc(), target = current && getNode(current, path);
-            if (!current || target?.type !== "download-list" || (target.props?.downloadSelection ?? "") !== downloadRequest.raw) return false;
-            const next = names.length ? JSON.stringify(names) : "";
-            if (next !== downloadRequest.raw) props.onChange(setProp(current, path, "downloadSelection", next), path);
-            setDownloadRequest(undefined);
             return true;
           }} />
       </Suspense>}

@@ -372,6 +372,8 @@ const captions: Record<string, string> = {
   "YouTube or Vimeo": "YouTube ou Vimeo",
   "Zoom (1–19)": "Zoom (1–19)",
   "…or URL": "… ou une URL",
+  "…or download": "… ou un téléchargement",
+  "Line lengths": "Longueur des lignes",
   Page: "Page",
   "Public address": "Adresse publique",
   "A table keeps at least one column": "Un tableau doit garder au moins une colonne",

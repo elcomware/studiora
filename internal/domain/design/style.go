@@ -120,7 +120,9 @@ var StyleProps = map[string]StyleProp{
 	"textTransform": {Kind: KindEnum, Values: []string{"none", "uppercase", "lowercase", "capitalize"}},
 	// Schema 28: underline or not, mostly for buttons and links.
 	"textDecoration": {Kind: KindEnum, Values: []string{"none", "underline"}},
-	"textAlign":      {Kind: KindEnum, Values: []string{"left", "center", "right"}},
+	// Schema 28: lines of about the same length, for headings.
+	"textWrap":  {Kind: KindEnum, Values: []string{"wrap", "balance"}},
+	"textAlign": {Kind: KindEnum, Values: []string{"left", "center", "right"}},
 	// hidden hides the node, usually per device: "hidden@desktop": "true".
 	"hidden":    {Kind: KindEnum, Values: []string{"true", "false"}},
 	"position":  {Kind: KindEnum, Values: []string{"static", "relative", "absolute", "sticky", "fixed"}},

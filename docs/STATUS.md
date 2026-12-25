@@ -35,6 +35,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   own, once or repeated, and a distance from an edge. **Tables** can head rows.
 - **Cards** in a group can carry labels, and visitors filter them with one button
   per label. Without JavaScript every card stays visible.
+- **Buttons** can download a project file, or open it in a new tab. A **download
+  list** takes words of its own per file, hides size or date, and has no
+  bullets. Both matched in static HTML and a fresh WordPress, where the file is
+  imported to the Media Library.
+- **Lines** of a heading can be balanced. Menu items share one middle line, and
+  see-through "Previous" and "Next" keep their text size.
 - **Borders** can sit on chosen edges only.
 - **Words** inside a text can take another font, size or weight. The Editor tab
   now acts on the words selected on the page, and writing on the page keeps the

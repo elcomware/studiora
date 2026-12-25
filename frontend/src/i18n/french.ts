@@ -624,6 +624,7 @@ export const french: Record<Message, string> = {
   "studio.copyLayoutHelpButton": "Aide sur la copie de cette disposition",
   "studio.layoutHelpButton": "Aide sur la disposition",
   "studio.ribbonDeviceStylesTip": "Ajustez le style pour une taille d’écran sans modifier les autres tailles.",
+  "studio.slideshowElsewhere": "Les flèches et les repères se règlent dans l’onglet Apparence. Le nombre de diapositives visibles est dans l’onglet Disposition.",
   "studio.slideEditingTip": "Choisissez une diapositive pour ajouter du texte ou une image.",
   "studio.ribbonPageSettingsTip": "Modifiez le titre, l’adresse, la disposition et les réglages de partage.",
   "studio.ribbonLayoutTip": "Modifiez la disposition de la page sans supprimer son contenu.",

@@ -28,7 +28,7 @@ const (
 	// Content, batch S3
 	NodeList            NodeType = "list"          // children must be list-item nodes; props: ordered, start, marker
 	NodeListItem        NodeType = "list-item"     // props: text, rich
-	NodeDownloadList    NodeType = "download-list" // props: downloadSelection
+	NodeDownloadList    NodeType = "download-list" // props: downloadSelection, downloadLabels, downloadSize, downloadDate
 	NodeDescriptionList NodeType = "description-list"
 	NodeDescriptionItem NodeType = "description-item"
 	NodeDetails         NodeType = "details"    // native disclosure; props: summary, open; children: content
@@ -141,7 +141,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeSpacer:           {Required: []string{"height"}, Props: []string{"height", "dividerSpecimen", "dividerSpace", "dividerSpaceTablet", "dividerSpaceMobile"}, Allowed: map[string][]string{"dividerSpecimen": {"", "true"}}},
 	NodeHeading:          {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "sectionSample", "text", "rich", "level", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "level": {"", "1", "2", "3", "4", "5", "6"}, "align": {"", "left", "center", "right"}}},
 	NodeParagraph:        {Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "sectionSample", "text", "rich", "align"}, Allowed: map[string][]string{"labelIconPosition": {"", "end"}, "sectionSample": {"", "true"}, "align": {"", "left", "center", "right"}}},
-	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "text", "page", "pageAnchor", "url", "style"}, Allowed: map[string][]string{"labelIconPosition": {"", "end", "edge"}, "style": {"", "fill", "outline", "text"}}},
+	NodeButton:           {Required: []string{"text"}, Props: []string{"labelIcon", "labelIconPosition", "labelIconGap", "labelIconSize", "text", "page", "pageAnchor", "url", "download", "downloadOpen", "style"}, Allowed: map[string][]string{"downloadOpen": {"", "true"}, "labelIconPosition": {"", "end", "edge"}, "style": {"", "fill", "outline", "text"}}},
 	NodeImage:            {Props: []string{"src", "alt", "width", "caption", "captionPlacement", "captionTone", "captionFixedBackground", "galleryCrop"}, Allowed: map[string][]string{"galleryCrop": galleryCrops, "captionPlacement": {"", "overlay"}, "captionTone": {"", "light", "blue"}}},
 	NodeSiteTitle:        {Props: []string{"level"}, Allowed: map[string][]string{"level": {"", "0", "1", "2", "3"}}},
 	NodeLanguageSwitcher: {Props: []string{"label"}},
@@ -174,7 +174,7 @@ var Vocabulary = map[NodeType]Spec{
 	NodeList: {Container: true, Props: []string{"ordered", "start", "marker", "markerColor", "markerScale", "markerGap", "markerAlign", "numberStyle", "reversed", "listColumns", "listInlineSeparator", "featureList", "listSteps", "stepLayout", "visitorSearch", "visitorCategories", "visitorInitials", "visitorBatch"}, Allowed: map[string][]string{"ordered": {"", "true"}, "marker": append([]string{""}, ListMarkers...), "markerScale": ListMarkerScales, "markerGap": ListMarkerGaps, "markerAlign": {"", "optical"}, "numberStyle": ListNumberStyles, "reversed": {"", "true"}, "listColumns": {"", "2", "3", "4"}, "listInlineSeparator": {"", "dot", "bar", "slash"}, "featureList": {"", "true"}, "listSteps": {"", "circle", "square", "large"}, "stepLayout": {"", "horizontal"}, "visitorSearch": {"", "true"}, "visitorCategories": {"", "true"}, "visitorInitials": {"", "true"}},
 		Children: NodeListItem},
 	NodeListItem:     {Container: true, Children: NodeList, Required: []string{"text"}, Props: []string{"sectionSample", "text", "rich", "itemMarker", "featureState", "richItemSummary", "richItemBadge", "richItemImage", "richItemAlt", "richItemAction", "richItemURL", "visitorCategoryKey", "visitorCategoryLabel"}, Allowed: map[string][]string{"sectionSample": {"", "true"}, "itemMarker": append([]string{""}, ListMarkers...), "featureState": {"", "included", "excluded", "partial"}}, Parent: NodeList},
-	NodeDownloadList: {Props: []string{"downloadSelection"}},
+	NodeDownloadList: {Props: []string{"downloadSelection", "downloadLabels", "downloadSize", "downloadDate"}, Allowed: map[string][]string{"downloadSize": {"", "hide"}, "downloadDate": {"", "hide"}}},
 	NodeDescriptionList: {Container: true, Children: NodeDescriptionItem, Props: []string{"descriptionLayout"},
 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
 	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,

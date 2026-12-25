@@ -2,7 +2,7 @@ import type { DNode } from "./doc";
 import { styleKey, type Device, type InspectorTab } from "./styles";
 
 const noTypography = new Set(["image", "video", "site-logo", "post-image", "icon", "separator", "spacer", "social-link", "social-links"]);
-const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textDecoration", "textAlign"]);
+const typography = new Set(["color", "fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform", "textDecoration", "textWrap", "textAlign"]);
 const backgroundLayers = new Set(["backgroundImage", "backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundOverlay", "backgroundOverlayOpacity", "gradientType", "gradientFrom", "gradientFromStop", "gradientVia", "gradientViaStop", "gradientTo", "gradientToStop", "gradientAngle", "texture", "textureTone", "textureOpacity", "backgroundAttachment"]);
 const imageFrame = new Set(["imageFit", "imageRatio", "imagePosition"]);
 const boxLayers = new Set(["group", "columns", "column", "table", "slideshow", "slide", "area", "part", "content", "menu", "list", "post-list"]);

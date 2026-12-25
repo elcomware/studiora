@@ -144,6 +144,7 @@ body > :not(.skip-link) + *,
 .menu a { color: inherit; text-decoration: none; }
 .menu a:hover { text-decoration: underline; }
 .menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
+.menu:not(.is-vertical) > .menu-bar > ul { align-items: center; }
 .menu li { position: relative; }
 .menu li ul { display: none; position: absolute; top: 100%; left: 0; flex-direction: column; gap: .25rem; padding: .5rem; min-width: 12rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 10; }
 .menu li:hover > ul, .menu li:focus-within > ul { display: flex; }
@@ -265,6 +266,9 @@ body > :not(.skip-link) + *,
 	fmt.Fprintf(&b, "@layer %s {\n%s%s}\n", layerBase, stylecss.PhoneColumnPairsCSS, stylecss.PhoneColumnScrollCSS)
 	if d.FiltersCards() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, cardfilter.CSS)
+	}
+	if d.ListsDownloads() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.DownloadListCSS)
 	}
 	if d.LevelsCards() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.EqualCardsCSS)

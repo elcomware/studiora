@@ -9,7 +9,7 @@ import "strings"
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
 	return value != "" && (ImageFrameProp(base) || SlideshowStyleProp(base) || base == "backgroundWidth" || base == "backgroundInset" || base == "backgroundRepeat" ||
-		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || needsGradientControls(base, value))
+		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || base == "textWrap" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -28,7 +28,9 @@ func (n Node) usesAuthoringControls() bool {
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+		return n.Prop("pageAnchor") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+	case NodeDownloadList:
+		return n.Prop("downloadLabels") != "" || n.Prop("downloadSize") != "" || n.Prop("downloadDate") != ""
 	case NodeColumns:
 		return n.StacksOnTablets() || n.Prop("cardHeights") != ""
 	case NodeGroup:

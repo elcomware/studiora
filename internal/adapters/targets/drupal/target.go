@@ -72,6 +72,10 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-list-theme-only",
 					Message: "Drupal theme export does not install the authored download list or its file content."})
 			}
+			if name, _ := node.DownloadButton(); name != "" {
+				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "download-button-theme-only",
+					Message: "Drupal theme export does not install this authored button or its file."})
+			}
 			if node.FiltersCards() {
 				issues = append(issues, design.Issue{Disposition: "omitted", Path: at, Code: "card-filter-theme-only", Message: cardFilterOmissionNote})
 			}

@@ -617,6 +617,7 @@ export const english = {
   "studio.copyLayoutHelpButton": "Help with copying this layout",
   "studio.layoutHelpButton": "Layout help",
   "studio.ribbonDeviceStylesTip": "Adjust styles for a screen size without changing the other sizes.",
+  "studio.slideshowElsewhere": "Arrows and indicators are set in the Appearance tab. How many slides show at once is in the Layout tab.",
   "studio.slideEditingTip": "Choose a slide to add text or an image.",
   "studio.ribbonPageSettingsTip": "Edit the page title, address, layout and sharing settings.",
   "studio.ribbonLayoutTip": "Change the page layout without removing its content.",

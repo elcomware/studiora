@@ -62,6 +62,14 @@ older builds then reject the project rather than drop the setting.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
   `cardHeights: "equal"` makes the only element of each column as tall as the
   row.
+- *Download button.* A button's `download` names one project file instead of
+  a `page` or `url`; `downloadOpen: "true"` opens it in a new tab. WordPress
+  carries it on published pages only; the exported theme adds the attribute
+  that saves the file.
+- *Download list.* `downloadLabels` is a JSON object from file name to the
+  words of its link (up to 200 characters); `downloadSize: "hide"` and
+  `downloadDate: "hide"` drop those details.
+- *Line lengths.* `textWrap` (`wrap`, `balance`) evens out the lines of a text.
 - *Mega panel placement.* `panelPlacement: "header"` opens a menu's Mega
   panels under the header around it instead of under the menu words;
   `"window"` also makes them as wide as that header, with their columns kept
@@ -250,6 +258,7 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `fontWeight` | `100` … `900` |
 | `lineHeight` | unitless number |
 | `textDecoration` | `none` `underline` (schema 28) |
+| `textWrap` | `wrap` `balance` (schema 28) |
 | `textTransform` | `none` `uppercase` `lowercase` `capitalize` |
 | `textAlign` | `left` `center` `right` |
 | `hidden` | `true` `false` (hide the node, usually per device) |

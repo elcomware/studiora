@@ -15,6 +15,7 @@ const copy = {
     upper: "Move up", lower: "Move down", invalid: "Choose a PNG, JPEG or PDF up to 5 MiB.",
     mismatch: "This list changed. Close and reopen the picker.",
     bytes: "bytes", modified: "Modified", stored: "Project downloads", retry: "Retry",
+    one: "Choose a file to download", useOne: "Use this file", words: "Text of the link", limitOne: "Up to 5 MiB per file.",
   },
   fr: {
     title: "Choisir les téléchargements", hint: "Les fichiers restent dans ce projet. Seuls les fichiers sélectionnés sur les pages publiées sont exportés.",
@@ -24,13 +25,16 @@ const copy = {
     upper: "Déplacer vers le haut", lower: "Déplacer vers le bas", invalid: "Choisissez un fichier PNG, JPEG ou PDF de 5 Mio maximum.",
     mismatch: "Cette liste a changé. Fermez puis rouvrez la fenêtre.",
     bytes: "octets", modified: "Modifié", stored: "Téléchargements du projet", retry: "Réessayer",
+    one: "Choisir un fichier à télécharger", useOne: "Utiliser ce fichier", words: "Texte du lien", limitOne: "Jusqu’à 5 Mio par fichier.",
   },
 } as const;
 
 const maximum = 32;
 
-export default function DownloadPicker({ dir, initial, onClose, onApply }: {
-  dir: string; initial: string[]; onClose: () => void; onApply: (selection: string[]) => boolean;
+/** Chooses the files of a download list, or with `single` the one file of a button. */
+export default function DownloadPicker({ dir, initial, labels = {}, single = false, onClose, onApply }: {
+  dir: string; initial: string[]; labels?: Record<string, string>; single?: boolean;
+  onClose: () => void; onApply: (selection: string[], labels: Record<string, string>) => boolean;
 }) {
   const { text, locale, number } = useText();
   const c = copy[locale];
@@ -40,6 +44,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
   const id = useId();
   const [catalog, setCatalog] = useState<DownloadFile[] | null>(null);
   const [selected, select] = useState(initial);
+  const [words, setWords] = useState(labels);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const refresh = async () => {
@@ -66,8 +71,9 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
     setError("");
     setUploading(true);
     try {
-      await Desktop.AddDownloadFile(dir, file.name, await readBase64(file));
+      const stored = await Desktop.AddDownloadFile(dir, file.name, await readBase64(file));
       await refresh();
+      if (single && active.current && stored?.name) select([stored.name]);
     } catch (err) {
       if (active.current) setError(`${file.name}: ${errorMessage(err)}`);
     } finally {
@@ -84,12 +90,13 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
   const files = new Map((catalog ?? []).map(file => [file.name, file] as const));
   const ordered = [...selected, ...(catalog ?? []).map(file => file.name).filter(name => !selected.includes(name))];
   const close = () => { if (!uploading) onClose(); };
-  return <ToolDialog title={c.title} hint={c.hint} icon="export" onClose={close} closeDisabled={uploading}
+  return <ToolDialog title={single ? c.one : c.title} hint={c.hint} icon="export" onClose={close} closeDisabled={uploading}
     actions={<>
       <button type="button" onClick={close} disabled={uploading}>{text("common.cancel")}</button>
-      <button type="button" className="primary" disabled={catalog === null || uploading} onClick={() => {
-        if (!onApply(selected)) setError(c.mismatch);
-      }}>{c.apply}</button>
+      <button type="button" className="primary" disabled={catalog === null || uploading || single && !selected.length} onClick={() => {
+        const kept = selected.flatMap(name => words[name]?.trim() ? [[name, words[name].trim()]] : []);
+        if (!onApply(selected, Object.fromEntries(kept))) setError(c.mismatch);
+      }}>{single ? c.useOne : c.apply}</button>
     </>}>
     <div className="download-picker-toolbar">
       <input ref={input} type="file" accept=".png,.jpg,.jpeg,.pdf" hidden onChange={event => {
@@ -100,7 +107,7 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
       <button type="button" disabled={uploading || catalog === null} aria-describedby={`${id}-limit`} onClick={() => input.current?.click()}>
         <Icon name="upload" size={15} /> {c.upload}
       </button>
-      <p className="small muted" id={`${id}-limit`}>{c.limit}</p>
+      <p className="small muted" id={`${id}-limit`}>{single ? c.limitOne : c.limit}</p>
     </div>
     {error && <p role="alert" className="error">{error}</p>}
     {error && catalog === null && <button type="button" onClick={() => void refresh()}>{c.retry}</button>}
@@ -113,11 +120,12 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
         const format = file?.mime === "application/pdf" ? "PDF" : file?.mime === "image/jpeg" ? "JPEG" : "PNG";
         return <li key={name} className="download-picker-row">
           <label className="download-picker-choice">
-            <input type="checkbox" aria-label={name} checked={checked}
-              disabled={uploading || !checked && (!file || selected.length >= maximum)}
+            <input type={single ? "radio" : "checkbox"} name={single ? `${id}-file` : undefined} aria-label={name} checked={checked}
+              disabled={uploading || !checked && (!file || !single && selected.length >= maximum)}
               onChange={event => {
                 const checked = event.currentTarget.checked;
-                select(current => checked ? [...current, name] : current.filter(value => value !== name));
+                if (single) select([name]);
+                else select(current => checked ? [...current, name] : current.filter(value => value !== name));
               }} />
             <Icon name="file" size={16} />
             <span>
@@ -126,7 +134,11 @@ export default function DownloadPicker({ dir, initial, onClose, onApply }: {
                 (timestamp && !Number.isNaN(timestamp.valueOf()) ? ` · ${c.modified} ${date.format(timestamp)}` : "") : c.unavailable}</small>
             </span>
           </label>
-          {checked && <div className="download-picker-order">
+          {checked && !single && <label className="download-picker-words"><span>{c.words}</span>
+            <input value={words[name] ?? ""} maxLength={200} placeholder={name} disabled={uploading} aria-label={`${c.words}: ${name}`}
+              onChange={event => { const value = event.currentTarget.value; setWords(current => ({ ...current, [name]: value })); }} />
+          </label>}
+          {checked && !single && <div className="download-picker-order">
             <button type="button" aria-label={`${c.upper}: ${name}`} title={c.upper} disabled={position === 0 || uploading} onClick={() => move(position,-1)}>↑</button>
             <button type="button" aria-label={`${c.lower}: ${name}`} title={c.lower} disabled={position === selected.length - 1 || uploading} onClick={() => move(position,1)}>↓</button>
           </div>}

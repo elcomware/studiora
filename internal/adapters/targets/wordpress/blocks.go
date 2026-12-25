@@ -204,9 +204,21 @@ func (w *blockWriter) node(n design.Node) {
 				href += "#" + anchor
 			}
 		}
-		attrs, class := map[string]any{}, "wp-block-button"
+		attrs, class, target := map[string]any{}, "wp-block-button", ""
+		if name, opens := n.DownloadButton(); name != "" {
+			if w.downloadURL == nil {
+				return
+			}
+			href = w.downloadURL(name)
+			if opens {
+				target = ` target="_blank" rel="noopener"`
+			} else {
+				attrs["className"] = "studiora-download"
+				class += " studiora-download"
+			}
+		}
 		if s := n.Prop("style"); s == "outline" || s == "text" {
-			attrs["className"] = "is-style-" + s
+			attrs["className"] = strings.TrimSpace(classNameOf(attrs) + " is-style-" + s)
 			class += " is-style-" + s
 		}
 		class = classWithLabelIcon(n, attrs, join(class, classed(n, attrs)))
@@ -214,7 +226,7 @@ func (w *blockWriter) node(n design.Node) {
 		w.open("buttons", nil)
 		w.raw(`<div class="wp-block-buttons">`)
 		w.open("button", attrs)
-		w.raw(fmt.Sprintf(`<div class="%s"%s><a class="wp-block-button__link wp-element-button" href="%s">%s</a></div>`, class, id, esc(href), esc(n.Prop("text"))))
+		w.raw(fmt.Sprintf(`<div class="%s"%s><a class="wp-block-button__link wp-element-button" href="%s"%s>%s</a></div>`, class, id, esc(href), target, esc(n.Prop("text"))))
 		w.close("button")
 		w.raw(`</div>`)
 		w.close("buttons")
@@ -552,4 +564,9 @@ func sortedKeys[V any](m map[string]V) []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+func classNameOf(attrs map[string]any) string {
+	name, _ := attrs["className"].(string)
+	return name
 }

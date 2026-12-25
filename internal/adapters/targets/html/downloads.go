@@ -36,26 +36,48 @@ func (r *renderer) downloadList(n design.Node, attrs, style string) {
 		}
 		r.w("<li>%s ", icon)
 		if r.src.Preview {
-			r.w("<span>%s</span>", esc(name))
+			r.w("<span>%s</span>", esc(n.DownloadLabel(name)))
 		} else {
-			if r.selectedDownloads == nil {
-				r.selectedDownloads = map[string]bool{}
-			}
-			r.selectedDownloads[name] = true
-			r.w("<a href=\"%s\" download>%s</a>", esc(r.rel()+"downloads/"+name), esc(name))
+			href, behaviour := r.downloadLink(name, false)
+			r.w("<a href=\"%s\"%s>%s</a>", esc(href), behaviour, esc(n.DownloadLabel(name)))
 		}
 		kind := strings.ToUpper(strings.TrimPrefix(path.Ext(name), "."))
 		if kind == "JPG" {
 			kind = "JPEG"
 		}
-		r.w(" <span>%s · %d %s</span>", esc(kind), info.Size, esc(r.downloadField("bytes")))
-		if !info.Modified.IsZero() {
+		if n.Prop("downloadSize") != "hide" {
+			r.w(" <span>%s · %d %s</span>", esc(kind), info.Size, esc(r.downloadField("bytes")))
+		}
+		if n.Prop("downloadDate") != "hide" && !info.Modified.IsZero() {
 			date := info.Modified.UTC().Format("2006-01-02")
 			r.w(" <span>%s <time datetime=\"%s\">%s</time></span>", esc(r.downloadField("modified")), date, date)
 		}
 		r.w("</li>")
 	}
 	r.w("</ul>")
+}
+
+// downloadLink returns the address of a managed file and the attributes that
+// save it or open it in a new tab, and ships the file with the page.
+func (r *renderer) downloadLink(name string, opens bool) (href, attrs string) {
+	if r.src.Preview {
+		return "#", ""
+	}
+	if _, ok := r.src.DownloadInfo(name); !ok {
+		if r.missingDownload == "" {
+			r.missingDownload = name
+		}
+		return "#", ""
+	}
+	if r.selectedDownloads == nil {
+		r.selectedDownloads = map[string]bool{}
+	}
+	r.selectedDownloads[name] = true
+	attrs = " download"
+	if opens {
+		attrs = ` target="_blank" rel="noopener"`
+	}
+	return r.rel() + "downloads/" + name, attrs
 }
 
 func (r *renderer) downloadField(field string) string {
