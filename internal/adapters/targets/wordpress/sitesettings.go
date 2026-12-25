@@ -148,11 +148,6 @@ func shipSiteFiles(put func(string, []byte), src ports.Source) siteThemeFiles {
 	if s.Icon != "" {
 		files.icon, _ = themeIcon(s.Icon, src)
 	}
-	if s.Thumbnail != "" {
-		if png, _ := screenshot(s.Thumbnail, src.Assets); png != nil {
-			put(screenshotFile, png)
-		}
-	}
 	if s.CustomCSS != "" {
 		files.cssVersion = putSiteCode(put, siteStylesheet, s.CustomCSS)
 	}

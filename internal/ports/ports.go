@@ -291,6 +291,13 @@ type InlineMediaTarget interface {
 	InlineMediaNames(Source) []string
 }
 
+// CompileMediaTarget names media whose bytes Compile uses when they are
+// there, such as the picture in a theme's preview. Unlike inline media they are
+// never needed to judge compatibility, and a missing one is not an error.
+type CompileMediaTarget interface {
+	CompileMediaNames(Source) []string
+}
+
 // ImageExportTarget declares the preparation needed for published images.
 // A nil width list requests dimensions without generating derivatives.
 type ImageExportTarget interface {

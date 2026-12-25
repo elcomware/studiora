@@ -52,6 +52,10 @@ func (Target) InlineMediaNames(src ports.Source) []string {
 	return (wordpress.Target{}).InlineMediaNames(src)
 }
 
+func (Target) CompileMediaNames(src ports.Source) []string {
+	return (wordpress.Target{}).CompileMediaNames(src)
+}
+
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 	if src.Live || src.Kind != project.KindSite && src.Kind != project.KindTheme {
 		return nil, fmt.Errorf("woocommerce: only theme and site exports are supported")
