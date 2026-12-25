@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { acceptsMeasurement, normalizeMeasurement, stepMeasurement } from "./measurements";
+import { acceptsMeasurement, convertUnit, normalizeMeasurement, stepMeasurement, unitOf, unitsFor } from "./measurements";
 
 describe("measurement control", () => {
   it("steps in the entered CSS unit and derives an unset width from the canvas", () => {
@@ -36,5 +36,24 @@ describe("measurement control", () => {
     expect(stepMeasurement("1.2", 1, { kind: "number" })).toBe("1.3");
     expect(stepMeasurement("9.95", 1, { kind: "number" })).toBeNull();
     expect(stepMeasurement("9.95", -1, { kind: "number" })).toBe("9.85");
+  });
+
+  it("takes ten steps at once within the same limits", () => {
+    expect(stepMeasurement("240px", 10, { kind: "length" })).toBe("250px");
+    expect(stepMeasurement("4px", -10, { kind: "length" })).toBe("0px");
+    expect(stepMeasurement("1rem", 10, { kind: "length" })).toBe("2rem");
+    expect(stepMeasurement("175", 10, { kind: "angle" })).toBe("180");
+  });
+
+  it("changes the unit without changing the size where the two have a fixed ratio", () => {
+    expect(convertUnit("24px", "rem")).toBe("1.5rem");
+    expect(convertUnit("1.5rem", "px")).toBe("24px");
+    expect(convertUnit("640px", "%")).toBe("100%");
+    expect(convertUnit("40%", "vw")).toBe("40vw");
+    expect(convertUnit("auto", "px")).toBeNull();
+    expect(unitOf("1.5rem")).toBe("rem");
+    expect(unitOf("small")).toBe("");
+    for (const kind of ["length", "box", "fontSize"] as const)
+      for (const unit of unitsFor(kind)) expect(acceptsMeasurement(convertUnit("10px", unit)!, kind), `${kind} ${unit}`).toBe(true);
   });
 });

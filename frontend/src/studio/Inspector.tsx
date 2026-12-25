@@ -293,7 +293,7 @@ export default function NodeInspector(props: {
   const outerPageContainer = p?.scope === "page" && p.indexes.length === 1;
   const widthCopy = containerWidthCopy[locale];
   const widthPresets = (node.type === "group" || node.type === "columns") && (
-    <div className="field">
+    <div className="field compact property-row">
       <label htmlFor={`${id}-container-width`}>{text("inspector.containerWidth")}</label>
       <select id={`${id}-container-width`} value={node.props?.containerWidth ?? ""}
         aria-describedby={`${id}-container-width-help`}
@@ -415,34 +415,43 @@ export default function NodeInspector(props: {
             : <p className="muted small">{text("inspector.mergeColumnsUndo")}</p>}
         </ToolDialog>
       )}
-      <details className="editor-inspector-context">
-        <summary className="inspector-selection">
-          <Icon name={structureIcon(node)} size={16} />
-          <h3>{caption(s?.label ?? node.type)}</h3>
-          {props.rendered && (
-            <span className="inspector-canvas-size" title={text("inspector.canvasSize")}>
-              <strong aria-label={text("inspector.canvasSize")} data-canvas-size>{text("inspector.canvasDimensions", {
-                width: number.format(props.rendered.width), height: number.format(props.rendered.height),
-              })}</strong>
-            </span>
-          )}
-          <Icon name="forward" size={11} />
-        </summary>
-        <div className="editor-inspector-path muted" aria-label={text("inspector.selectionPath")}>
-          <span>{text("inspector.scope", {
-            scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
-            name: scopeLabel(doc, p),
-          })}</span>
-          {p.indexes.slice(1).map((_, depth) => {
-            const ancestorPath = `${p.scope}:${p.id}/${p.indexes.slice(0, depth + 1).join("/")}`;
-            const ancestor = getNode(doc, ancestorPath);
-            return ancestor && <span key={ancestorPath}>{caption(spec(ancestor.type)?.label ?? ancestor.type)}</span>;
-          })}
-        </div>
-        {(kind || structure || node.props?.tag) && <p className="muted inspector-selection-detail">
-          {[node.props?.tag, kind, structure].filter(Boolean).join(" · ")}
-        </p>}
-      </details>
+      <div className="inspector-head">
+        <details className="editor-inspector-context">
+          <summary className="inspector-selection">
+            <Icon name={structureIcon(node)} size={16} />
+            <h3>{caption(s?.label ?? node.type)}</h3>
+            {props.rendered && (
+              <span className="inspector-canvas-size" title={text("inspector.canvasSize")}>
+                <strong aria-label={text("inspector.canvasSize")} data-canvas-size>{text("inspector.canvasDimensions", {
+                  width: number.format(props.rendered.width), height: number.format(props.rendered.height),
+                })}</strong>
+              </span>
+            )}
+            <Icon name="forward" size={11} />
+          </summary>
+          <div className="editor-inspector-path muted" aria-label={text("inspector.selectionPath")}>
+            <span>{text("inspector.scope", {
+              scope: text(p.scope === "page" ? "studio.page" : p.scope === "part" ? "inspector.part" : "studio.template"),
+              name: scopeLabel(doc, p),
+            })}</span>
+            {p.indexes.slice(1).map((_, depth) => {
+              const ancestorPath = `${p.scope}:${p.id}/${p.indexes.slice(0, depth + 1).join("/")}`;
+              const ancestor = getNode(doc, ancestorPath);
+              return ancestor && <span key={ancestorPath}>{caption(spec(ancestor.type)?.label ?? ancestor.type)}</span>;
+            })}
+          </div>
+          {(kind || structure || node.props?.tag) && <p className="muted inspector-selection-detail">
+            {[node.props?.tag, kind, structure].filter(Boolean).join(" · ")}
+          </p>}
+        </details>
+        <button type="button" className="inspector-head-action" onClick={() => reorder(-1)} disabled={fixedGridCell || fixedDefinition || index === 0}
+          aria-label={text("menu.moveUpTitle")} title={text("menu.moveUpTitle")}><Icon name="up" size={15} /></button>
+        <button type="button" className="inspector-head-action" onClick={() => reorder(1)} disabled={fixedGridCell || fixedDefinition || index + 1 >= (siblings?.length ?? 0)}
+          aria-label={text("menu.moveDownTitle")} title={text("menu.moveDownTitle")}><Icon name="down" size={15} /></button>
+        {node.props?.gridCell !== "true" && node.type !== "slide" && !fixedDefinition && <button type="button" className="inspector-head-action danger"
+          onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}
+          aria-label={text("history.delete")} title={text("history.delete")}><Icon name="trash" size={15} /></button>}
+      </div>
       {props.issues.map((i) => (
         <p key={i.path + i.message} className="banner error small" role="alert">
           {i.message}
@@ -675,27 +684,10 @@ export default function NodeInspector(props: {
       )}
 
       <div className="tool-row inspector-actions">
-        <button
-          onClick={() => reorder(-1)}
-          disabled={fixedGridCell || fixedDefinition || index === 0}
-          aria-label={text("menu.moveUpTitle")}
-        >
-          ↑
-        </button>
-        <button
-          onClick={() => reorder(1)}
-          aria-label={text("menu.moveDownTitle")}
-          disabled={fixedGridCell || fixedDefinition || index + 1 >= (siblings?.length ?? 0)}
-        >
-          ↓
-        </button>
         {s?.container && (
           <button disabled={node.type === "description-item"} aria-expanded={adding === "inside"} onClick={() => setAdding(adding === "inside" ? "" : "inside")}>{text("inspector.addInside")}</button>
         )}
         <button disabled={fixedGridCell || fixedDefinition} aria-expanded={adding === "after"} onClick={() => setAdding(adding === "after" ? "" : "after")}>{text("inspector.addAfter")}</button>
-        {node.props?.gridCell !== "true" && node.type !== "slide" && !fixedDefinition && <button className="danger" onClick={() => node.type === "column" ? props.onDeleteColumn(path) : props.onChange(remove(doc, path), "")}>
-          {text("history.delete")}
-        </button>}
       </div>
       {adding && (
         // The list opens at the foot of a long panel: bring it into view.
@@ -857,7 +849,7 @@ function FieldControl(props: { field: Field; doc: Doc; value: string; inherited?
       );
   }
   return (
-    <div className="field compact">
+    <div className={`field compact${["select", "color", "page", "menu", "part", "length"].includes(f.kind ?? "") ? " property-row" : ""}`}>
       <label htmlFor={id}>
         {caption(f.label)}
         {f.required && <span aria-hidden> *</span>}

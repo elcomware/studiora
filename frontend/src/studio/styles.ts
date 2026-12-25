@@ -1,6 +1,6 @@
 import type { Message } from "../i18n/messages";
 import type { IconName } from "./icons";
-import type { Doc, DNode } from "./doc";
+import type { DNode } from "./doc";
 import { ready } from "./ready";
 import { inheritedSpacing, spacingFacets, spacingOverrides } from "./spacingModel";
 
@@ -256,6 +256,3 @@ export function styleCount(node: DNode, device: Device): number {
   const p = node.props ?? {};
   return styleProps.filter((s) => (p[styleKey(s.key, device)] ?? "") !== "").length;
 }
-
-// spacingChoices lists what box values may name besides lengths.
-export const spacingChoices = (doc: Doc) => (doc.tokens.spacing ?? []).map((s) => s.slug);

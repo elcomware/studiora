@@ -340,6 +340,8 @@ describe("tokens", () => {
     d = setStyleToken(d, "element:button", "color", d.tokens.base.text);
     expect(tokenUses(d, "spacing", "md")).toBe(2);
     expect(tokenUses(d, "spacing", "m")).toBe(0);
+    d = setProp(setProp(d, "page:about/0", "paddingX", "md"), "page:about/0", "marginLeft@mobile", "md");
+    expect(tokenUses(d, "spacing", "md")).toBe(4);
     expect(tokenUses(d, "colors", d.tokens.base.text)).toBeGreaterThan(tokenUses(simple(), "colors", d.tokens.base.text));
   });
 
