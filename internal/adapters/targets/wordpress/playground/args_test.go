@@ -33,6 +33,18 @@ func TestArgsOrderAndFlags(t *testing.T) {
 	}
 }
 
+// Every Windows path has a colon, which the host:guest form cannot carry.
+func TestArgsMountPathsWithAColon(t *testing.T) {
+	got := strings.Join(Args("cli", ports.SiteSpec{}, []Mount{
+		{Host: `C:\Sites\acme`, Guest: "/wordpress/wp-content", BeforeInstall: true},
+		{Host: `C:\Sites\theme`, Guest: "/wordpress/wp-content/themes/acme"},
+	}, 9400, "bp.json"), " ")
+	want := `--mount-dir-before-install C:\Sites\acme /wordpress/wp-content --mount-dir C:\Sites\theme /wordpress/wp-content/themes/acme`
+	if !strings.HasSuffix(got, " "+want) {
+		t.Fatalf("got\n%s\nwant it to end with\n%s", got, want)
+	}
+}
+
 func TestReleaseURLUsesCanonicalWordPressArchiveNames(t *testing.T) {
 	for pin, want := range map[string]string{
 		"6.6":   "https://wordpress.org/wordpress-6.6.zip",

@@ -175,6 +175,8 @@ jobs:
           }
           $root = Join-Path $env:RUNNER_TEMP "studiora-install-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $null = New-Item -ItemType Directory $root
+          $screens = Join-Path $env:RUNNER_TEMP 'studiora-windows-screens'
+          $null = New-Item -ItemType Directory -Force $screens
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\app.studiora.desktop'
           $installed = Join-Path $env:LOCALAPPDATA 'Programs\Studiora\studiora.exe'
           if ((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) { throw 'Runner already has Studiora; refusing to touch it' }
@@ -198,7 +200,7 @@ jobs:
               $null = New-Item -ItemType Directory $env:APPDATA, $env:LOCALAPPDATA, $env:STUDIORA_NATIVE_PROJECT_PARENT
               go test -tags native_smoke -count=1 ./tests/native
               $project = Join-Path $env:STUDIORA_NATIVE_PROJECT_PARENT 'studiora-native-bakery\design\site.json'
-              & ./tests/install/installed-windows.ps1 -Binary $installed -Project $project
+              & ./tests/install/installed-windows.ps1 -Binary $installed -Project $project -Screens $screens
             } finally {
               $env:APPDATA = $appData
               $env:LOCALAPPDATA = $localData
@@ -213,6 +215,13 @@ jobs:
               if ((Test-Path -LiteralPath $installed) -or (Test-Path -LiteralPath $key)) { throw 'Isolated per-user install was not removed' }
             }
           }
+      # Pictures of a synthetic project only, never the app or its installer.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: synthetic-screens-windows-${{ matrix.arch }}
+          path: ${{ runner.temp }}/studiora-windows-screens/
+          if-no-files-found: ignore
 
   macos-dmg:
     name: macos-dmg (${{ matrix.runner }})

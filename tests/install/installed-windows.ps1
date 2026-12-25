@@ -1,6 +1,8 @@
 param(
   [Parameter(Mandatory = $true)][string] $Binary,
-  [Parameter(Mandatory = $true)][string] $Project
+  [Parameter(Mandatory = $true)][string] $Project,
+  # Where to keep pictures of the synthetic project; none when empty.
+  [string] $Screens = ''
 )
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
@@ -62,6 +64,17 @@ function Enter-Text($App, $Control, [string] $Value) {
   $keyboard.SendKeys($Value, $true)
 }
 
+function Save-Screen([string] $Name) {
+  if (!$Screens) { return }
+  Add-Type -AssemblyName System.Drawing,System.Windows.Forms
+  $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $picture = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+  $graphics = [System.Drawing.Graphics]::FromImage($picture)
+  $graphics.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+  $picture.Save((Join-Path $Screens "$Name.png"))
+  $graphics.Dispose(); $picture.Dispose()
+}
+
 function Read-Text($Control) {
   $pattern = $null
   if ($Control.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pattern)) {
@@ -109,6 +122,7 @@ try {
     $seen = try { Read-Text $editor } catch { "unreadable: $_" }
     throw "$_; the editor holds '$seen'"
   }
+  Save-Screen 'windows-edited'
   Close-Studiora $app
   $raw = Get-Content -Raw -LiteralPath $Project
   $after = $raw | ConvertFrom-Json
@@ -126,6 +140,17 @@ try {
   }
   Close-Studiora $app
   Write-Output 'Installed Windows Studiora saved the complete real WebView2 keyboard edit, closed normally, and reopened the same heading.'
+} catch {
+  Save-Screen 'windows-failure'
+  if ($null -ne $app -and !$app.HasExited) {
+    # What a screen reader sees, to tell a missing control from a hidden one.
+    foreach ($element in (Window $app).FindAll($scope, $trueCondition)) {
+      $now = $element.Current
+      if ($now.Name) { Write-Output "$($now.ControlType.ProgrammaticName) '$($now.Name)' offscreen=$($now.IsOffscreen) enabled=$($now.IsEnabled)" }
+      if ($now.Name -eq 'Find an element' -and $now.ControlType.ProgrammaticName -eq 'ControlType.Edit') { Write-Output "  holds '$(Read-Text $element)'" }
+    }
+  }
+  throw
 } finally {
   if ($null -ne $app -and !$app.HasExited -and $app.Path -eq $absolute) {
     Stop-Process -Id $app.Id -Force -ErrorAction SilentlyContinue

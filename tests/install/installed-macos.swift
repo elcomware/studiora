@@ -60,6 +60,11 @@ func find(_ app: AXUIElement, _ name: String, _ roles: [String], prefix: Bool = 
     }
 }
 
+/// What the multi-line fields hold; the Inspector's heading is one.
+func values(_ app: AXUIElement) -> [String] {
+    all(app).filter { text($0, kAXRoleAttribute) == "AXTextArea" }.map { text($0, kAXValueAttribute) }
+}
+
 func press(_ element: AXUIElement) throws {
     let result = AXUIElementPerformAction(element, kAXPressAction as CFString)
     if result != .success { throw Failure(description: "AXPress failed: \(result.rawValue)") }
@@ -133,11 +138,11 @@ do {
     let before = try revision().0
     var (app, root) = try open()
     running = app
-    let field = try editor(root, heading: "What we do")
-    try type(proof, into: field)
+    try type(proof, into: editor(root, heading: "What we do"))
+    // Read the field afresh: the page may have replaced it while typing.
     do {
-        _ = try waitUntil("the whole typed heading") { text(field, kAXValueAttribute) == proof ? true : nil }
-    } catch { throw Failure(description: "\(error); the editor holds '\(text(field, kAXValueAttribute))'") }
+        _ = try waitUntil("the whole typed heading") { values(root).contains(proof) ? true : nil }
+    } catch { throw Failure(description: "\(error); the fields hold \(values(root)); saved: \(try revision().1.contains(proof))") }
     screenshot("mac-edited")
     try close(app, root)
     let after = try revision()
@@ -145,8 +150,8 @@ do {
 
     (app, root) = try open()
     running = app
-    let reopened = try editor(root, heading: proof)
-    _ = try waitUntil("the reopened heading") { text(reopened, kAXValueAttribute) == proof ? true : nil }
+    _ = try editor(root, heading: proof)
+    _ = try waitUntil("the reopened heading") { values(root).contains(proof) ? true : nil }
     screenshot("mac-reopened")
     try close(app, root)
     print("Installed Mac Studiora saved real typing, closed from its window and reopened the same heading.")
