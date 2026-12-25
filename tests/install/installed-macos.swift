@@ -122,7 +122,8 @@ func editor(_ root: AXUIElement, heading: String) throws -> AXUIElement {
 func close(_ app: NSRunningApplication, _ root: AXUIElement) throws {
     guard let window = (attribute(root, kAXWindowsAttribute) as? [AXUIElement])?.first,
           let button = attribute(window, kAXCloseButtonAttribute) else { throw Failure(description: "no close button") }
-    try press(button as! AXUIElement)
+    // The app can quit before it answers the press; what counts is that it quits.
+    AXUIElementPerformAction(button as! AXUIElement, kAXPressAction as CFString)
     _ = try waitUntil("the app to quit after its window closed", seconds: 25) { app.isTerminated ? true : nil }
 }
 
