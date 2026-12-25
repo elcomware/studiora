@@ -11,20 +11,6 @@
 .canvas-pan .canvas-fit { margin-inline: auto; }
 .canvas-surface { position: relative; width: 100%; height: 100%; overflow: hidden; }
 .canvas-surface .guide:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
-.device-tabs { flex-wrap: wrap; align-items: center; container-type: inline-size; }
-/* A narrow canvas keeps the bar on one row: the icons stay, their names move
-   to the tooltip and to screen readers. */
-@container (max-width: 880px) {
-  .device-tabs .view-toggle > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-}
-@container (max-width: 620px) {
-  .device-tabs > button > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
-  .device-tabs > button:not(dialog *) { padding-inline: 5px; min-inline-size: 24px; justify-content: center; }
-  .device-tabs .canvas-zoom { padding-inline: 2px; }
-}
-.canvas-zoom { display: flex; gap: 2px; align-items: center; padding: 0 5px; white-space: nowrap; }
-.device-tabs .canvas-zoom button { padding: 2px 6px; font-size: 13px; }
-.canvas-zoom select { font: inherit; font-size: 11px; color: var(--text, #262626); padding: 1px 18px 1px 5px; background-position-x: right 5px; background-size: 8px; }
 
 /* Above the scriptless preview but under grid, guides and floating commands. */
 .canvas-input-plane { position: absolute; inset: 0; z-index: 1; outline-offset: -2px; touch-action: none; cursor: default; }

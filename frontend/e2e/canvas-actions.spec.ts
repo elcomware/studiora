@@ -40,6 +40,9 @@ test("left-click selects and right-click opens block actions, without reloading"
   expect(button.x + button.width).toBeLessThanOrEqual(dock.x + dock.width);
   expect(button.y + button.height).toBeLessThanOrEqual(dock.y + dock.height);
 
+  // The actions belong to the bottom bar, beside the name of what they act on.
+  await expect(page.locator(".device-tabs").getByRole("group", { name: "Selected element actions" })).toContainText("Heading");
+
   const add = page.getByRole("button", { name: "Add near selected element" });
   await expect(add).toBeVisible();
   await heading.click({ button: "right" });

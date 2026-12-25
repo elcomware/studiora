@@ -25,6 +25,15 @@ describe("interface catalog", () => {
     expect(translate("fr", "project.openNamed", { name })).toBe("Ouvrir le projet Un projet {custom}");
     expect(translate("en", "project.openNamed", { name })).toBe("Open project Un projet {custom}");
   });
+  it("explains only ribbon commands that exist", () => {
+    const sources = Object.values(import.meta.glob<string>("../studio/{tabs,Studio}.{ts,tsx}", { query: "?raw", import: "default", eager: true })).join("\n");
+    // These ids are built from a type, side or region.
+    const built = /^(insert|region-(before|after)|post-view)-/;
+    for (const key of Object.keys(english).filter(key => key.startsWith("tip."))) {
+      const id = key.slice(4);
+      if (!built.test(id)) expect(sources, key).toContain(`"${id}"`);
+    }
+  });
   it("uses the interface locale for numbers and rejects unset locales", () => {
     expect(isInterfaceLocale("fr")).toBe(true);
     expect(isInterfaceLocale("fr-CA")).toBe(false);

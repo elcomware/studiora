@@ -73,7 +73,16 @@ test("a home target add-on is advisory in the ribbon and its keyboard overflow",
   const command = page.locator('[data-command="insert-contact-form"]');
   await expect(command).toBeEnabled();
   await expect(command).toHaveAccessibleDescription(/Studiora Contact/);
-  await expect(command.locator("[data-capability]")).toBeVisible();
+  // The note is in the tooltip, for the keyboard too, and not a mark on the button.
+  await expect(command).toHaveText("Contact form");
+  await page.getByRole("tab", { name: "Components", exact: true }).focus();
+  await page.keyboard.press("Tab");
+  await command.focus();
+  const tip = page.getByRole("tooltip");
+  await expect(tip).toContainText("A ready-made form for messages from visitors.");
+  await expect(tip).toContainText("WordPress: Needs an add-on · Studiora Contact");
+  await expect(tip).toContainText("until the optional companion is installed");
+  await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 340, height: 800 });
   const panel = page.locator("#ribbon-panel");

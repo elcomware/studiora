@@ -1,0 +1,55 @@
+/* The bar under the canvas: preview sizes, the selected element's actions,
+   then the canvas aids, width and zoom. One quiet row of 24px controls. */
+.device-tabs {
+  flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; min-block-size: 31px; padding: 2px 8px;
+  container-type: inline-size; border-top: 1px solid var(--line); background: var(--surface); color: var(--muted);
+}
+.canvas-devices, .canvas-action-dock, .canvas-actions, .canvas-view-tools, .canvas-zoom { display: flex; align-items: center; }
+.canvas-action-dock { flex: 1 1 0; justify-content: center; min-inline-size: max-content; min-block-size: 26px; }
+.canvas-view-tools { gap: 2px; }
+
+.studio :is(.canvas-devices, .canvas-actions, .canvas-view-tools, .canvas-zoom) > button {
+  display: flex; align-items: center; justify-content: center; gap: 5px; min-inline-size: 26px; block-size: 24px; padding: 0 5px;
+  border: 0; border-radius: 4px; background: none; color: var(--muted); font-size: 12px; white-space: nowrap;
+}
+.studio :is(.canvas-devices, .canvas-actions, .canvas-view-tools, .canvas-zoom) > button:hover:enabled { background: var(--hover); color: var(--text); }
+.studio :is(.canvas-devices, .canvas-actions, .canvas-view-tools, .canvas-zoom) > :is(button, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.device-tabs .icon { flex: none; margin: 0; color: inherit; }
+.device-tabs .icon-fill { display: none; }
+
+.canvas-devices { gap: 2px; padding: 1px; border-radius: 5px; background: #f3f5f8; }
+.studio .canvas-devices > button { block-size: 22px; padding-inline: 9px; }
+.studio .canvas-devices > button[aria-pressed="true"] { background: var(--surface); color: var(--accent); box-shadow: 0 0 0 1px #c9cfd8; }
+.studio .canvas-view-tools > .view-toggle[aria-pressed="true"] { background: #e8ebf7; color: var(--accent); }
+.view-toggle > small { font-size: 11px; }
+
+.canvas-actions { gap: 1px; border-radius: 5px; background: #f3f5f8; }
+.canvas-actions-name { max-inline-size: 150px; padding-inline: 9px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.studio .canvas-actions > .canvas-delete-action:hover { color: #b42318; }
+
+.studio .canvas-view-tools > .canvas-size { gap: 4px; margin-inline-start: 6px; padding-inline: 7px; font-variant-numeric: tabular-nums; }
+.canvas-size .icon { rotate: 90deg; }
+.canvas-zoom { border-radius: 5px; background: #f3f5f8; }
+.device-tabs .canvas-zoom > select {
+  block-size: 24px; padding: 0 17px 0 4px; border: 0; border-radius: 4px; background-color: transparent;
+  background-position-x: right 4px; background-size: 8px; color: var(--text); font: inherit; font-variant-numeric: tabular-nums;
+}
+
+/* A narrow canvas keeps the bar on one row: the icons stay, their names move
+   to the tooltip and to screen readers. */
+@container (max-width: 1080px) {
+  .view-toggle > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@container (max-width: 720px) {
+  .canvas-devices > button > span, .canvas-actions-name { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+  .studio .canvas-devices > button { padding-inline: 5px; }
+}
+@container (max-width: 520px) {
+  .studio :is(.canvas-devices, .canvas-actions, .canvas-view-tools, .canvas-zoom) > button { min-inline-size: 24px; padding-inline: 3px; }
+  .studio .canvas-view-tools > .canvas-size { margin-inline-start: 0; padding-inline: 3px; }
+  .canvas-view-tools { gap: 0; }
+  .canvas-devices { margin-inline-start: -4px; }
+  .canvas-action-dock { margin-inline: -5px; }
+  .canvas-zoom { margin-inline-end: -4px; }
+  .device-tabs .canvas-zoom > select { padding: 0 13px 0 1px; background-position-x: right 2px; }
+}

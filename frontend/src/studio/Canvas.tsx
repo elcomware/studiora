@@ -25,6 +25,7 @@ import { CanvasWritingTools, useCanvasWriting, type CanvasTextCommand } from "./
 import { copyElement, readCopy, type Words } from "./canvasCopy";
 import { onWritingKey } from "./writingKeys";
 import type { Command } from "./Ribbon";
+import { createPortal } from "react-dom";
 import { CanvasActions, CanvasContextMenu, ColumnEdgeActions, type CanvasContext } from "./CanvasActions";
 
 import CanvasContentActions from "./EmptyCanvasActions";
@@ -123,6 +124,8 @@ export function Canvas(props: {
   contextCommands?: Command[];
   onDeleteAt?: (path: string) => void;
   onMoveAt?: (path: string, displayed?: Doc) => void;
+  // The place in the bottom bar for the selected element's actions.
+  actionSlot?: HTMLElement | null;
   dragMove?: DragMove;
   onKeyDown?: (event: KeyboardEvent) => void;
   // Rulers along the top and left, in the page's own pixels; guides are
@@ -674,9 +677,8 @@ export function Canvas(props: {
   const resizeNode = props.onBoxResize && getNode(design, props.selected);
   const boxScope = previewStyleDevice(props.width);
   const boxValues = (patch: BoxResize) => Object.entries(patch).map(([key, value]) => [styleKey(key, boxScope), value] as const);
-  const actionDock = !props.previewOnly && !!(props.onAddAt || props.onDeleteAt || props.onMoveAt);
   return (
-    <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}${actionDock ? " with-action-dock" : ""}`}>
+    <div className={`canvas-stage${props.rulers ? " with-rulers" : ""}`}>
       {props.rulers && (
         <>
           <Ruler
@@ -933,9 +935,9 @@ export function Canvas(props: {
           </div>
         </div>
       </div>
-      {actionDock && <div className="canvas-action-dock">
-        {ready && document && !writing.active && hasQuickActions && props.selected && (
-          <CanvasActions path={props.selected}
+      {props.actionSlot && !props.previewOnly && ready && document && !writing.active && hasQuickActions && props.selected &&
+        createPortal(
+          <CanvasActions path={props.selected} kind={selectedKind}
             onAdd={props.onAddAt} onDelete={props.onDeleteAt}
             onMove={props.onMoveAt && moveAt}
             onDragStart={props.dragMove && ((event) => {
@@ -943,9 +945,9 @@ export function Canvas(props: {
               if (design) props.dragMove?.begin(event, props.selected, design);
               else { event.preventDefault(); props.onMoveAt?.(""); }
             })}
-            onDragEnd={props.dragMove?.end} />
+            onDragEnd={props.dragMove?.end} />,
+          props.actionSlot,
         )}
-      </div>}
       <CanvasWritingTools editor={writing} tokens={wordTokens(props.design)} dock={writingDock}
         onExpand={props.onOpenWriting && (() => {
           const path = writing.session.current?.path;

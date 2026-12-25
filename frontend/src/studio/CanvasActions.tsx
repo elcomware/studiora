@@ -2,29 +2,32 @@ import { useLayoutEffect, useRef, useState, type MutableRefObject, type RefObjec
 import { useText } from "../i18n/InterfaceLanguage";
 import type { ColumnSide } from "./columnSelection";
 import type { RowSide } from "./adjacentRows";
+import { spec } from "./doc";
 import { Icon } from "./icons";
 import type { Command } from "./Ribbon";
 import "./canvas-actions.css";
 
-// Selection actions occupy reserved editor chrome, never the page surface.
-export function CanvasActions({ path, onAdd, onDelete, onMove, onDragStart, onDragEnd }: {
+// Selection actions sit in the bottom bar, never on the page surface.
+export function CanvasActions({ path, kind, onAdd, onDelete, onMove, onDragStart, onDragEnd }: {
   path: string;
+  kind: string;
   onAdd?: (path: string) => void;
   onDelete?: (path: string) => void;
   onMove?: (path: string) => void;
   onDragStart?: (event: DragEvent) => void;
   onDragEnd?: () => void;
 }) {
-  const { text } = useText();
+  const { caption, text } = useText();
   return (
     <div className="canvas-actions" role="group" aria-label={text("canvas.actions")}>
+      <span className="canvas-actions-name">{caption(spec(kind)?.label ?? kind)}</span>
       {onAdd && <button type="button" aria-label={text("canvas.addAt")} title={text("canvas.addAt")} onClick={() => onAdd(path)}>
         <Icon name="new" size={16} />
       </button>}
       {onMove && <button type="button" className="canvas-move-handle" aria-label={text("move.title")} title={text("move.handle")}
         draggable={!!onDragStart} onDragStart={onDragStart && ((event) => onDragStart(event.nativeEvent))}
         onDragEnd={onDragEnd} onClick={() => onMove(path)}>
-        <span aria-hidden="true">↕</span>
+        <Icon name="move" size={16} />
       </button>}
       {onDelete && <button type="button" className="canvas-delete-action" aria-label={text("canvas.deleteSelected")} title={text("canvas.deleteSelected")}
         onClick={() => onDelete(path)}>
@@ -106,7 +109,7 @@ export function CanvasContextMenu({ doc, frame, point, scale, onDismiss, onAdd, 
         <Icon name="trash" size={16} /><span>{text("canvas.deleteSelected")}</span><kbd aria-hidden="true">{text("canvas.deleteKey")}</kbd>
       </button>}
       {onMove && <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(false); onMove(point.path); }}>
-        <span aria-hidden="true">↕</span><span>{text("move.title")}</span>
+        <Icon name="move" size={16} /><span>{text("move.title")}</span>
       </button>}
       {onAddColumn && (["before", "after"] as const).map(side =>
         <button key={side} type="button" role="menuitem" tabIndex={-1}

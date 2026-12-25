@@ -156,15 +156,13 @@ button .icon { margin-top: -2px; }
 .ribbon-group h4 { margin: auto 0 0; padding: 2px 0 4px; font-size: 11px; font-weight: 500; color: var(--muted); text-align: center; white-space: nowrap; }
 .ribbon-commands { display: flex; gap: 2px; }
 .cmd { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 58px; max-width: 84px; padding: 6px 4px 4px; border: 1px solid transparent; border-radius: 6px; background: none; font-size: 11px; line-height: 1.2; position: relative; }
-.cmd:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
+.cmd:hover:not([aria-disabled="true"]) { background: var(--hover); border-color: var(--hover-line); }
 .cmd[aria-pressed="true"] { background: #e0e7ff; border-color: #a5b4fc; }
 .cmd .icon { width: 24px; height: 24px; color: #334155; }
 .cmd span { text-align: center; }
-.cmd:disabled { opacity: .45; }
+.cmd[aria-disabled="true"] { opacity: .45; }
 .cmd.unavailable { opacity: .5; }
 .cmd .soon { position: absolute; top: 2px; right: 2px; font-size: 8px; text-transform: uppercase; letter-spacing: .05em; background: #f1f5f9; color: #64748b; border-radius: 3px; padding: 0 3px; }
-.cmd:has(.cmd-capability) { padding-inline-end: 15px; }
-.cmd .cmd-capability { position: absolute; inset-block-start: 2px; inset-inline-end: 2px; min-width: 10px; padding: 0 2px; border: 1px solid #b9a36b; border-radius: 2px; background: #fff5d6; color: #5f450b; font-size: 9px; font-weight: 700; text-align: center; }
 .cmd.primary { background: var(--accent); color: #fff; }
 .cmd.primary .icon { color: #fff; }
 .ribbon-pinned { display: flex; align-items: center; gap: 8px; padding: 0 6px 18px; }
@@ -200,9 +198,6 @@ button .icon { margin-top: -2px; }
 .stage { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: #e7e5e4; }
 .canvas-stage { flex: 1; min-height: 0; min-width: 0; overflow: hidden; display: flex; justify-content: center; padding: 16px; }
 .canvas-empty { margin: auto; }
-.device-tabs { display: flex; justify-content: center; gap: 0; border-top: 1px solid var(--line); background: var(--surface); flex: none; }
-.device-tabs button:not(dialog *) { border: 0; border-radius: 0; border-top: 2px solid transparent; padding: 6px 16px; display: flex; align-items: center; gap: 6px; font-size: 12px; background: none; }
-.device-tabs button:not(dialog *)[aria-pressed="true"] { border-top-color: var(--accent); color: var(--accent); font-weight: 600; }
 .tree { list-style: none; margin: 0 0 8px; padding: 0; }
 .tree.nested { padding-left: 12px; }
 .tree summary { cursor: pointer; padding: 6px 4px; }
@@ -368,11 +363,12 @@ select, textarea, .field input { padding: 4px 6px; border-color: #c8c8c8; }
 .ribbon-group h4 { font-size: 11px; font-weight: 400; color: var(--muted); padding: 1px 0 0; }
 .ribbon-commands { gap: 0; }
 .cmd { gap: 2px; min-width: 44px; max-width: 76px; padding: 3px 4px 2px; border-radius: 2px; font-size: 12px; line-height: 1.15; color: #444; }
-.cmd:hover:not(:disabled) { background: var(--hover); border-color: var(--hover-line); }
-.cmd:active:not(:disabled) { background: var(--pressed); border-color: var(--pressed-line); }
+.cmd:hover:not([aria-disabled="true"]) { background: var(--hover); border-color: var(--hover-line); }
+.cmd:active:not([aria-disabled="true"]) { background: var(--pressed); border-color: var(--pressed-line); }
 .cmd[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); }
 .cmd .icon { width: 30px; height: 30px; color: #2f64a6; stroke-width: 1.6; }
-.cmd:disabled { opacity: .4; }
+.cmd[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
+.cmd[aria-disabled="true"]:is(:hover, :active) { background: none; border-color: transparent; }
 .cmd.primary { background: none; color: #444; }
 .cmd.primary .icon { color: var(--file); }
 .cmd.small { padding: 1px 4px; gap: 4px; }
@@ -410,19 +406,12 @@ select, textarea, .field input { padding: 4px 6px; border-color: #c8c8c8; }
 .device-switch .count { border-radius: 2px; }
 
 /* Device tabs: sheet tabs at the bottom left of the canvas. */
-.device-tabs { justify-content: flex-start; padding: 0 0 2px 12px; background: #f0f0f0; border-top: 1px solid #cfcfcf; }
-.device-tabs button:not(dialog *) { border: 1px solid transparent; border-top: 0; margin-top: -1px; padding: 2px 12px 3px; font-size: 11px; color: #555; gap: 4px; }
-.device-tabs button:not(dialog *) .icon { width: 13px; height: 13px; }
-.device-tabs button:not(dialog *):hover:not(:disabled) { background: #e5e5e5; border-color: transparent; }
-.device-tabs button:not(dialog *)[aria-pressed="true"] { background: #fff; border-color: #cfcfcf; border-top: 1px solid #fff; color: #262626; font-weight: 400; box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* Folding side panels: the canvas takes the freed width. */
 .workspace.no-pages { grid-template-columns: 1fr 300px; }
 .workspace.no-inspector { grid-template-columns: 230px 1fr; }
 .workspace.no-pages.no-inspector { grid-template-columns: 1fr; }
 .workspace > aside[hidden] { display: none; }
-.device-tabs .panel-toggle { box-shadow: none; color: #555; }
-.device-tabs .panel-toggle[aria-pressed="true"] { background: none; border-color: transparent; color: #262626; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
 
 /* Full-colour icons: each icon's own ink and fills (icons.tsx). Chrome on
    coloured backgrounds (title bar, backstage, primary buttons) keeps
@@ -431,7 +420,7 @@ select, textarea, .field input { padding: 4px 6px; border-color: #c8c8c8; }
 .cmd .icon, .cmd.small .icon { color: var(--ink, #3f4752); }
 .backstage .icon, .quickbar .icon, .quick-inline .icon, button.primary .icon, .cmd.primary .icon { color: currentColor; }
 .backstage .icon-fill, .quickbar .icon-fill, .quick-inline .icon-fill, button.primary .icon-fill { display: none; }
-.cmd:disabled .icon { filter: grayscale(1); opacity: .55; }
+.cmd[aria-disabled="true"] .icon { filter: grayscale(1); opacity: .55; }
 
 /* In-app dialogs (dialogs.tsx): server and desktop shells alike. */
 .app-dialog { width: min(440px, 92vw); padding: 16px 20px 4px; }
@@ -488,9 +477,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .guide-y::after { top: 2px; left: 0; right: 0; height: 1px; }
 
 /* Bottom bar: view toggles and the canvas size, right of the device tabs. */
-.device-tabs .view-toggle { padding: 2px 8px 3px; color: #555; }
-.device-tabs .view-toggle[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); border-top-color: var(--pressed-line); color: #262626; box-shadow: none; }
-.canvas-size { font-size: 11px; color: var(--muted); padding: 3px 10px 0; white-space: nowrap; }
 
 /* Rich text (heading, paragraph, button text): a field that looks like one. */
 .rich-text { min-height: 26px; padding: 3px 6px; border: 1px solid #c8c8c8; border-radius: 2px; background: #fff; cursor: text; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -528,6 +514,9 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
 .cmd-backdrop .cmd-search { position: relative; width: 460px; max-width: calc(100vw - 24px); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; background: #fff; border: 1px solid #c6c6c6; border-radius: 2px; box-shadow: 0 8px 24px rgba(0,0,0,.18); }
 .cmd-backdrop .cmd-search input { flex: 1; width: auto; font-size: 13px; padding: 5px 8px; }
 .cmd-backdrop .cmd-results { position: static; width: 100%; box-shadow: none; border: 0; border-top: 1px solid #e1e1e1; padding: 4px 0 0; }
+.cmd-backdrop .cmd-search > .cmd-about { margin: 0; padding: 7px 4px 2px; border-top: 1px solid var(--line); color: var(--muted); line-height: 1.4; }
+.cmd-about > span { display: block; }
+.cmd-about b { color: var(--text); }
 .cmd-backdrop .cmd-search > p { width: 100%; margin: 2px 4px 0; }
 .ribbon-tabs { position: relative; z-index: 30; }
 .ribbon-tabs .file-menu { left: 4px; top: 100%; text-transform: none; }
@@ -645,7 +634,6 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
   clip-path: inset(50%);
 }
 
-/* A dialog opened from the bottom bar keeps its own buttons, see .device-tabs above. */
 .section-pricing-check, .field.compact .section-pricing-check { display: flex; gap: 6px; align-items: start; min-inline-size: 0; overflow-wrap: anywhere; }
 .section-pricing-check > input[type="checkbox"] { flex: none; inline-size: auto; margin: 1px 0 0; }
 .studio .rail-toggle { min-inline-size: 24px; min-block-size: 24px; }
