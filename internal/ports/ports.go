@@ -378,6 +378,21 @@ type StarterInfo struct {
 	// Targets limits the starter to targets; empty means every target
 	// (design starters are CMS-neutral).
 	Targets []string `json:"targets"`
+	// Category says what the site is for ("Restaurant and food").
+	Category string `json:"category,omitempty"`
+	// Pages and Languages (BCP 47, the first is the default) describe the
+	// design, so choosing a starter does not mean opening every one.
+	Pages     int      `json:"pages,omitempty"`
+	Languages []string `json:"languages,omitempty"`
+	// Translations holds the catalogue text by interface language.
+	Translations map[string]StarterText `json:"translations,omitempty"`
+}
+
+// StarterText is a starter's catalogue text in one interface language.
+type StarterText struct {
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	Category    string `json:"category,omitempty"`
 }
 
 // Serves reports whether the starter can begin a project of kind k on target.

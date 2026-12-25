@@ -3,11 +3,19 @@ package wordpress
 import (
 	"fmt"
 	"net/url"
+	"strings"
 
 	"studiora/internal/domain/design"
 )
 
-const galleryNativeViewerNote = "This published photo-only section becomes an editable native Gallery. WordPress 7.0 and later offer grouped enlargement; Studio layouts and crops do not carry over."
+const galleryNativeViewerNote = "This published photo-only section becomes an editable native Gallery. WordPress 7.0 and later offer grouped enlargement; Crops carry over, and the native Gallery keeps the number of columns; masonry, mosaic and slider layouts do not carry over."
+
+// WordPress stretches the photos of a short last row. Studio's grid keeps
+// every photo the same size.
+const (
+	nativeGalleryClass = "studiora-photos"
+	nativeGalleryCSS   = ":root .wp-block-gallery.has-nested-images." + nativeGalleryClass + " > figure.wp-block-image { flex-grow: 0; }\n"
+)
 
 // nativeGalleryBody only opts known photo-only bodies into the core viewer.
 // Leave mixed, customized, incomplete or ambiguous editable content alone.
@@ -50,12 +58,30 @@ func nativeGalleryBody(n design.Node, assetURL func(string) string) (int, []stri
 	return idx, sources, true
 }
 
-func (w *blockWriter) nativeGallery(photos []design.Node, sources []string) {
-	w.open("gallery", map[string]any{"columns": 3, "imageCrop": false, "linkTo": "none"})
-	w.raw(`<figure class="wp-block-gallery has-nested-images columns-3">`)
+// galleryShape carries a gallery photo's crop as the Image block's own shape.
+func galleryShape(photo design.Node, attrs map[string]any) []string {
+	ratio := map[string]string{"square": "1:1", "portrait": "3:4", "landscape": "4:3"}[photo.Prop("galleryCrop")]
+	if ratio == "" || photo.HasImageFrame() {
+		return nil
+	}
+	return imageShape(design.Node{Type: photo.Type, Props: map[string]string{"imageRatio": ratio}}, attrs)
+}
+
+func (w *blockWriter) nativeGallery(photos []design.Node, sources []string, columns string) {
+	count := 3
+	if columns != "" {
+		count = atoi(columns)
+	}
+	w.open("gallery", map[string]any{"className": nativeGalleryClass, "columns": count, "imageCrop": false, "linkTo": "none"})
+	w.raw(fmt.Sprintf(`<figure class="wp-block-gallery has-nested-images columns-%d %s">`, count, nativeGalleryClass))
 	for i, photo := range photos {
-		w.open("image", map[string]any{"linkDestination": "none", "lightbox": map[string]bool{"enabled": true}})
-		w.raw(fmt.Sprintf(`<figure class="wp-block-image"><img src="%s" alt="%s"/>`, esc(sources[i]), esc(photo.Prop("alt"))))
+		attrs := map[string]any{"linkDestination": "none", "lightbox": map[string]bool{"enabled": true}}
+		style := ""
+		if shape := galleryShape(photo, attrs); len(shape) > 0 {
+			style = ` style="` + strings.Join(shape, ";") + `"`
+		}
+		w.open("image", attrs)
+		w.raw(fmt.Sprintf(`<figure class="wp-block-image"><img src="%s" alt="%s"%s/>`, esc(sources[i]), esc(photo.Prop("alt")), style))
 		if caption := photo.Prop("caption"); caption != "" {
 			w.raw(`<figcaption class="wp-element-caption">` + esc(caption) + `</figcaption>`)
 		}

@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function create(page: Page, name: string, starter: string) {
   await page.goto("/");
-  await page.getByRole("region", { name: "Start with a layout" }).getByRole("button", { name: starter, exact: true }).click();
-  await page.getByRole("region", { name: "Preview", exact: true }).getByRole("button", { name: "Use this layout", exact: true }).click();
+  await page.getByRole("region", { name: "Choose a starter" }).getByRole("button", { name: starter, exact: true }).click();
+  await page.getByRole("region", { name: "Preview", exact: true }).getByRole("button", { name: "Use this starter", exact: true }).click();
   await page.getByLabel("Project name", { exact: true }).fill(name);
   await page.getByRole("button", { name: "Choose folder…", exact: true }).click();
   await page.getByRole("button", { name: "Create and open editor", exact: true }).click();
@@ -83,13 +83,62 @@ test("lays Home out as a full-width banner, the layouts beside a preview, then r
     const inner = await page.locator("main").evaluate((element) => element.clientWidth);
     const hero = (await page.locator(".launcher-hero").boundingBox())!;
     expect([hero.x, hero.y, hero.width], `banner at ${width}`).toEqual([main.x, main.y, inner]);
-    const [layouts, preview, recent] = [await box("Start with a layout"), await box("Preview"), await box("Recently opened")];
+    const [layouts, preview, recent] = [await box("Choose a starter"), await box("Preview"), await box("Recently opened")];
     expect(layouts.y).toBeGreaterThan(hero.y + hero.height);
     expect(Math.abs(layouts.y - preview.y)).toBeLessThan(1);
     expect(layouts.x + layouts.width).toBeLessThan(preview.x);
     expect(recent.y).toBeGreaterThan(Math.max(layouts.y + layouts.height, preview.y + preview.height));
     const rows = await page.locator(".launcher-starter").evaluateAll((cards) => new Set(cards.map((card) => Math.round(card.getBoundingClientRect().top))).size);
     expect(rows, `layout rows at ${width}`).toBe(2);
+  }
+});
+
+test("finds and uses a starter from the sidebar", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Starters", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Starters" })).toBeVisible();
+  const cards = page.locator(".desk-starter-card");
+  await expect(cards).toHaveCount(4);
+  const details = page.getByRole("region", { name: "Selected starter" });
+  await page.getByRole("searchbox", { name: "Find starters" }).fill("nothing like this");
+  await expect(page.getByText("No starters match that search.")).toBeVisible();
+  await page.getByRole("searchbox", { name: "Find starters" }).fill("food");
+  await expect(cards).toHaveCount(1);
+  await expect(details.getByRole("heading", { name: "Restaurant" })).toBeVisible();
+  await expect(details.getByText("4 pages · English")).toBeVisible();
+  await details.getByRole("button", { name: "Use this starter" }).press("Enter");
+  await expect(page.getByLabel("Starting point", { exact: true })).toHaveValue("restaurant");
+});
+
+test("keeps Home and the gallery in shape with many large starters", async ({ page }) => {
+  await page.route("**/call/*", async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (!body.startsWith('[{"id":"blank"')) return route.fulfill({ response, body });
+    const list = JSON.parse(body) as { id: string }[];
+    const large = Array.from({ length: 9 }, (_, index) => ({ ...list[1], id: `made-up-${index}`, name: `Made-up organisation number ${index + 1}`,
+      category: "Education", pages: 204, languages: ["en", "fr", "ar"], translations: null }));
+    await route.fulfill({ response, body: JSON.stringify([list[0], ...large, ...list.slice(1)]) });
+  });
+  await page.goto("/");
+  for (const [width, height] of [[1440, 900], [1024, 640], [390, 760]]) {
+    await page.setViewportSize({ width, height });
+    await page.getByRole("button", { name: "Home", exact: true }).click();
+    const all = page.getByRole("button", { name: "See all 13 starters", exact: true });
+    await expect(all).toBeVisible();
+    await expect(page.locator(".launcher-starter:visible")).toHaveCount(width > 760 ? 9 : 6);
+    if (width > 760) {
+      const [grid, preview] = [(await page.locator(".launcher-starter-grid").boundingBox())!, (await page.locator(".starter-preview").boundingBox())!];
+      expect(Math.abs(grid.y - preview.y), `level at ${width}`).toBeLessThan(2);
+    }
+    expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth), `Home at ${width}`).toBe(0);
+    await all.click();
+    await expect(page.locator(".desk-starter-card")).toHaveCount(13);
+    await page.locator(".desk-starter-card").nth(8).click();
+    const details = page.getByRole("region", { name: "Selected starter" });
+    await expect(details.getByText("204 pages · English, French, Arabic")).toBeVisible();
+    await expect(details.getByRole("button", { name: "Use this starter" })).toBeInViewport();
+    expect(await page.locator("main").evaluate((main) => main.scrollWidth - main.clientWidth), `Starters at ${width}`).toBe(0);
   }
 });
 
@@ -115,7 +164,7 @@ test("changes language and preferences without opening a project", async ({ page
 
   for (const [width, height] of [[1440, 900], [1024, 640], [390, 760]]) {
     await page.setViewportSize({ width, height });
-    for (const view of ["Accueil", "Mes projets", "Nouveau projet"]) {
+    for (const view of ["Accueil", "Mes projets", "Modèles", "Nouveau projet"]) {
       await page.getByRole("button", { name: view, exact: true }).click();
       await expect(page.locator("main h1")).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `${view} at ${width}`).toBeLessThanOrEqual(width);
@@ -125,9 +174,9 @@ test("changes language and preferences without opening a project", async ({ page
     }
   }
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const view of ["Accueil", "Mes projets"]) {
+  for (const view of ["Accueil", "Mes projets", "Modèles"]) {
     await page.getByRole("button", { name: view, exact: true }).click();
-    await expect(page.locator(".project-cover[data-drawn]").first()).toBeVisible();
+    await expect(page.locator(".project-cover[data-drawn], .desk-starter-details img").first()).toBeVisible();
     await page.evaluate(axe.source);
     const problems = await page.evaluate(async () => {
       const { axe } = window as typeof window & { axe: { run: (context: unknown, options: unknown) => Promise<{ violations: { id: string }[] }> } };

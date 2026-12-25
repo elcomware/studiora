@@ -4,7 +4,10 @@ export const galleryLayouts = ["grid", "masonry", "mosaic", "slider", "filmstrip
 export type GalleryLayout = typeof galleryLayouts[number];
 export const galleryCrops = ["natural", "square", "portrait", "landscape"] as const;
 export type GalleryPhoto = { key: string; node: DNode };
-export type GalleryDraft = { layout: GalleryLayout; photos: GalleryPhoto[] };
+/** "" keeps the responsive default. Only these layouts have columns to count. */
+export const galleryColumnCounts = ["", "2", "3", "4", "5", "6"] as const;
+export const hasGalleryColumns = (layout: GalleryLayout) => layout === "grid" || layout === "masonry" || layout === "mosaic";
+export type GalleryDraft = { layout: GalleryLayout; photos: GalleryPhoto[]; columns?: string };
 export const gallerySource = ({ node }: GalleryPhoto) => node.props?.src ?? "";
 const bodySlot = (node: DNode) => node.children?.findIndex(child => child.props?.sectionSlot === "body") ?? -1;
 
@@ -13,7 +16,7 @@ export function readGallery(node?: DNode): GalleryDraft | undefined {
   if (!layout || !node) return;
   const photos = (node.children?.[bodySlot(node)]?.children ?? []).filter(child => child.type === "image")
     .map((child, index) => ({ key: `saved-${index}`, node: child }));
-  return { layout, photos };
+  return { layout, photos, columns: node.props?.galleryColumns ?? "" };
 }
 
 export function writeGallery(node: DNode, draft: GalleryDraft): DNode {
@@ -33,5 +36,8 @@ export function writeGallery(node: DNode, draft: GalleryDraft): DNode {
   content.push(...photos.slice(imageIndex));
   if (bodyIndex < 0) children.push({ ...body, children: content });
   else children[bodyIndex] = { ...body, children: content };
-  return { ...node, props: { ...node.props, galleryLayout: draft.layout }, children };
+  const props: Record<string, string> = { ...node.props, galleryLayout: draft.layout };
+  delete props.galleryColumns;
+  if (draft.columns && hasGalleryColumns(draft.layout)) props.galleryColumns = draft.columns;
+  return { ...node, props, children };
 }

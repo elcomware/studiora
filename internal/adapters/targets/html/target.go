@@ -537,7 +537,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			for i, child := range n.Children {
 				childPath := fmt.Sprintf("%s/%d", np, i)
 				if i == index {
-					r.galleryBody(childPath, child, n.GalleryLayout())
+					r.galleryBody(childPath, child, n.GalleryLayout(), n.Prop("galleryColumns"))
 				} else {
 					r.node(childPath, child)
 				}
@@ -572,7 +572,11 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			}
 			focus = ` tabindex="0" role="region" aria-label="` + esc(label) + `"`
 		}
-		r.w("<div%s%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), scroll, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), m, focus)
+		gap := ""
+		if g := n.Prop("gap"); g != "" && !n.VariesPerDevice("gap") {
+			gap = styleAttr([]string{"gap:" + g})
+		}
+		r.w("<div%s%s%s%s>\n", classAttr("columns", mobileClass, stylecss.PhoneColumnPairsClass(n), scroll, stylecss.ColumnSeparatorClass(n), stylecss.ContainerWidthClass(n), sc, backgroundVideoClass(video)), gap, m, focus)
 		r.nodes(np, n.Children)
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
@@ -619,6 +623,12 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		href := n.Prop("url")
 		if pg := n.Prop("page"); pg != "" {
 			href = r.pageHref(pg)
+			if anchor := n.Prop("pageAnchor"); anchor != "" {
+				if p, ok := r.doc.Page(pg); ok && r.included(p) {
+					// As in menus: a translation can have different sections.
+					href = r.exactPageHref(p) + "#" + anchor
+				}
+			}
 		}
 		style := "fill"
 		if n.Prop("style") == "outline" {
@@ -630,7 +640,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		src := r.assetSrc(ref)
 		attrs := r.imageAttrs(ref, r.lazyImages)
 		width := ""
-		if w := n.Prop("width"); w != "" {
+		if w := n.Prop("width"); w != "" && !n.VariesPerDevice("width") {
 			width = styleAttr([]string{"width:" + w})
 		}
 		if caption := n.Prop("caption"); strings.TrimSpace(caption) != "" {

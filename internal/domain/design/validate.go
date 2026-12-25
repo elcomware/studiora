@@ -38,6 +38,7 @@ var (
 	imageTextSequenceRe = regexp.MustCompile(`^[0-9a-f]{32}$`)
 	slugRe              = regexp.MustCompile(`^[a-z][a-z0-9-]{0,59}$`)
 	hexRe               = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+	translucentHex      = regexp.MustCompile(`^#[0-9a-fA-F]{8}$`)
 	lenRe               = regexp.MustCompile(`^(0|[0-9]+(\.[0-9]+)?(px|rem|em|%|vh|vw|ch))$`)
 	cssBad              = regexp.MustCompile(`[;{}<>\\]`)
 	pageRe              = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
@@ -242,8 +243,14 @@ func (v *validator) tokens() {
 			v.add(p, "invalid or duplicate slug %q", c.Slug)
 		}
 		seen["c"+c.Slug] = true
-		if !hexRe.MatchString(c.Value) {
-			v.add(p, "colour must be #rrggbb, got %q", c.Value)
+		switch {
+		case hexRe.MatchString(c.Value):
+		case !translucentHex.MatchString(c.Value):
+			v.add(p, "colour must be #rrggbb or #rrggbbaa, got %q", c.Value)
+		case c.Slug == t.Base.Background || c.Slug == t.Base.Text:
+			v.add(p, "the page background and text colours must be opaque")
+		case v.doc.Schema < AuthoringControlsSchemaVersion:
+			v.add(p, "a colour with opacity requires schema %d", AuthoringControlsSchemaVersion)
 		}
 	}
 	for i, f := range t.Fonts {
@@ -389,6 +396,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "exact photo label colour must be #rrggbb")
 		}
 	}
+	v.checkAuthoringControls(path, n)
 	if n.HasPhotoLabelPreference() && v.doc.Schema < PhotoLabelSchemaVersion {
 		v.add(path, "photo label requires schema %d", PhotoLabelSchemaVersion)
 	}
@@ -690,6 +698,10 @@ func (v *validator) props(path string, n Node, spec Spec) {
 				}
 			}
 			if val != "" {
+				if ImageFrameProp(base) && n.Type != NodeImage {
+					v.add(path, "%s goes on an image, not a %s", base, n.Type)
+					continue
+				}
 				if base == "textureOpacity" && v.doc.Schema < TextureOpacitySchemaVersion {
 					v.add(path, "texture opacity requires schema %d", TextureOpacitySchemaVersion)
 				}

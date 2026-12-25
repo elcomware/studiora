@@ -206,7 +206,7 @@ func (n Node) portableDividerCopy(tokens Tokens) (Node, bool) {
 	fixed := n.Prop("dividerFixedColor")
 	if fixed == "" {
 		if token, ok := tokens.Color(n.Prop("color")); ok {
-			fixed = token.Value
+			fixed = OpaqueHex(token.Value)
 		}
 	}
 	delete(n.Props, "dividerStyleRef")

@@ -20,7 +20,7 @@ import (
 // Selectors start with :root so they outrank WordPress's own block and
 // element styles (mostly :root :where(...), specificity 0,1,0).
 
-var styleOpts = stylecss.Options{ColumnAlignmentImportant: true, Vars: stylecss.Vars{
+var styleOpts = stylecss.Options{ColumnAlignmentImportant: true, ImageFigure: true, CentredFlow: ".is-layout-constrained", ContentWidth: "var(--wp--style--global--content-size)", Vars: stylecss.Vars{
 	Color:   func(s string) string { return presetVar("color", s) },
 	Font:    func(s string) string { return presetVar("font-family", s) },
 	Size:    func(s string) string { return presetVar("font-size", s) },
@@ -79,7 +79,8 @@ func unshippableBackgroundImage(prop, value string) bool {
 // the canvas does, everything else its block wrapper.
 func nodeSelector(n design.Node, class string) string {
 	if n.Type == design.NodeButton {
-		return ":root ." + class + " .wp-block-button__link"
+		// One button's own look outranks the site-wide Buttons style.
+		return ":root ." + class + ".wp-block-button .wp-block-button__link"
 	}
 	return ":root ." + class
 }
@@ -130,6 +131,9 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeBreadcrumbs) {
 		b.WriteString(breadcrumbsCSS)
 	}
+	if d.MarksActiveMenuItems() {
+		b.WriteString(stylecss.MenuActiveCSS(menuActive))
+	}
 	if usesMegaMenu(d) {
 		writeMegaCSS(&b)
 	}
@@ -174,6 +178,9 @@ func customCSS(d *design.Document) string {
 	}
 	linkReach(&b, t)
 	writeFigureWidths(&b, d)
+	if usesNode(d, func(n design.Node) bool { return n.GalleryLayout() != "" }) {
+		b.WriteString(nativeGalleryCSS)
+	}
 	for _, r := range stylecss.Collect(d) {
 		sel := nodeSelector(r.Node, r.Class)
 		item := sel
@@ -181,7 +188,7 @@ func customCSS(d *design.Document) string {
 			item = ":root .wp-block-buttons:has(> ." + r.Class + ")"
 		}
 		n := r.Node
-		n.Props = withoutAssets(stylecss.Props(n))
+		n.Props = withoutAssets(n.Props)
 		styleOpts.NodeRules(&b, t, n, sel, item)
 		stylecss.AuthoredGutterRules(&b, sel, n)
 	}

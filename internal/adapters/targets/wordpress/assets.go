@@ -87,7 +87,7 @@ func (w *blockWriter) assetBlock(values []string, write func(w *blockWriter, src
 			return
 		}
 	}
-	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns, language: w.language}
+	inner := &blockWriter{doc: w.doc, year: w.year, name: w.name, slug: w.slug, patterns: w.patterns, language: w.language, inGallery: w.inGallery}
 	srcs := make([]string, len(values))
 	php := map[string]string{}
 	names := []string{}
@@ -194,10 +194,11 @@ type themeFeatures struct {
 	Videos         themeVideos
 	ImageHooks     string
 	PhoneScroll    bool
+	MenuActive     bool // a menu marks the current page (menu_active.go)
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.PricingBilling || f.ToTop || f.PhoneScroll || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.SEO || f.FAQ || f.VisitorList || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -253,6 +254,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 	b.WriteString(f.ImageHooks)
 	if f.PhoneScroll {
 		b.WriteString(phoneColumnsPHP)
+	}
+	if f.MenuActive {
+		b.WriteString(menuActivePHP)
 	}
 	if f.Anchors {
 		writeAnchorHook(&b)

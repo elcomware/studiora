@@ -99,7 +99,7 @@ test("starts from a real starter preview and keeps the create action next to the
   await page.setViewportSize({ width: 1380, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "New project", exact: true })).toHaveCount(1);
-  const starters = page.getByRole("region", { name: "Start with a layout" });
+  const starters = page.getByRole("region", { name: "Choose a starter" });
   const restaurant = starters.getByRole("button", { name: "Restaurant", exact: true });
   await expect(restaurant).toBeVisible();
   const preview = restaurant.locator("img");
@@ -111,7 +111,7 @@ test("starts from a real starter preview and keeps the create action next to the
   const selected = page.getByRole("region", { name: "Preview", exact: true });
   await expect(selected.getByRole("heading", { name: "Restaurant", exact: true })).toBeVisible();
   await expect.poll(() => selected.locator("img").evaluateAll(images => images.map(image => (image as HTMLImageElement).naturalWidth))).toEqual([1280]);
-  await selected.getByRole("button", { name: "Use this layout", exact: true }).press("Enter");
+  await selected.getByRole("button", { name: "Use this starter", exact: true }).press("Enter");
   await expect(page.getByLabel("Project name", { exact: true })).toBeFocused();
   await expect(page.getByLabel("Starting point", { exact: true })).toHaveValue("restaurant");
   const summary = page.getByRole("complementary", { name: "Project summary" });

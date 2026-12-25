@@ -98,8 +98,16 @@ Generated from the application registry. This describes the destination export, 
 | `style.fontWeight` | emulated | native | emulated | none |
 | `style.gradientAngle` | emulated | native | emulated | none |
 | `style.gradientFrom` | emulated | native | emulated | none |
+| `style.gradientFromStop` | emulated | native | emulated | none |
 | `style.gradientTo` | emulated | native | emulated | none |
+| `style.gradientToStop` | emulated | native | emulated | none |
+| `style.gradientType` | emulated | native | emulated | none |
+| `style.gradientVia` | emulated | native | emulated | none |
+| `style.gradientViaStop` | emulated | native | emulated | none |
 | `style.hidden` | emulated | native | emulated | none |
+| `style.imageFit` | emulated | native | emulated | none |
+| `style.imagePosition` | emulated | native | emulated | none |
+| `style.imageRatio` | emulated | native | emulated | none |
 | `style.letterSpacing` | emulated | native | emulated | none |
 | `style.lineHeight` | emulated | native | emulated | none |
 | `style.margin` | emulated | native | emulated | none |

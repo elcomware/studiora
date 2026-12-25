@@ -239,15 +239,27 @@ func (r *renderer) slideshow(np string, n design.Node, m, sc, video string) {
 		r.nodes(fmt.Sprintf("%s/%d", np, i), c.Children)
 		if count > 1 && n.Prop("arrows") != "hide" && arrows != "none" {
 			// Without script each slide links to its own neighbours, so
-			// Previous and Next are right on every slide.
-			r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"Previous slide\"><span aria-hidden=\"true\">%s</span></a>", esc(ids[(i+count-1)%count]), previous)
-			r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"Next slide\"><span aria-hidden=\"true\">%s</span></a>\n", esc(ids[(i+1)%count]), next)
+			// Previous and Next are right on every slide. A slideshow that
+			// stops at its ends has no way past them.
+			loop := n.Prop("loop") != "false"
+			if loop || i > 0 {
+				r.w("<a class=\"slideshow-arrow slideshow-prev\" href=\"#%s\" aria-label=\"Previous slide\"><span aria-hidden=\"true\">%s</span></a>", esc(ids[(i+count-1)%count]), previous)
+			}
+			if loop || i < count-1 {
+				r.w("<a class=\"slideshow-arrow slideshow-next\" href=\"#%s\" aria-label=\"Next slide\"><span aria-hidden=\"true\">%s</span></a>\n", esc(ids[(i+1)%count]), next)
+			}
 		}
 		r.writeBackgroundVideo(slideVideo)
 		r.w("</div>\n")
 	}
 	r.w("</div>")
-	if count > 1 && n.Prop("dots") != "hide" && indicators != "none" {
+	if indicators == "fraction" {
+		// The counter needs the script to follow the slides; the canvas,
+		// which has none, shows how it will look.
+		if count > 1 && r.src.Preview && n.Prop("dots") != "hide" {
+			r.w("<p class=\"slideshow-count\"><span>1 / %d</span></p>", count)
+		}
+	} else if count > 1 && n.Prop("dots") != "hide" && indicators != "none" {
 		r.w("<ol class=\"slideshow-dots\">")
 		for i, id := range ids {
 			r.w("<li><a href=\"#%s\" aria-label=\"Slide %d\">", esc(id), i+1)

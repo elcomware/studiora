@@ -7,6 +7,22 @@ import (
 	"studiora/internal/domain/design"
 )
 
+func TestGradientShapeStopsAndMiddleColour(t *testing.T) {
+	for want, props := range map[string]map[string]string{
+		"background-image: linear-gradient(20deg, C(ink) 10%, C(accent) 40%, C(paper) 90%)": {
+			"gradientFrom": "ink", "gradientVia": "accent", "gradientTo": "paper", "gradientAngle": "20",
+			"gradientFromStop": "10", "gradientViaStop": "40", "gradientToStop": "90"},
+		"background-image: radial-gradient(circle at center, C(ink), C(paper))": {
+			"gradientType": "radial", "gradientFrom": "ink", "gradientTo": "paper", "gradientAngle": "20"},
+	} {
+		var css strings.Builder
+		opts.Rules(&css, tokens, design.NodeGroup, ".hero", props)
+		if !strings.Contains(css.String(), want) {
+			t.Errorf("missing %s in\n%s", want, css.String())
+		}
+	}
+}
+
 func TestBackgroundLayersKeepTheirOrderAcrossDeviceOverrides(t *testing.T) {
 	var css strings.Builder
 	opts.Rules(&css, tokens, design.NodeGroup, ".hero", map[string]string{

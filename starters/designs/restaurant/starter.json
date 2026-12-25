@@ -1,0 +1,17 @@
+{
+  "order": 70,
+  "name": "Restaurant",
+  "category": "Food and drink",
+  "description": "A neighbourhood restaurant: its logo, a seasonal menu, opening hours and a contact page.",
+  "pages": 4,
+  "languages": [
+    "en"
+  ],
+  "translations": {
+    "fr": {
+      "name": "Restaurant",
+      "category": "Restauration",
+      "description": "Un restaurant de quartier : logo, carte de saison, horaires et page de contact."
+    }
+  }
+}

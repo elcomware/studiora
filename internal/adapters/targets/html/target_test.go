@@ -229,3 +229,29 @@ func TestRejects(t *testing.T) {
 		t.Error("invalid design accepted")
 	}
 }
+
+func TestAButtonOpensASectionOnlyOnAPublishedPage(t *testing.T) {
+	doc := loadStarter(t, "simple")
+	doc.Schema = design.AuthoringControlsSchemaVersion
+	doc.Pages[0].Nodes = []design.Node{
+		{Type: design.NodeButton, Props: map[string]string{"text": "Fees", "page": "about", "pageAnchor": "fees"}},
+		{Type: design.NodeColumns, Props: map[string]string{"gap": "8px"}, Children: []design.Node{{Type: design.NodeColumn}, {Type: design.NodeColumn}}},
+	}
+	page := func() string {
+		return string(compile(t, ports.Source{Design: doc}).Files["site/index.html"])
+	}
+	got := page()
+	for _, want := range []string{`href="about/#fees"`, `style="gap:8px"`} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %s in\n%s", want, got)
+		}
+	}
+	for i := range doc.Pages {
+		if doc.Pages[i].ID == "about" {
+			doc.Pages[i].Status = design.PageDraft
+		}
+	}
+	if got := page(); strings.Contains(got, "#fees") {
+		t.Errorf("a draft page is not published, so nothing can open its section:\n%s", got)
+	}
+}
