@@ -42,6 +42,11 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   active colour. A page in several sections is marked in one: the page it belongs
   to (Page settings, Navigation menus), its own item, or the first section.
 - **Icons beside words** take a space, and on buttons can sit at the far edge.
+- **Pages** can be duplicated, also as the version in another site language. A
+  page can take its own copy of the layout, header and footer, and the Structure
+  panel shows the header and footer of the open page.
+- **Number fields** keep a value a design cannot store, say what to type instead
+  and take typed degree signs, so one slip no longer stops saving.
 - **French loads on demand**, so startup JavaScript is 160,445 of 180,000 gzip
   bytes with Bun 1.5.0. A French start waits for it instead of flashing English.
 - **Export faults fixed**: the gap of Columns was ignored in both outputs; a

@@ -582,7 +582,7 @@ export function slugify(s: string): string {
     .slice(0, 60);
 }
 
-function unique(base: string, taken: Set<string>): string {
+export function unique(base: string, taken: Set<string>): string {
   let s = base || "page";
   if (!/^[a-z0-9]/.test(s)) s = "p-" + s;
   let n = 2;
@@ -747,6 +747,10 @@ export function templateFor(doc: Doc, page: Page | undefined): Template | undefi
   }
   return undefined;
 }
+
+// The parts a layout shows, in page order.
+export const partRefs = (nodes: DNode[] | null | undefined): string[] =>
+  (nodes ?? []).flatMap((node) => [...(node.type === "part" && node.props?.ref ? [node.props.ref] : []), ...partRefs(node.children)]);
 
 // Copy a shared template before editing one page's layout. Template
 // parts remain shared; the page's content and other page assignments do not change.

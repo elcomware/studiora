@@ -442,6 +442,7 @@ const captions: Record<string, string> = {
   Copy: "Copier",
   Delete: "Supprimer",
   "Delete page": "Supprimer la page",
+  "Duplicate page": "Dupliquer la page",
   Duplicate: "Dupliquer",
   "Duplicate empty row": "Dupliquer la rangée vide",
   Edit: "Modifier",
