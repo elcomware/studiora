@@ -75,6 +75,7 @@ import { alternateImageTextRun, imageTextContinuation, imageTextRun, imageTextSe
 const AddPageDialog = lazy(() => import("./AddPageDialog"));
 const NodeOutline = lazy(() => import("./NodeOutline"));
 const OutlineSplitter = lazy(() => import("./OutlineSplitter"));
+const InspectorResizer = lazy(() => import("./InspectorResizer"));
 const OutlineHelp = lazy(() => import("./OutlineSplitter").then(m => ({ default: m.OutlineHelp })));
 const StructureTool = lazy(() => import("./StructureTool"));
 const ExpandedTextWriter = lazy(() => import("./ExpandedTextWriter"));
@@ -1845,7 +1846,8 @@ export function Studio(props: StudioProps) {
               <span className="rail-label">{text("studio.inspector")}</span>
             </aside>
           )}
-          <aside className="inspector" aria-label={text("studio.inspector")} hidden={canvasFocus || !showInspector}>
+          <aside id="studio-inspector" className="inspector" aria-label={text("studio.inspector")} hidden={canvasFocus || !showInspector}>
+            {!canvasFocus && showInspector && <Suspense fallback={null}><InspectorResizer /></Suspense>}
             <div className="panel-head">
               <h2>{text("studio.inspector")}</h2>
               <div className="inspector-panel-actions">

@@ -481,10 +481,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="el-headings"]').click();
   await expect(tool.getByLabel("Element", { exact: true })).toHaveValue("heading");
   await tool.locator("summary", { hasText: /^Text$/ }).click();
-  await page.locator('.studio-tool-dialog [id="el-textTransform"]').selectOption("uppercase");
+  await page.locator('.studio-tool-dialog').getByRole("group", { name: "Case", exact: true }).getByRole("button", { name: "Uppercase", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("text-transform", "uppercase");
-  await page.locator('.studio-tool-dialog [id="el-textTransform"]').selectOption("");
+  await page.locator('.studio-tool-dialog').getByRole("group", { name: "Case", exact: true }).getByRole("button", { name: "Uppercase", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(freshHeading).toHaveCSS("text-transform", "none");
   await closeTool();
@@ -683,10 +683,10 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await openRegion(page, "Body");
   await page.locator('[data-command="body-texture"]').click();
   await expect(page.locator("#body-texture")).toBeFocused();
-  await page.locator("#body-texture").selectOption("dots");
+  await page.getByRole("group", { name: "Texture", exact: true }).getByRole("button", { name: "Dots", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await expect(canvas.locator("body")).toHaveCSS("background-image", /data:image\/svg\+xml/);
-  await page.locator("#body-texture").selectOption("");
+  await page.getByRole("group", { name: "Texture", exact: true }).getByRole("button", { name: "Dots", exact: true }).click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await closeTool();
   await openRegion(page, "Header");

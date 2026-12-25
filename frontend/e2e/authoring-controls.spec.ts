@@ -109,8 +109,8 @@ test("a photo is resized, cropped and reshaped on the canvas, one screen size at
   await expect.poll(async () => (await box(photo)).overflow).toBe(0);
   await photo.click();
   await inspector.locator('[data-breakpoint="mobile"]').click();
-  await inspector.locator('[id="st-imageRatio@mobile"]').selectOption("1:1");
-  await inspector.locator('[id="st-imagePosition@mobile"]').selectOption("top left");
+  await inspector.getByRole("group", { name: "Shape", exact: true }).getByRole("button", { name: "Square (1:1)", exact: true }).click();
+  await inspector.getByRole("group", { name: "Part to keep in view", exact: true }).getByRole("button", { name: "Top left", exact: true }).click();
   await expect(photo).toHaveCSS("object-position", "0% 0%");
   await expect.poll(async () => { const r = await box(photo); return r.width - r.height; }).toBe(0);
   await saved(page);
@@ -132,7 +132,7 @@ test("a colour can be see-through and a gradient takes a middle colour and any a
     if (!await inspector.locator(id).isVisible()) await inspector.locator("summary").filter({ hasText: name }).click();
   };
   await open("#st-background", "Background");
-  await inspector.getByRole("button", { name: "Custom colour: Background", exact: true }).click();
+  await inspector.getByRole("button", { name: /^Background: / }).click();
   await inspector.getByRole("textbox", { name: "Hex code" }).fill("#336699");
   await inspector.getByRole("spinbutton", { name: "Opacity (%)" }).fill("140");
   await expect(inspector.getByRole("button", { name: "Apply colour" })).toBeDisabled();
@@ -142,20 +142,39 @@ test("a colour can be see-through and a gradient takes a middle colour and any a
   await expect(panel).toHaveCSS("background-color", "rgba(51, 102, 153, 0.4)");
 
   await open("#st-gradientFrom", "Gradient and texture");
+  await inspector.getByRole("button", { name: "Add a gradient", exact: true }).click();
   const colour = async (key: string, label: string, hex: string) => {
-    await inspector.getByRole("button", { name: `Custom colour: ${label}`, exact: true }).click();
+    await inspector.locator(`#st-${key}`).click();
+    await expect(inspector.locator(`#st-${key}`)).toHaveAccessibleName(new RegExp(`^${label}: `));
     await inspector.getByRole("textbox", { name: "Hex code" }).fill(hex);
     await inspector.getByRole("button", { name: "Apply colour" }).click();
-    await expect(inspector.locator(`#st-${key}`)).not.toHaveValue("");
+    await expect(inspector.locator(`#st-${key}`)).toHaveAttribute("value", `custom-${hex.slice(1)}`);
   };
   await colour("gradientFrom", "Gradient from", "#102030");
+  await inspector.getByRole("button", { name: "Add a middle colour", exact: true }).click();
   await colour("gradientVia", "Gradient middle colour", "#405060");
-  await colour("gradientTo", "Gradient to", "#708090");
   await inspector.locator("#st-gradientViaStop").fill("30");
+  await inspector.getByRole("slider", { name: "Last colour", exact: true }).focus();
+  await colour("gradientTo", "Gradient to", "#708090");
   await inspector.locator("#st-gradientAngle").fill("20");
   await expect(panel).toHaveCSS("background-image", "linear-gradient(20deg, rgb(16, 32, 48), rgb(64, 80, 96) 30%, rgb(112, 128, 144))");
-  await inspector.locator("#st-gradientType").selectOption("radial");
+  // The bar moves a colour by key and by dragging, and never past the next one.
+  const middle = inspector.getByRole("slider", { name: "Middle colour", exact: true });
+  await expect(middle).toHaveAttribute("aria-valuenow", "30");
+  await middle.press("Shift+ArrowRight");
+  await expect(panel).toHaveCSS("background-image", /rgb\(64, 80, 96\) 40%/);
+  const grip = (await middle.boundingBox())!, bar = (await inspector.getByRole("group", { name: "Colours of the gradient" }).boundingBox())!;
+  await page.mouse.move(grip.x + grip.width / 2, grip.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(bar.x + bar.width * .7, grip.y + 8, { steps: 4 });
+  await page.mouse.move(bar.x + bar.width + 60, grip.y + 8, { steps: 4 });
+  await page.mouse.up();
+  await expect(middle).toHaveAttribute("aria-valuenow", "100");
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(middle).toHaveAttribute("aria-valuenow", "40");
+  await inspector.getByRole("button", { name: "Round", exact: true }).click();
   await expect(panel).toHaveCSS("background-image", /^radial-gradient\(circle/);
+  await expect(inspector.locator("#st-gradientAngle")).toHaveCount(0);
   await saved(page);
   const design = await read(page);
   expect(design.schema).toBe(28);
@@ -175,7 +194,7 @@ test("a menu marks the current page and its open submenu", async ({ page }) => {
   await page.getByRole("complementary", { name: "Outline" }).getByRole("button", { name: /^Menu/ }).first().click();
   await inspector.getByRole("tab", { name: "Appearance", exact: true }).click();
   await inspector.getByLabel("Mark the active item").selectOption("line");
-  await inspector.getByRole("button", { name: "Custom colour: Active item colour", exact: true }).click();
+  await inspector.getByRole("button", { name: /^Active item colour: / }).click();
   await inspector.getByRole("textbox", { name: "Hex code" }).fill("#b3261e");
   await inspector.getByRole("button", { name: "Apply colour" }).click();
   await saved(page);
@@ -254,7 +273,7 @@ test("slideshow counter, gallery columns and a button's section reach the publis
   await inspector.getByLabel("Indicator position").selectOption("below");
   await inspector.getByLabel("After the last slide").selectOption("false");
   await inspector.getByLabel("Arrow background").selectOption("none");
-  await inspector.getByRole("button", { name: "Custom colour: Arrow colour", exact: true }).click();
+  await inspector.getByRole("button", { name: /^Arrow colour: / }).click();
   await inspector.getByRole("textbox", { name: "Hex code" }).fill("#b3261e");
   await inspector.getByRole("button", { name: "Apply colour" }).click();
   await expect(show.locator(".slideshow-arrow").first()).toHaveCSS("color", "rgb(179, 38, 30)");

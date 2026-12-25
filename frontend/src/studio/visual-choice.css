@@ -1,0 +1,43 @@
+.visual-choice { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 2px; min-inline-size: 0; border-radius: 5px; }
+.visual-choice[data-kind="segments"], .visual-choice[data-kind="pad"] { padding: 2px; background: #f3f5f8; }
+.studio .visual-choice > button {
+  display: grid; place-items: center; min-inline-size: 0; min-block-size: 24px; padding: 2px;
+  border: 1px solid transparent; border-radius: 3px; background: none; color: var(--muted);
+}
+.studio .visual-choice > button:hover { color: var(--text); background: #e8ebf1; }
+.studio .visual-choice > button[data-actual] { color: var(--text); border-color: #c9cfd8; }
+.studio .visual-choice > button[aria-pressed="true"] { background: #fff; color: var(--accent); border-color: var(--accent); }
+.studio .visual-choice > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.visual-choice-word { font-size: 12px; font-weight: 600; line-height: 1; }
+.visual-choice-line { inline-size: 20px; block-size: 0; border-block-start: 2px solid currentColor; }
+.visual-choice-edges { inline-size: 14px; block-size: 14px; border: 1px solid #c9cfd8; }
+.visual-choice-edges:is([data-value="all"], [data-value^="top"]) { border-block-start: 2px solid currentColor; }
+.visual-choice-edges:is([data-value="all"], [data-value$="bottom"]) { border-block-end: 2px solid currentColor; }
+.visual-choice-edges:is([data-value="all"], [data-value="left"]) { border-left: 2px solid currentColor; }
+.visual-choice-edges:is([data-value="all"], [data-value="right"]) { border-right: 2px solid currentColor; }
+.visual-choice-gradient { inline-size: 30px; block-size: 14px; border-radius: 2px; background: linear-gradient(90deg, currentColor, #fff); box-shadow: 0 0 0 1px #0002; }
+.visual-choice-gradient[data-value="radial"] { background: radial-gradient(circle, currentColor, #fff); }
+.visual-choice-tone { inline-size: 14px; block-size: 14px; border-radius: 50%; background: #1f2530; box-shadow: 0 0 0 1px #5b6473; }
+.visual-choice-tone[data-value="light"] { background: #fff; }
+
+.visual-choice[data-kind="tiles"] { gap: 5px; }
+.studio .visual-choice[data-kind="tiles"] > button { min-block-size: 50px; align-content: center; gap: 6px; background: #f3f5f8; }
+.studio .visual-choice[data-kind="tiles"] > button:hover { border-color: #c9cfd8; }
+.studio .visual-choice[data-kind="tiles"] > button[aria-pressed="true"] { background: #fff; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.visual-choice small { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; line-height: 12px; }
+.visual-choice-shadow { inline-size: 24px; block-size: 16px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1px #0002; }
+.visual-choice-shadow[data-value="small"] { box-shadow: 0 1px 3px #0006; }
+.visual-choice-shadow[data-value="medium"] { box-shadow: 0 3px 7px #0006; }
+.visual-choice-shadow[data-value="large"] { box-shadow: 0 5px 12px 1px #0008; }
+.visual-choice-ratio { display: block; border: 1.5px solid currentColor; border-radius: 2px; }
+.visual-choice-texture { inline-size: 32px; block-size: 20px; border-radius: 2px; background: #fff radial-gradient(currentColor 1px, transparent 1.5px) 0 0 / 5px 5px; }
+.visual-choice-texture[data-value="grid"] { background: linear-gradient(currentColor 1px, transparent 1px) 0 0 / 6px 6px, linear-gradient(90deg, currentColor 1px, #fff 1px) 0 0 / 6px 6px; }
+.visual-choice-texture[data-value="lines"] { background: repeating-linear-gradient(currentColor 0 1px, #fff 1px 5px); }
+.visual-choice-texture[data-value="diagonal"] { background: repeating-linear-gradient(45deg, currentColor 0 1px, #fff 1px 5px); }
+.visual-choice-texture[data-value="cross"] { background: repeating-linear-gradient(45deg, currentColor 0 1px, transparent 1px 5px), repeating-linear-gradient(-45deg, currentColor 0 1px, #fff 1px 5px); }
+
+.visual-choice[data-kind="pad"] { inline-size: max-content; grid-template-columns: repeat(3, 28px); direction: ltr; }
+.studio .visual-choice[data-kind="pad"] > button { min-block-size: 20px; padding: 0; }
+.visual-choice[data-kind="pad"] > button::after { content: ""; inline-size: 5px; block-size: 5px; border-radius: 50%; background: #7a8392; }
+.visual-choice[data-kind="pad"] > button[aria-pressed="true"]::after { inline-size: 12px; block-size: 12px; border-radius: 3px; background: var(--accent); }
+.visual-choice[data-kind="pad"] > button[data-actual]::after { inline-size: 9px; block-size: 9px; }

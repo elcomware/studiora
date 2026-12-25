@@ -10,6 +10,8 @@ import { setSlideshowHeight } from "./slidesAuthoring";
 import { VisibilityField } from "./VisibilityField";
 import { MeasurementInput, type SiteSize } from "./MeasurementInput";
 import { SpacingBox } from "./SpacingBox";
+import { hasLook, isWide, VisualChoice } from "./VisualChoice";
+import { GradientField, gradientKeys } from "./GradientField";
 import { ValueOrigin } from "./ValueOrigin";
 import { Icon } from "./icons";
 import type { MeasurementKind, RenderedElement } from "./measurements";
@@ -134,6 +136,8 @@ export function StyleFields(props: {
         visible.length === 1 || !!inspector && sec.label === "Dimensions" ||
         sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)]))
       );
+      // A saved value on an element that no longer takes one keeps its own row.
+      const hasGradient = gradientKeys.every((key) => sec.props.some((p) => p.key === key) && (!props.selection || supportsInspectorStyle(props.selection, key)));
       return (
         <PropertySection key={sec.label}
           title={sec.message ? text(sec.message) : caption(sec.label)}
@@ -160,6 +164,15 @@ export function StyleFields(props: {
             position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
           {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} device={device} onChange={setMany} /> :
             sec.props.filter(p => sec.label !== "Spacing" && (!p.key.startsWith("offset") || position !== "static")).map((p) => {
+            // The parts of a gradient are edited together, where its shape stands.
+            if (gradientKeys.includes(p.key) && p.key !== "gradientType" && hasGradient) return null;
+            if (p.key === "gradientType" && hasGradient) return <GradientField key="gradient" idPrefix={idPrefix} device={device} values={values}
+              colours={doc.tokens.colors ?? []} base={doc.tokens.base} control={(prop) => styleControl(sec.props.find((item) => item.key === prop)!)} onChange={setMany} />;
+            return styleControl(p);
+          })}
+        </PropertySection>
+      );
+      function styleControl(p: StyleProp) {
             const key = styleKey(p.key, device);
             if (props.selection && !supportsInspectorStyle(props.selection, p.key)) {
               return <div className="field compact" key={key}>
@@ -186,9 +199,7 @@ export function StyleFields(props: {
                   name={(value) => siteName(doc, p, value) ?? wordFor(value, locale, caption)} onReset={(reset) => setOne(reset, "")} />}
               />
             );
-          })}
-        </PropertySection>
-      );
+      }
     });
   };
 
@@ -239,6 +250,7 @@ export function StyleFields(props: {
 // The stored words are CSS-like ("slide-left"); people read plain labels.
 const stopPlaces: Record<string, string> = { gradientFromStop: "0", gradientViaStop: "50", gradientToStop: "100" };
 const valueWords: Record<string, [string, string]> = {
+  transparent: ["None", "Aucune"],
   true: ["Yes", "Oui"], false: ["No", "Non"], small: ["Small", "Petite"], medium: ["Medium", "Moyenne"], large: ["Large", "Grande"],
   dots: ["Dots", "Points"], grid: ["Grid", "Grille"], lines: ["Lines", "Lignes"], diagonal: ["Diagonal", "Diagonales"], cross: ["Cross", "Croix"],
   static: ["Static", "Statique"], auto: ["Automatic", "Automatique"], normal: ["Normal", "Normale"],
@@ -333,21 +345,26 @@ function StyleControl(props: {
   let control;
   switch (p.kind) {
     case "color":
-      control = <>
-        {select((doc.tokens.colors ?? []).map(c => ({ value: c.slug, label: c.name })))}
-        <PrecisionColour label={caption(p.label === "Colour" ? props.section : p.label)} usePalette withAlpha
-          value={doc.tokens.colors?.find(c => c.slug === (value || props.inherited ||
-            (p.key === "background" ? doc.tokens.base.background : doc.tokens.base.text)))?.value}
-          onApply={hex => {
-            const next = colourToken(doc, hex);
-            if (next && next.slug !== value) props.onChange(next.slug, next.doc);
-          }} />
-      </>;
+      control = <PrecisionColour label={caption(p.label === "Colour" ? props.section : p.label)} usePalette withAlpha
+        value={doc.tokens.colors?.find(c => c.slug === (value || props.inherited))?.value ?? (measured?.startsWith("#") ? measured : undefined)}
+        palette={{ id, slug: value, colours: doc.tokens.colors ?? [], onPick: (slug) => { if (slug !== value) props.onChange(slug); },
+          bare: !value && !props.inherited && measured === "transparent",
+          standard: props.inherited ? text("style.inherited", { value: siteName(doc, p, props.inherited) ?? props.inherited })
+            : measured === "transparent" ? word("transparent") : text("style.default") }}
+        onApply={hex => {
+          const next = colourToken(doc, hex);
+          if (next && next.slug !== value) props.onChange(next.slug, next.doc);
+        }} />;
       break;
     case "font":
       control = select((doc.tokens.fonts ?? []).map((f) => ({ value: f.slug, label: f.name })));
       break;
     case "enum":
+      if (hasLook(p.key)) {
+        control = <VisualChoice id={id} prop={p.key} label={caption(p.label)} value={value} actual={props.inherited || (measured === "start" ? "left" : measured === "50% 50%" ? "center" : measured)}
+          values={p.values ?? []} name={word} onChange={(next) => props.onChange(next)} />;
+        break;
+      }
       control = select((p.values ?? []).map((v) => ({ value: v, label: word(v) })));
       break;
     case "image":
@@ -385,12 +402,12 @@ function StyleControl(props: {
         p.kind === "number" ? "1.5" : text("style.lengthHint"), p.kind === "box" ? doc.tokens.spacing ?? undefined : undefined);
   }
   return (
-    <div className="field compact property-row" data-half={halfWidth.has(p.key) || undefined}>
+    <div className="field compact property-row" data-half={halfWidth.has(p.key) || undefined} data-wide={isWide(p.key) || undefined}>
       <label htmlFor={id}>{caption(p.label)}</label>
       {props.origin}
       {control}
       {/* A number field already shows the size as its placeholder. */}
-      {!value && measured && !measured.startsWith("#") && (!typed || props.inherited) && <small className="muted">{text("style.onCanvas", { value: valueWords[measured] ? word(measured) : measured })}</small>}
+      {!value && measured && !measured.startsWith("#") && measured !== "transparent" && !hasLook(p.key) && (!typed || props.inherited) && <small className="muted">{text("style.onCanvas", { value: valueWords[measured] ? word(measured) : measured })}</small>}
     </div>
   );
 }

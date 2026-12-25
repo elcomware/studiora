@@ -727,7 +727,7 @@ test("uses exact custom colours while keeping the palette and inherited controls
     const input = page.locator("#st-" + id);
     const section = inspector.locator("details.property-section").filter({ has: input });
     if (!(await section.evaluate((node: HTMLDetailsElement) => node.open))) await section.locator("summary").click();
-    return inspector.locator(".field").filter({ has: input }).getByRole("button", { name: /^Custom colour:/ });
+    return input;
   }
   const background = await reveal("background");
   await background.click();
@@ -768,7 +768,7 @@ test("uses exact custom colours while keeping the palette and inherited controls
   await inspector.getByRole("spinbutton", { name: "Blue", exact: true }).fill("118");
   await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
   await expect(heading).toHaveCSS("background-color", "rgb(38, 84, 118)");
-  await expect(inspector.locator("#st-background")).toHaveValue("custom-265476");
+  await expect(inspector.locator("#st-background")).toHaveAttribute("value", "custom-265476");
   await expect(background).toContainText("#265476");
   await expect(background).toHaveAccessibleDescription("#265476");
 
@@ -785,6 +785,7 @@ test("uses exact custom colours while keeping the palette and inherited controls
   const column = heading.locator("xpath=ancestor::div[contains(concat(' ', normalize-space(@class), ' '), ' column ')][1]");
   await columnControl.press("Enter");
   await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
+  await (await reveal("gradientFrom")).click(); // Add a gradient
   const gradient = await reveal("gradientFrom");
   await gradient.click();
   await inspector.getByRole("combobox", { name: "Format", exact: true }).selectOption("HSL");
@@ -792,7 +793,8 @@ test("uses exact custom colours while keeping the palette and inherited controls
   await inspector.getByRole("spinbutton", { name: "Saturation (%)", exact: true }).fill("100");
   await inspector.getByRole("spinbutton", { name: "Lightness (%)", exact: true }).fill("50");
   await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
-  await expect(inspector.locator("#st-gradientFrom")).toHaveValue("custom-0000ff");
+  await expect(inspector.locator("#st-gradientFrom")).toHaveAttribute("value", "custom-0000ff");
+  await inspector.getByRole("slider", { name: "Last colour", exact: true }).focus();
   await (await reveal("gradientTo")).click();
   await inspector.getByRole("textbox", { name: "Hex code" }).fill("#def");
   await inspector.getByRole("button", { name: "Apply colour", exact: true }).click();
@@ -814,8 +816,15 @@ test("uses exact custom colours while keeping the palette and inherited controls
   await heading.click();
   await columnControl.press("Enter");
   await inspector.getByRole("tab", { name: "Appearance", exact: true }).press("Enter");
-  await expect(inspector.locator("#st-gradientFrom")).toHaveValue("custom-0000ff");
-  await expect(inspector.locator("#st-background option[value='']")).toHaveCount(1);
+  await expect(inspector.locator("#st-gradientFrom")).toHaveAttribute("value", "custom-0000ff");
+  // The site's own colours and the default stay one press away.
+  await (await reveal("background")).click();
+  const swatches = inspector.getByRole("group", { name: "Site colours" });
+  await expect(swatches.getByRole("button", { name: "#265476", exact: true })).toBeVisible();
+  await swatches.locator('[data-colour="accent"]').click();
+  await expect(inspector.locator("#st-background")).toHaveAttribute("value", "accent");
+  await swatches.locator("[data-none]").click();
+  await expect(inspector.locator("#st-background")).toHaveAttribute("value", "");
 });
 
 test("uses a custom palette colour on only the Inspector's selected words as one undo", async ({ page }) => {

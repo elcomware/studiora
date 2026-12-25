@@ -1,0 +1,21 @@
+/* Placed on the workspace, not on the inspector, so it neither scrolls nor clips. */
+.inspector-resizer {
+  position: absolute; z-index: 6; inset-block: 0; inset-inline-end: calc(var(--workspace-inspector) - 5px); inline-size: 10px;
+  color: #aab3c2; cursor: col-resize; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+/* A line along the whole edge while in use, and a grip that is always seen. */
+.inspector-resizer::before { content: ""; position: absolute; inset-block: 0; inset-inline: 4px; background: transparent; transition: background .12s; }
+.inspector-resizer::after {
+  content: ""; position: absolute; inset-block-start: calc(50% - 20px); inset-inline-start: 2px; inline-size: 6px; block-size: 40px;
+  border: 1px solid var(--surface); border-radius: 4px; background: currentColor; transition: background .12s;
+}
+.inspector-resizer:is(:hover, :focus-visible, [data-dragging]) { color: var(--accent); outline: 0; }
+.inspector-resizer:is(:hover, :focus-visible, [data-dragging])::before { background: var(--accent); }
+.inspector-resizer:focus-visible::after { outline: 2px solid var(--accent); outline-offset: 1px; }
+.inspector-resizer > [role="tooltip"] {
+  position: absolute; inset-block-start: calc(50% + 28px); inset-inline-end: 12px; inline-size: 210px; visibility: hidden; padding: 6px 8px;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--surface); color: var(--text); box-shadow: 0 3px 9px #0002;
+  font-size: 11px; line-height: 1.35; cursor: default; pointer-events: none;
+}
+.inspector-resizer:not([data-muted]):is(:hover, :focus-visible) > [role="tooltip"] { visibility: visible; transition: visibility 0s .5s; }
+@media (prefers-reduced-motion: reduce) { .inspector-resizer::before, .inspector-resizer::after { transition: none; } }

@@ -72,13 +72,10 @@ export default function SlideNavigation({ node, path, latest, onChange }: {
         <option key={code} value={code}>{locale === "fr" ? fr : en}</option>)}</select>
     </label>;
   })}
-    <div className="field compact">
+    <div className="field compact property-row">
       <label htmlFor="f-arrowColor">{colorLabel}</label>
-      <select id="f-arrowColor" value={color} onChange={event => setColor(latest(), event.currentTarget.value)}>
-        <option value="">{text("style.default")}</option>
-        {colors.map(item => <option key={item.slug} value={item.slug}>{item.name}</option>)}
-      </select>
       <PrecisionColour label={colorLabel} usePalette withAlpha value={colors.find(item => item.slug === color)?.value}
+        palette={{ id: "f-arrowColor", slug: color, colours: colors, standard: text("style.default"), onPick: slug => setColor(latest(), slug) }}
         onApply={hex => {
           const doc = latest(), next = doc && colourToken(doc, hex);
           setColor(next?.doc, next?.slug ?? "");

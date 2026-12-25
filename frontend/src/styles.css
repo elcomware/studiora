@@ -187,7 +187,11 @@ button .icon { margin-top: -2px; }
 .backstage-body h2 { margin-top: 0; }
 
 /* Workspace: outline | canvas | inspector */
-.workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr 300px; }
+.workspace {
+  /* The chosen width, as far as the outline and a usable canvas allow. */
+  --workspace-inspector: min(var(--inspector-width, 300px), max(300px, 100vw - 550px));
+  position: relative; flex: 1; min-height: 0; display: grid; grid-template-columns: 230px 1fr 300px;
+}
 .pages, .inspector { overflow: auto; padding: 12px; background: var(--surface); min-height: 0; }
 .pages { border-right: 1px solid var(--line); }
 .pages .section-label:first-child { margin-top: 4px; }

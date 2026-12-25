@@ -61,6 +61,19 @@ export function hexToHsl(hex: string): [number, number, number] {
   return [((h * 60 + 360) % 360), s * 100, l * 100].map(n => Math.round(n * 100) / 100) as [number, number, number];
 }
 
+/** Hue in degrees; strength and brightness from 0 to 1. */
+export function hexToHsv(hex: string): [number, number, number] {
+  const values = hexToRgb(hex), max = Math.max(...values), min = Math.min(...values);
+  return [hexToHsl(hex)[0], max ? (max - min) / max : 0, max / 255];
+}
+
+export function hsvToHex([hue, strength, brightness]: readonly [number, number, number]): string {
+  return hexOf([5, 3, 1].map((n) => {
+    const k = (n + hue / 60) % 6;
+    return 255 * brightness * (1 - strength * Math.max(0, Math.min(k, 4 - k, 1)));
+  }));
+}
+
 /** The persisted style remains a regular palette reference. Selecting a
  * custom colour does not edit any existing token, or require a new schema. */
 export function precisePaletteEntry(colors: Readonly<NonNullable<Doc["tokens"]["colors"]>>, value: string) {

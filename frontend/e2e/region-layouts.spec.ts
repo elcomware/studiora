@@ -100,12 +100,22 @@ test("builds nested header and footer layouts and a video hero without a slidesh
   const video = hero.locator("video.studiora-background-video");
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
   await expect(inspector.getByLabel("Overlay opacity (%)", { exact: true })).toHaveValue("35");
-  await inspector.getByLabel("Overlay colour", { exact: true }).selectOption("contrast", { timeout: 5_000 });
+  const pick = async (key: string, slug: string) => {
+    const field = inspector.locator(`#st-${key}`);
+    await field.click();
+    await inspector.getByRole("group", { name: "Site colours", exact: true }).locator(`[data-colour="${slug}"]`).click();
+    await expect(field).toHaveAttribute("value", slug);
+    await field.click();
+  };
+  await pick("backgroundOverlay", "contrast");
   const background = () => hero.evaluate((node) => getComputedStyle(node, "::before").backgroundImage);
   await expect.poll(background).toMatch(/linear-gradient.*(?:0\.35|35%)/);
   const solid = await background();
-  await inspector.getByLabel("Gradient from", { exact: true }).selectOption("contrast", { timeout: 5_000 });
-  await inspector.getByLabel("Gradient to", { exact: true }).selectOption("accent", { timeout: 5_000 });
+  await inspector.getByRole("button", { name: "Add a gradient", exact: true }).click();
+  await inspector.getByRole("slider", { name: "First colour", exact: true }).focus();
+  await pick("gradientFrom", "contrast");
+  await inspector.getByRole("slider", { name: "Last colour", exact: true }).focus();
+  await pick("gradientTo", "accent");
   await expect.poll(background).not.toBe(solid);
   await expect.poll(background).toMatch(/linear-gradient.*(?:0\.35|35%)/);
   await ribbon.getByRole("tab", { name: "Elements", exact: true }).click();

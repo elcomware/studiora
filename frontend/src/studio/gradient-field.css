@@ -1,0 +1,19 @@
+.gradient-field { display: grid; gap: 7px; min-inline-size: 0; }
+.studio .gradient-add {
+  display: flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 30px;
+  border: 1px dashed #aab3c2; border-radius: 4px; background: none;
+}
+.studio .gradient-add:hover { border-color: var(--accent); color: var(--accent); }
+.gradient-bar {
+  position: relative; block-size: 22px; margin: 4px 8px 6px; border-radius: 4px; box-shadow: inset 0 0 0 1px #0003; direction: ltr;
+  background: var(--gradient), repeating-conic-gradient(#cbd0d8 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+}
+.gradient-bar > span {
+  position: absolute; inset-block-start: -3px; inline-size: 14px; block-size: 28px; margin-inline-start: -7px; border: 2px solid #fff; border-radius: 4px;
+  background: linear-gradient(var(--chip), var(--chip)), repeating-conic-gradient(#cbd0d8 0 25%, #fff 0 50%) 0 0 / 8px 8px;
+  box-shadow: 0 0 0 1px #0007; cursor: ew-resize; touch-action: none;
+}
+.gradient-bar > span[data-picked] { z-index: 1; box-shadow: 0 0 0 2px var(--accent); }
+.gradient-bar > span:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.gradient-actions { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.gradient-actions .link { padding: 2px 0; font-size: 12px; }
