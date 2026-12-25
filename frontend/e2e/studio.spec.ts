@@ -32,7 +32,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(platform).toHaveValue("wordpress");
   await expect(platform.getByRole("option", { name: /Coming in M9/ })).toBeDisabled();
   const starter = page.getByLabel("Starting point", { exact: true });
-  for (const name of ["Blank", "Simple business", "Agency", "Portfolio", "Restaurant"])
+  for (const name of ["Blank", "Basic site", "Business", "Agency", "Portfolio", "Restaurant"])
     await expect(starter.getByRole("option", { name })).toHaveCount(1);
   await starter.selectOption("restaurant");
   const starterCover = page.locator(".setup-thumbnail img");

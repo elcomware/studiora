@@ -2,16 +2,16 @@
   "order": 50,
   "name": "Agency",
   "category": "Professional services",
-  "description": "A strategy agency: services, a working process, and a contact page with a sidebar.",
-  "pages": 3,
-  "languages": [
-    "en"
-  ],
+  "description": "A strategy and design studio: services, a work index with two case studies, the team and contact.",
   "translations": {
     "fr": {
       "name": "Agence",
       "category": "Services professionnels",
-      "description": "Une agence de conseil : services, méthode de travail et page de contact avec barre latérale."
+      "description": "Un studio de stratégie et de design : services, réalisations avec deux études de cas, équipe et contact."
     }
-  }
+  },
+  "pages": 8,
+  "languages": [
+    "en"
+  ]
 }

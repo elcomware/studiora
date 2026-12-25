@@ -128,7 +128,7 @@ test("starts from a real starter preview and keeps the create action next to the
   await expect(summary.getByText(/restaurant-from-the-launcher/)).toBeVisible();
   await summary.getByRole("button", { name: "Create and open editor" }).click();
   await expect(page).toHaveURL(/studio=.*restaurant-from-the-launcher/);
-  await expect(page.frameLocator("iframe.canvas").getByText("Juniper Table", { exact: true }).first()).toBeVisible();
+  await expect(page.frameLocator("iframe.canvas").getByRole("heading", { level: 1, name: "A long table by the fire." })).toBeVisible();
 });
 
 test("resumes a real project from Home and finds it in My projects", async ({ page }) => {

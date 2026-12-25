@@ -1,0 +1,723 @@
+{
+  "schema": 28,
+  "revision": 0,
+  "meta": {
+    "name": "Guide",
+    "version": "0.1.0",
+    "description": "A guide with a menu beside every page",
+    "author": ""
+  },
+  "tokens": {
+    "colors": [
+      {
+        "slug": "base",
+        "name": "Background",
+        "value": "#ffffff"
+      },
+      {
+        "slug": "contrast",
+        "name": "Text",
+        "value": "#18191b"
+      },
+      {
+        "slug": "accent",
+        "name": "Accent",
+        "value": "#2f5d50"
+      },
+      {
+        "slug": "muted",
+        "name": "Quiet background",
+        "value": "#f2f3f2"
+      },
+      {
+        "slug": "line",
+        "name": "Line",
+        "value": "#d5d7d5"
+      },
+      {
+        "slug": "quiet",
+        "name": "Quiet text",
+        "value": "#5b5f5d"
+      }
+    ],
+    "fonts": [
+      {
+        "slug": "body",
+        "name": "System",
+        "stack": "system-ui, -apple-system, 'Segoe UI', sans-serif"
+      }
+    ],
+    "fontSizes": [
+      {
+        "slug": "small",
+        "name": "Small",
+        "value": "0.9375rem"
+      },
+      {
+        "slug": "medium",
+        "name": "Text",
+        "value": "1.0625rem"
+      },
+      {
+        "slug": "lead",
+        "name": "Lead text",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "large",
+        "name": "Card heading",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "huge",
+        "name": "Section heading",
+        "value": "1.875rem"
+      },
+      {
+        "slug": "display",
+        "name": "Page heading",
+        "value": "2.5rem"
+      }
+    ],
+    "contentWidth": "60rem",
+    "wideWidth": "60rem",
+    "base": {
+      "background": "base",
+      "text": "contrast",
+      "font": "body",
+      "lineHeight": "1.6"
+    },
+    "regionGap": "0px",
+    "spacing": [
+      {
+        "slug": "gutter",
+        "name": "Page margin",
+        "value": "1.25rem"
+      },
+      {
+        "slug": "gutter-wide",
+        "name": "Page margin, large screens",
+        "value": "3rem"
+      },
+      {
+        "slug": "section",
+        "name": "Section",
+        "value": "4rem"
+      },
+      {
+        "slug": "section-wide",
+        "name": "Section, large screens",
+        "value": "6rem"
+      },
+      {
+        "slug": "hero",
+        "name": "Top of page",
+        "value": "3rem"
+      },
+      {
+        "slug": "hero-wide",
+        "name": "Top of page, large screens",
+        "value": "5rem"
+      },
+      {
+        "slug": "half",
+        "name": "Small section",
+        "value": "2rem"
+      },
+      {
+        "slug": "half-wide",
+        "name": "Small section, large screens",
+        "value": "3.5rem"
+      }
+    ],
+    "elements": {
+      "button": {
+        "background": "contrast",
+        "borderRadius": "4px",
+        "borderWidth": "0px",
+        "color": "base",
+        "fontWeight": "600",
+        "padding": "0.75rem 1.25rem"
+      },
+      "button-text": {
+        "color": "contrast",
+        "fontWeight": "600"
+      },
+      "button-text:hover": {
+        "color": "accent"
+      },
+      "button:hover": {
+        "background": "accent",
+        "color": "base"
+      },
+      "h1": {
+        "fontSize": "display",
+        "fontSize@tablet": "3.5rem",
+        "letterSpacing": "-0.03em",
+        "lineHeight": "1.05"
+      },
+      "h2": {
+        "fontSize": "huge",
+        "letterSpacing": "-0.02em",
+        "lineHeight": "1.2"
+      },
+      "h3": {
+        "fontSize": "large",
+        "lineHeight": "1.3"
+      },
+      "heading": {
+        "fontWeight": "600"
+      },
+      "link:hover": {
+        "color": "accent"
+      },
+      "menu": {
+        "fontSize": "medium"
+      },
+      "site-title": {
+        "fontSize": "large",
+        "fontWeight": "600"
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "header",
+      "name": "Header",
+      "area": "header",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "background": "base",
+            "borderColor": "line",
+            "borderSides": "bottom",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "1.25rem",
+            "tag": "header"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "containerWidth": "wide",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "site-title",
+                  "props": {
+                    "level": "0"
+                  }
+                },
+                {
+                  "type": "menu",
+                  "props": {
+                    "activeStyle": "line",
+                    "itemGap": "1.75rem",
+                    "menu": "main"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "footer",
+      "name": "Footer",
+      "area": "footer",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "borderColor": "line",
+            "borderSides": "top",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "containerWidth": "full",
+            "gap": "0px",
+            "layout": "stack",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "paddingY": "2rem",
+            "tag": "footer"
+          },
+          "children": [
+            {
+              "type": "group",
+              "props": {
+                "color": "quiet",
+                "containerWidth": "wide",
+                "fontSize": "small",
+                "gap": "1rem",
+                "justify": "space-between",
+                "layout": "row"
+              },
+              "children": [
+                {
+                  "type": "copyright"
+                },
+                {
+                  "type": "paragraph",
+                  "props": {
+                    "text": "hello@example.com"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sidebar",
+      "name": "Sidebar",
+      "area": "sidebar",
+      "nodes": [
+        {
+          "type": "group",
+          "props": {
+            "gap": "0.875rem",
+            "layout": "stack",
+            "paddingRight@desktop": "2rem"
+          },
+          "children": [
+            {
+              "type": "paragraph",
+              "props": {
+                "fontSize": "small",
+                "fontWeight": "600",
+                "text": "In this guide"
+              }
+            },
+            {
+              "type": "menu",
+              "props": {
+                "activeStyle": "bold",
+                "itemGap": "0.75rem",
+                "menu": "guide",
+                "orientation": "vertical",
+                "overlay": "never"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "templates": [
+    {
+      "id": "index",
+      "name": "Any other page",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ]
+    },
+    {
+      "id": "page",
+      "name": "Page with a title",
+      "nodes": [
+        {
+          "type": "part",
+          "props": {
+            "ref": "header"
+          }
+        },
+        {
+          "type": "group",
+          "props": {
+            "gap": "1.25rem",
+            "layout": "constrained",
+            "paddingBottom": "section",
+            "paddingTop": "hero",
+            "paddingX": "gutter",
+            "paddingX@tablet": "gutter-wide",
+            "tag": "main"
+          },
+          "children": [
+            {
+              "type": "page-title"
+            },
+            {
+              "type": "content"
+            }
+          ]
+        },
+        {
+          "type": "part",
+          "props": {
+            "ref": "footer"
+          }
+        }
+      ],
+      "sidebar": {
+        "part": "sidebar",
+        "side": "left",
+        "width": "16rem"
+      }
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "slug": "home",
+      "title": "Start here",
+      "status": "publish",
+      "home": true,
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "Use this layout for a handbook, a set of instructions or a small knowledge base."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Who this is for"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "Say who should read the guide and what they can do once they have finished it."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "How it is organised"
+          }
+        },
+        {
+          "type": "list",
+          "children": [
+            {
+              "type": "list-item",
+              "props": {
+                "text": "Each page answers one question"
+              }
+            },
+            {
+              "type": "list-item",
+              "props": {
+                "text": "Pages follow the order of the work"
+              }
+            },
+            {
+              "type": "list-item",
+              "props": {
+                "text": "The menu shows where you are"
+              }
+            }
+          ]
+        },
+        {
+          "type": "separator",
+          "props": {
+            "marginTop": "1.5rem",
+            "style": "wide"
+          }
+        },
+        {
+          "type": "button",
+          "props": {
+            "page": "set-up",
+            "style": "text",
+            "text": "Next: Set things up"
+          }
+        }
+      ]
+    },
+    {
+      "id": "set-up",
+      "slug": "set-up",
+      "title": "Set things up",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "List what people need before they begin."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Before you start"
+          }
+        },
+        {
+          "type": "list",
+          "props": {
+            "marker": "check"
+          },
+          "children": [
+            {
+              "type": "list-item",
+              "props": {
+                "text": "A first thing to have ready"
+              }
+            },
+            {
+              "type": "list-item",
+              "props": {
+                "text": "A second thing to check"
+              }
+            },
+            {
+              "type": "list-item",
+              "props": {
+                "text": "Who to ask for access"
+              }
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Steps"
+          }
+        },
+        {
+          "type": "list",
+          "props": {
+            "ordered": "true"
+          },
+          "children": [
+            {
+              "type": "list-item",
+              "props": {
+                "text": "Describe the first action in one sentence."
+              }
+            },
+            {
+              "type": "list-item",
+              "props": {
+                "text": "Describe the second and what should happen."
+              }
+            },
+            {
+              "type": "list-item",
+              "props": {
+                "text": "Say how to know that it worked."
+              }
+            }
+          ]
+        },
+        {
+          "type": "separator",
+          "props": {
+            "marginTop": "1.5rem",
+            "style": "wide"
+          }
+        },
+        {
+          "type": "button",
+          "props": {
+            "page": "everyday-tasks",
+            "style": "text",
+            "text": "Next: Everyday tasks"
+          }
+        }
+      ]
+    },
+    {
+      "id": "everyday-tasks",
+      "slug": "everyday-tasks",
+      "title": "Everyday tasks",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "Put the jobs people do most often on this page."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "A common task"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "Explain it from start to finish. Keep one action in each sentence."
+          }
+        },
+        {
+          "type": "heading",
+          "props": {
+            "level": "2",
+            "text": "Another task"
+          }
+        },
+        {
+          "type": "paragraph",
+          "props": {
+            "text": "If a task needs more than ten steps, give it a page of its own."
+          }
+        },
+        {
+          "type": "separator",
+          "props": {
+            "marginTop": "1.5rem",
+            "style": "wide"
+          }
+        },
+        {
+          "type": "button",
+          "props": {
+            "page": "questions",
+            "style": "text",
+            "text": "Next: Questions"
+          }
+        }
+      ]
+    },
+    {
+      "id": "questions",
+      "slug": "questions",
+      "title": "Questions",
+      "status": "publish",
+      "nodes": [
+        {
+          "type": "paragraph",
+          "props": {
+            "fontSize": "lead",
+            "text": "Collect short answers here and link to the page that explains more."
+          }
+        },
+        {
+          "type": "details",
+          "props": {
+            "borderColor": "line",
+            "borderSides": "bottom",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "paddingY": "1.125rem",
+            "summary": "What should I do if something goes wrong?"
+          },
+          "children": [
+            {
+              "type": "paragraph",
+              "props": {
+                "text": "Give one calm first step, then say who can help."
+              }
+            }
+          ]
+        },
+        {
+          "type": "details",
+          "props": {
+            "borderColor": "line",
+            "borderSides": "bottom",
+            "borderStyle": "solid",
+            "borderWidth": "1px",
+            "paddingY": "1.125rem",
+            "summary": "Who keeps this guide up to date?"
+          },
+          "children": [
+            {
+              "type": "paragraph",
+              "props": {
+                "text": "Name a person or a team, and how to reach them."
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "menus": [
+    {
+      "id": "main",
+      "name": "Main menu",
+      "items": [
+        {
+          "label": "Guide",
+          "page": "home"
+        },
+        {
+          "label": "Questions",
+          "page": "questions"
+        }
+      ]
+    },
+    {
+      "id": "guide",
+      "name": "Guide menu",
+      "items": [
+        {
+          "label": "Start here",
+          "page": "home"
+        },
+        {
+          "label": "Set things up",
+          "page": "set-up"
+        },
+        {
+          "label": "Everyday tasks",
+          "page": "everyday-tasks"
+        },
+        {
+          "label": "Questions",
+          "page": "questions"
+        }
+      ]
+    }
+  ],
+  "site": {
+    "language": "en"
+  }
+}

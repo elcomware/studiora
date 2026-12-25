@@ -43,16 +43,17 @@ var designKinds = []project.Kind{project.KindSite, project.KindTheme}
 // starter means adding its files; the tests check every one opens and is
 // what its starter.json says.
 func New(designs, plugins fs.FS) *Catalog {
-	entries := []entry{{ports.StarterInfo{ID: BlankID, Kind: project.StarterBlank, Name: "Blank", Kinds: designKinds,
+	entries := []entry{{ports.StarterInfo{ID: BlankID, Kind: project.StarterBlank, Name: "Blank", Kinds: designKinds, Bare: true,
+		Pages: 1, Languages: []string{"en"},
 		Description: "A header, a footer and an empty home page. You design the rest.",
 		Translations: map[string]ports.StarterText{"fr": {Name: "Page vierge",
 			Description: "Un en-tête, un pied de page et une page d’accueil vide. Le reste est à vous."}}}, "designs/blank.json"}}
 	entries = append(entries, designEntries(designs)...)
 	entries = append(entries, entry{ports.StarterInfo{ID: "wp-block-plugin", Kind: project.StarterBlank, Name: "Block plugin",
 		Kinds: []project.Kind{project.KindPlugin}, Targets: []string{"wordpress"},
-		Description: "A WordPress plugin with one server-rendered block, ready to change. No build step.",
+		Description: "A WordPress plugin with one working block: a notice with a heading, a tone and any content inside. No build step.",
 		Translations: map[string]ports.StarterText{"fr": {Name: "Extension de bloc",
-			Description: "Une extension WordPress avec un bloc rendu côté serveur, prête à modifier. Aucune compilation."}}}, "plugins/wordpress/basic-block"})
+			Description: "Une extension WordPress avec un bloc prêt à l’emploi : un avis avec un titre, un ton et le contenu de votre choix. Aucune compilation."}}}, "plugins/wordpress/basic-block"})
 	return &Catalog{designs: designs, plugins: plugins, entries: entries}
 }
 
@@ -65,6 +66,7 @@ type card struct {
 	Description  string                       `json:"description"`
 	Pages        int                          `json:"pages"`
 	Languages    []string                     `json:"languages"`
+	Bare         bool                         `json:"bare"`
 	Translations map[string]ports.StarterText `json:"translations"`
 }
 
@@ -87,7 +89,7 @@ func designEntries(designs fs.FS) []entry {
 		dir := path.Dir(file)
 		found = append(found, placed{c.Order, entry{ports.StarterInfo{ID: path.Base(dir), Kind: project.StarterTemplate,
 			Name: c.Name, Description: c.Description, Kinds: designKinds, Category: c.Category,
-			Pages: c.Pages, Languages: c.Languages, Translations: c.Translations}, dir + ".json"}})
+			Pages: c.Pages, Languages: c.Languages, Bare: c.Bare, Translations: c.Translations}, dir + ".json"}})
 	}
 	slices.SortStableFunc(found, func(a, b placed) int { return cmp.Compare(a.order, b.order) })
 	out := make([]entry, len(found))

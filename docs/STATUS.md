@@ -102,6 +102,24 @@ slugs that WordPress reads as one are reported before export.
 Not changed here: Static HTML ignores an image width set for one device, and
 an uncaptioned image wider than the screen can overflow a phone there.
 
+## Built-in starters rebuilt (25 December 2026)
+
+- Four complete websites: Business (8 pages), Agency (8), Portfolio (7) and
+  Restaurant (6), with photographs, a project or menu structure, and their own
+  fonts. Their designs were laid out first, then entered control by control in
+  the Studio editor by a script that drove the open window. Page addresses of
+  two pages, layout names, token slugs, the noindex flag on Privacy pages and
+  Restaurant's page text colour were set in the saved files afterwards.
+- Four starters marked `"bare": true` in `starter.json`: Blank, Basic site
+  (`simple`, the former Simple business), One page and Side menu. The Starters
+  page lists them under their own heading. Basic site was edited in its file.
+- The block plugin starter is a notice block with a heading, a tone and any
+  blocks inside, instead of a line of text.
+- Photographs and fonts, with their sources: [THIRD-PARTY.md](THIRD-PARTY.md).
+- Static pages were checked at 360, 768, 1024 and 1440 px: no sideways
+  scrolling, one main heading a page, no missing picture. Contact pages use
+  email links, because a static site cannot deliver a form.
+
 ## Launcher and starter gallery (24 December 2026)
 
 Follow-up to [#146](https://github.com/elcomware/studiora/pull/146), after the

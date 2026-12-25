@@ -1,0 +1,18 @@
+{
+  "order": 95,
+  "name": "Side menu",
+  "category": "Bare start",
+  "bare": true,
+  "description": "A plain guide or handbook with a menu beside every page.",
+  "translations": {
+    "fr": {
+      "name": "Menu latéral",
+      "category": "Base simple",
+      "description": "Un guide ou un manuel sobre, avec un menu à côté de chaque page."
+    }
+  },
+  "pages": 4,
+  "languages": [
+    "en"
+  ]
+}
