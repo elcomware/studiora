@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { RichText, richCommand, type RichColour } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
@@ -15,15 +15,20 @@ export function ExpandedTextWriter(props: {
   fonts?: RichColour[];
   sizes?: RichColour[];
   required: boolean;
+  // The font the site gives this text, and whether it is a heading.
+  face?: string;
+  heading?: boolean;
   closeBlocked?: boolean;
   closeNotice?: string;
   onDraftChange?: (value: WritingValue, write: WriterEdit) => void;
   onApply: (write: WriterEdit) => boolean;
   onClose: () => void;
 }) {
-  const { text, locale } = useText();
+  const { text, number, locale } = useText();
   const id = useId();
   const [draft, setDraft] = useState(props.value);
+  const [formats, setFormats] = useState("");
+  const words = draft.text.trim() ? draft.text.trim().split(/\s+/).length : 0;
   const staged = useRef<RichColour[]>([]);
   const updateDraft = (text: string, rich: string) => {
     const colours = staged.current.filter(c => rich.includes(`<span data-color="${c.slug}"`));
@@ -38,7 +43,7 @@ export function ExpandedTextWriter(props: {
   const cancel = () => { journal.finish("cancel"); props.onClose(); };
   const invalid = props.required && !draft.text.trim();
   return (
-    <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="standard"
+    <ToolDialog title={text("writing.title")} hint={text("writing.hint")} icon="bold" size="writing"
       focusId={id} onClose={cancel}
       status={props.closeNotice || props.closeBlocked ? <span role="alert">{props.closeNotice || text("writing.applyBeforeClosing")}</span> :
         invalid ? <span role="status">{text("writing.textRequired")}</span> :
@@ -47,10 +52,10 @@ export function ExpandedTextWriter(props: {
         <button type="button" onClick={cancel}>{text("common.cancel")}</button>
         <button type="button" className="primary" disabled={invalid} onClick={() => { if (props.onApply(writeDraft(draft))) journal.finish("apply"); }}>{text("writing.apply")}</button>
       </>}>
-      <div className="writing-expanded">
-        <WritingTools onCommand={richCommand} onColour={() => richCommand("colour")} onWords={() => richCommand("words")} />
+      <div className={`writing-expanded${props.heading ? " writing-heading" : ""}`} style={{ "--writing-face": props.face } as CSSProperties}>
+        <WritingTools all formats={formats} onCommand={richCommand} />
         <RichText id={id} label={text("writing.text")} text={draft.text} rich={draft.rich}
-          fonts={props.fonts} sizes={props.sizes} colours={[...props.colours, ...staged.current]} hideHelp onChange={updateDraft}
+          fonts={props.fonts} sizes={props.sizes} colours={[...props.colours, ...staged.current]} hideHelp onFormats={setFormats} onChange={updateDraft}
           colourPicker={apply => <PrecisionColour label={text("rich.colours")} usePalette keepFocusOnApply
             onApply={hex => {
               const picked = precisePaletteEntry([...props.colours, ...staged.current], hex);
@@ -60,6 +65,7 @@ export function ExpandedTextWriter(props: {
                 updateDraft(text, rich);
               } });
             }} />} />
+        <p className="writing-count muted">{text("writing.words", { count: number.format(words) })}</p>
       </div>
     </ToolDialog>
   );

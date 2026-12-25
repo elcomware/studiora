@@ -30,7 +30,8 @@ func siteDoc(t *testing.T) *design.Document {
 
 func TestSiteNodes(t *testing.T) {
 	d := siteDoc(t)
-	b := compile(t, ports.Source{Name: "Bakery", Design: d, Year: 2026})
+	d.Meta.Name = "Bakery"
+	b := compile(t, ports.Source{Name: "Bakery project", Design: d, Year: 2026})
 	home, about := string(b.Files["site/index.html"]), string(b.Files["site/about/index.html"])
 	for _, want := range []string{
 		`class="part part-` + d.Parts[0].ID + ` is-sticky"`,
@@ -165,7 +166,7 @@ func TestMenuSectionHrefKeepsDestinationOnEveryPage(t *testing.T) {
 			"site/our-company/index.html": {`href="../our-company/#story">Company Story`, `href="../#story">Home Story`, `href="#story">Local Story`, `id="story"`},
 		} {
 			for _, marker := range want {
-				if !strings.Contains(string(b.Files[path]), marker) {
+				if !strings.Contains(withoutWritable(string(b.Files[path])), marker) {
 					t.Errorf("preview=%t %s lacks %s", preview, path, marker)
 				}
 			}

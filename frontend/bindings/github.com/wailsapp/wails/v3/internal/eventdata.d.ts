@@ -10,6 +10,7 @@ declare module "@wailsio/runtime" {
         interface CustomEvents {
             "studiora:close-request": number;
             "studiora:shutdown-request": number;
+            "studiora:writing-key": string;
         }
     }
 }

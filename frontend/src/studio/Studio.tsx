@@ -61,6 +61,7 @@ import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } 
 import { Ribbon, type Group } from "./Ribbon";
 import { panelIcons, panelTitles } from "./panelCatalog";
 import type { WriterEdit, WritingValue } from "./TextWriting";
+import { writeCopy, type Words } from "./canvasCopy";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import type { ColumnRemoval } from "./columnRemoval";
@@ -121,6 +122,9 @@ const HeroPatterns = lazy(() => import("./HeroPatterns"));
 type CloseOrigin = "native" | "shutdown";
 type WriterAnchor = { path: string; node: DNode; base: Doc };
 type WriterDraft = WriterAnchor & { write: WriterEdit };
+
+const textFace = ({ tokens }: Doc, type: string) => tokens.fonts?.find((font) =>
+  font.slug === (type === "heading" && tokens.base.headingFont || tokens.base.font))?.stack;
 
 function writerSnapshot(latest: Doc, { path, node, base, write }: WriterDraft): Doc {
   // Never replace another node or an existing token with conflicting ink.
@@ -488,7 +492,7 @@ export function Studio(props: StudioProps) {
       const active = document.activeElement;
       const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
       const nativeInput = origin === "native" && (recent() ||
-        (active instanceof HTMLElement && active.matches('input, textarea, [contenteditable="true"]')));
+        (active instanceof HTMLElement && active.matches('input, textarea, iframe, [contenteditable="true"]')));
       if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current))) {
         setCloseNotice(text("studio.nativeCloseWhileTyping"));
         return false;
@@ -792,6 +796,11 @@ export function Studio(props: StudioProps) {
     [setSelected, show],
   );
 
+  const applyCopy = (path: string, field: string, value: Words) => {
+    const latest = docRef.current;
+    const next = latest && page && writeCopy(latest, page.id, path, field, value);
+    if (next && next !== latest) edit(next);
+  };
   const applyText = (path: string, value: WritingValue, original?: DNode) => {
     const latest = docRef.current;
     const node = latest && getNode(latest, path);
@@ -1677,7 +1686,8 @@ export function Studio(props: StudioProps) {
                 onScale={setScale}
                 placeGuide={placeGuide}
                 onSelect={setSelected}
-                onCommitText={applyText}
+                onCommitText={applyCopy}
+                onSave={requestSave}
                 onListLevel={(path, direction) => {
                   const current = docRef.current;
                   const result = current && changeListLevel(current, path, direction);
@@ -1883,6 +1893,7 @@ export function Studio(props: StudioProps) {
                 {page && (
                   <button type="button" onClick={() => setTool({ panel: "page-settings" })}>{text("tool.pageSettings")}</button>
                 )}
+                <button type="button" onClick={() => setTool({ panel: "site", focusId: "site-title" })}>{text("websiteSettings.title")}</button>
               </div>
             )}
           </aside>
@@ -1900,6 +1911,8 @@ export function Studio(props: StudioProps) {
           value={{ text: textDraft.node.props?.text ?? "", rich: textDraft.node.props?.rich ?? "" }}
           required={["heading", "list-item", "quote"].includes(textDraft.node.type)}
           {...wordTokens(textDraft.base)}
+          heading={textDraft.node.type === "heading"}
+          face={textFace(textDraft.base, textDraft.node.type)}
           closeBlocked={writingExitBlocked}
           closeNotice={closeNotice}
           onDraftChange={(value, write) => {

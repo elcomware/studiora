@@ -179,7 +179,8 @@ test("a menu marks the current page and its open submenu", async ({ page }) => {
   await inspector.getByRole("textbox", { name: "Hex code" }).fill("#b3261e");
   await inspector.getByRole("button", { name: "Apply colour" }).click();
   await saved(page);
-  const item = (name: string) => canvas.locator("#tree .menu-bar").getByText(name, { exact: true });
+  // The link carries the line; its words are a writable text of their own.
+  const item = (name: string) => canvas.locator("#tree .menu-bar").getByText(name, { exact: true }).locator("xpath=ancestor::a[1]");
   await expect(item("Group")).toHaveCSS("text-decoration-line", "underline");
   await expect(item("Group")).toHaveCSS("text-decoration-color", "rgb(179, 38, 30)");
   await expect(item("More")).toHaveCSS("text-decoration-line", "none");

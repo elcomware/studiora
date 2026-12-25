@@ -1316,6 +1316,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // Authored languages are independent of the Studio interface.
   await ribbon.getByRole("tab", { name: "General" }).click();
   await page.locator('[data-command="site-settings"]').click();
+  await tool.getByRole("tab", { name: "Language", exact: true }).click();
   await expect(tool.getByRole("heading", { name: "Website content languages" })).toBeVisible();
   await tool.getByLabel("Language tag").fill("fr");
   await tool.getByLabel("Visitor-facing language name").fill("Français");

@@ -184,10 +184,7 @@ func (r *renderer) rel() string {
 }
 
 func (r *renderer) siteName() string {
-	if r.src.Name != "" {
-		return r.src.Name
-	}
-	return r.doc.Meta.Name
+	return r.src.SiteTitle()
 }
 
 func esc(s string) string { return html.EscapeString(s) }
@@ -636,7 +633,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		if s := n.Prop("style"); s != "" {
 			style = s
 		}
-		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelWithIcon(n, esc(n.Prop("text"))))
+		r.w("<div class=\"buttons\"><a%s href=\"%s\"%s%s>%s</a></div>", classAttr("button", "is-"+style, sc), esc(href), m, r.labelMarker(n), r.labelWithIcon(n, esc(n.Prop("text"))))
 	case design.NodeImage:
 		ref := n.Prop("src")
 		src := r.assetSrc(ref)
@@ -653,7 +650,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 				r.w("<figure%s%s>", classAttr("studiora-image-figure", sc), m)
 			}
 			r.w("<img src=\"%s\" alt=\"%s\"%s%s>", esc(src), esc(n.Prop("alt")), width, attrs)
-			r.w("<figcaption>%s</figcaption></figure>", esc(caption))
+			r.w("<figcaption%s>%s</figcaption></figure>", r.writable("caption"), esc(caption))
 		} else {
 			r.w("<img%s src=\"%s\" alt=\"%s\"%s%s%s>", classAttr(sc), esc(src), esc(n.Prop("alt")), width, attrs, m)
 		}
@@ -663,10 +660,10 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		home := r.home()
 		level := n.Prop("level")
 		if level == "" || level == "0" {
-			r.w("<p%s%s><a href=\"%s\">%s</a></p>", classAttr("site-title", sc), m, home, esc(r.siteName()))
+			r.w("<p%s%s><a href=\"%s\"%s>%s</a></p>", classAttr("site-title", sc), m, home, r.writable("site:title"), esc(r.siteName()))
 			return
 		}
-		r.w("<h%s%s%s><a href=\"%s\">%s</a></h%s>", level, classAttr("site-title", sc), m, home, esc(r.siteName()), level)
+		r.w("<h%s%s%s><a href=\"%s\"%s>%s</a></h%s>", level, classAttr("site-title", sc), m, home, r.writable("site:title"), esc(r.siteName()), level)
 	case design.NodeMenu:
 		r.menu(n, m, sc)
 	case design.NodeSiteLogo:
@@ -687,7 +684,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		r.list(np, n, m, sc)
 	case design.NodeDetails:
 		state := r.faq.details(question, n)
-		r.w("<details%s%s%s><summary>%s</summary>", classAttr("studiora-details", sc), m, state, esc(n.Prop("summary")))
+		r.w("<details%s%s%s><summary%s>%s</summary>", classAttr("studiora-details", sc), m, state, r.writable("summary"), esc(n.Prop("summary")))
 		r.nodes(np, n.Children)
 		r.w("</details>")
 	case design.NodeQuote:
@@ -765,7 +762,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
 	case design.NodePageTitle:
-		r.w("<h1%s%s>%s</h1>", classAttr("page-title", sc), m, esc(r.pageCur.Title))
+		r.w("<h1%s%s%s>%s</h1>", classAttr("page-title", sc), m, r.writable("page:title"), esc(r.pageCur.Title))
 	case design.NodeBreadcrumbs:
 		r.breadcrumbs(n, m, sc)
 	default:

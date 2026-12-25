@@ -1235,6 +1235,14 @@ export function anchorsOf(pages: Doc["pages"]): { anchor: string; pageId: string
   return out;
 }
 
+// setSiteTitle changes the name visitors see. The project, its folder and
+// its theme keep their own name.
+export function setSiteTitle(doc: Doc, title: string): Doc {
+  const next = clone(doc);
+  next.meta.name = title;
+  return next;
+}
+
 // setMeta changes the design's description (the site tagline).
 export function setDescription(doc: Doc, description: string): Doc {
   const next = clone(doc);
