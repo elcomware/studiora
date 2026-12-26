@@ -92,7 +92,9 @@ export function readWord(doc: Doc, pageId: string, path: string, field: string, 
   const at = wordAt(doc, pageId, path, field);
   if (!at) return undefined;
   const said = at.said?.[tag], words = said?.words, from = said?.from;
-  return { original: at.original, text: words?.[at.key] ?? "", rich: at.key === "text" ? words?.rich ?? "" : "", from: from?.[at.key] ?? "",
+  // Bold words and links of the original, which plain text would lose.
+  const styled = at.key === "text" && !field.includes(":") && !!getNode(doc, path)?.props?.rich;
+  return { original: at.original, styled, text: words?.[at.key] ?? "", rich: at.key === "text" ? words?.rich ?? "" : "", from: from?.[at.key] ?? "",
     state: wordState(at.said, tag, at.key, at.original) };
 }
 
