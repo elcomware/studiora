@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"regexp"
 	"slices"
 	"time"
 
@@ -153,5 +154,17 @@ func (c Client) Offer(ctx context.Context) (ports.AddOnOffer, error) {
 		link, err := url.Parse(p.Buy)
 		return err != nil || link.Scheme != "https" || link.Host == "" || link.User != nil
 	})
+	for i, plan := range offer.Plans {
+		// The service names files; only its own address is ever asked for them.
+		pictures := make([]string, 0, len(plan.Pictures))
+		for _, name := range plan.Pictures {
+			if pictureName.MatchString(name) {
+				pictures = append(pictures, c.Base+"/pictures/"+name)
+			}
+		}
+		offer.Plans[i].Pictures = pictures
+	}
 	return offer, nil
 }
+
+var pictureName = regexp.MustCompile(`^[a-z0-9-]+\.webp$`)

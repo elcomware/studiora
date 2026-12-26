@@ -77,6 +77,8 @@ type Licence struct {
 	Notice string `json:"notice"`
 	// LastDay is the last day its add-ons run without news from the service.
 	LastDay string `json:"lastDay"`
+	// Products are what it covers, as plans name them, or "pro" for all.
+	Products []string `json:"products"`
 	// AddOns are the ids of the packs in use that it covers.
 	AddOns []string `json:"addOns"`
 }
@@ -114,7 +116,7 @@ func (s *Service) state(err error) State {
 	out.Page = s.Page
 	installed, now := s.Store.Installed(), s.Clock.Now()
 	for _, l := range installed.Licences {
-		licence := Licence{ID: l.ID, UpdatesUntil: l.UpdatesUntil, LastDay: l.LastDay(), Notice: notice(l, now), AddOns: []string{}}
+		licence := Licence{ID: l.ID, UpdatesUntil: l.UpdatesUntil, LastDay: l.LastDay(), Notice: notice(l, now), Products: l.Products, AddOns: []string{}}
 		if place, ok := s.Store.Place(l.ID); ok {
 			licence.KeyEnd = place.Key[max(0, len(place.Key)-4):]
 		}

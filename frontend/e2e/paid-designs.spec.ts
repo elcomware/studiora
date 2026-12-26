@@ -25,7 +25,7 @@ test("shows what a plan adds, leads to the plans, and hides it on request", asyn
   await audit(page, "designs that a plan adds");
   await patterns.getByRole("button", { name: "See plans" }).click();
   await expect(patterns).toBeHidden();
-  await expect(page.getByRole("dialog", { name: "Add-ons", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Do more with Studiora", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await clickRibbonCommand(page, "section-library", "Ready-made sections");

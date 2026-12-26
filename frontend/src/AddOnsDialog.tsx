@@ -3,6 +3,7 @@ import { Desktop, errorMessage, type AddOnOffer, type AddOnsState } from "./api"
 import { addOnProblem, addOnText, licenceNotice } from "./addOnsCopy";
 import { askConfirm } from "./dialogs";
 import { useText } from "./i18n/InterfaceLanguage";
+import { Plans } from "./Plans";
 import { shell } from "./shell";
 import { ToolDialog } from "./studio/ToolDialog";
 
@@ -101,33 +102,16 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
   const licences = state.licences ?? [];
   const until = (day: string) => day >= "9999" ? t("always") : date.format(new Date(`${day}T12:00:00`));
   const covered = (ids: string[] | null) => inUse.filter((item) => ids?.includes(item.id)).map((item) => item.name?.[locale] ?? item.name?.en ?? item.id);
-  const money = (price: number) => new Intl.NumberFormat(locale, { style: "currency", currency: offer === "none" ? undefined : offer?.currency }).format(price);
-  const plans = state.online && offer && (offer === "none" ? <p className="muted small">{t("noPlans")}</p> : offer.plans?.length ? <fieldset>
-    <legend>{t("plans")}</legend>
-    <ul className="settings-group addons-list">
-      {offer.plans.map((plan) => <li className="settings-row addons-plan" key={plan.id}>
-        <strong>{plan.title}</strong>
-        <button type="button" disabled={busy} aria-label={`${t("buy")} ${plan.title}`} onClick={() => void buy(plan)}>{t("buy")}</button>
-        <span>{t("year", { price: money(plan.price) })}{plan.computers && <span className="muted"> · {t(plan.computers === 1 ? "oneComputer" : "computers", { n: String(plan.computers) })}</span>}</span>
-        {plan.description && <small>{plan.description}</small>}
-        {plan.features && plan.features.length > 0 && <ul>{plan.features.map((line, index) => <li key={index}>{line.value ? `${line.title}: ${line.value}` : line.title}</li>)}</ul>}
-      </li>)}
-    </ul>
-    <p className="muted small">{t("buyHelp")}</p>
-  </fieldset> : null);
+  const owned = [...new Set(licences.flatMap((licence) => licence.products ?? []))];
+  const plans = state.online && offer && (offer === "none" ? <p className="muted small">{t("noPlans")}</p>
+    : <Plans offer={offer} owned={owned} busy={busy} onBuy={(plan) => void buy(plan)} />);
+  // A licence goes by the name of the plan it was bought as.
+  const planOf = (products: string[]) => offer && offer !== "none" ? offer.plans?.find((plan) => plan.products?.length === products.length && plan.products.every((one) => products.includes(one)))?.title : undefined;
+  const shop = state.online && offer !== "none" && !!offer?.plans?.length;
   return (
-    <ToolDialog title={locale === "fr" ? "Extensions" : "Add-ons"} hint={t("hint")} icon="star" size="compact"
-      focusId={!licences.length && state.online ? `${id}-key` : undefined} closeDisabled={busy} done onClose={() => { if (!busy) props.onClose(); }}>
+    <ToolDialog title={t(licences.length ? "yours" : "title")} hint={t(licences.length ? "yoursHint" : "hint")} icon="star" size={shop ? "gallery" : "compact"} className={shop ? "addons-shop" : undefined}
+      closeDisabled={busy} done onClose={() => { if (!busy) props.onClose(); }}>
       <div className="settings-groups" aria-busy={busy}>
-        {state.online && <form className="settings-group" onSubmit={(event) => { event.preventDefault(); void activate(); }}>
-          <div className="settings-row addons-key">
-            <label htmlFor={`${id}-key`}>{t(licences.length ? "otherKey" : "key")}</label>
-            <input id={`${id}-key`} value={key} autoComplete="off" spellCheck={false} disabled={busy}
-              aria-describedby={`${id}-key-help`} onChange={(event) => setKey(event.target.value)} />
-            <button type="submit" className="primary" disabled={busy || !key.trim()}>{busy ? t("working") : t("activate")}</button>
-            <small id={`${id}-key-help`} className="muted">{t("keyHelp")}</small>
-          </div>
-        </form>}
         {!licences.length && plans}
         {licences.length > 0 && <fieldset>
           <legend>{t("licence")}</legend>
@@ -136,23 +120,14 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
               const name = licence.keyEnd ? t("keyEnding", { end: licence.keyEnd }) : t("fromFile");
               const names = covered(licence.addOns);
               return <li className="settings-row" key={licence.id}>
-                <strong>{name}</strong>
+                <strong>{planOf(licence.products ?? []) ?? (names.join(", ") || name)}</strong>
                 <button type="button" className="danger" disabled={busy} aria-label={`${t("remove")}: ${name}`} onClick={() => void remove(licence.id)}>{t("remove")}</button>
-                {names.length > 0 && <small>{t("covers", { names: names.join(", ") })}</small>}
-                <small className="muted">{t("updates")} {until(licence.updatesUntil)}</small>
+                <small className="muted">{t("updates")} {until(licence.updatesUntil)} · {name}</small>
                 {licence.notice && <small className="addons-notice">{licenceNotice(locale, licence, date)}</small>}
               </li>;
             })}
           </ul>
           <p className="muted small">{t("updatesHelp")}</p>
-          {state.online && licences.some((licence) => licence.keyEnd) &&
-            <button type="button" disabled={busy} onClick={() => void refresh()}>{busy ? t("working") : t("refresh")}</button>}
-        </fieldset>}
-        {(licences.length > 0 || inUse.length > 0) && <fieldset>
-          <legend>{t("installed")}</legend>
-          {inUse.length ? <ul className="settings-group addons-list">
-            {inUse.map((item) => <li className="settings-row" key={item.id}><span>{item.name?.[locale] ?? item.name?.en}</span><span className="muted">{item.version}</span></li>)}
-          </ul> : <p className="muted small">{t("none")}</p>}
         </fieldset>}
         {leftOut.length > 0 && <fieldset>
           <legend>{t("leftOut")}</legend>
@@ -161,6 +136,25 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
           </ul>
         </fieldset>}
         {licences.length > 0 && plans}
+        {state.online && <form className="settings-group" onSubmit={(event) => { event.preventDefault(); void activate(); }}>
+          <div className="settings-row addons-key">
+            <label htmlFor={`${id}-key`}>{t(licences.length ? "otherKey" : "haveKey")}</label>
+            <input id={`${id}-key`} value={key} autoComplete="off" spellCheck={false} disabled={busy}
+              aria-describedby={`${id}-key-help`} onChange={(event) => setKey(event.target.value)} />
+            <button type="submit" className="primary" disabled={busy || !key.trim()}>{busy ? t("working") : t("activate")}</button>
+            <small id={`${id}-key-help`} className="muted">{t("keyHelp")}</small>
+          </div>
+        </form>}
+        <details className="addons-more">
+          <summary>{t("details")}</summary>
+          {state.online && licences.some((licence) => licence.keyEnd) &&
+            <button type="button" disabled={busy} onClick={() => void refresh()}>{busy ? t("working") : t("refresh")}</button>}
+        {(licences.length > 0 || inUse.length > 0) && <fieldset>
+          <legend>{t("installed")}</legend>
+          {inUse.length ? <ul className="settings-group addons-list">
+            {inUse.map((item) => <li className="settings-row" key={item.id}><span>{item.name?.[locale] ?? item.name?.en}</span><span className="muted">{item.version}</span></li>)}
+          </ul> : <p className="muted small">{t("none")}</p>}
+        </fieldset>}
         <fieldset>
           <legend>{t("offline")}</legend>
           <div className="settings-group">
@@ -178,6 +172,7 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
             </div>
           </div>
         </fieldset>
+        </details>
         <div aria-live="polite">{message && <p className={`banner small ${message.bad ? "error" : "ok"}`}>{message.text}</p>}</div>
       </div>
     </ToolDialog>

@@ -253,8 +253,11 @@ type LicenceService interface {
 // AddOnOffer is what the shop sells.
 type AddOnOffer struct {
 	// Currency is an ISO 4217 code.
-	Currency string      `json:"currency"`
-	Plans    []AddOnPlan `json:"plans"`
+	Currency string `json:"currency"`
+	// RefundDays is how long a buyer can ask for the money back, null when the
+	// shop names no time.
+	RefundDays *int        `json:"refundDays"`
+	Plans      []AddOnPlan `json:"plans"`
 }
 
 // AddOnPlan is one thing on sale. Its texts come from the shop.
@@ -264,10 +267,14 @@ type AddOnPlan struct {
 	Description string  `json:"description"`
 	Price       float64 `json:"price"` // for one year
 	// Computers is how many may use one key, null without limit.
-	Computers *int               `json:"computers"`
-	Features  []AddOnPlanFeature `json:"features"`
+	Computers *int `json:"computers"`
+	// Featured is the plan the shop recommends.
+	Featured bool               `json:"featured"`
+	Features []AddOnPlanFeature `json:"features"`
 	// Products are what the plan unlocks, as packs name them, or "pro" for all.
 	Products []string `json:"products"`
+	// Pictures are the addresses of pictures of what is in the plan.
+	Pictures []string `json:"pictures"`
 	// Buy is the page to pay on.
 	Buy string `json:"buy"`
 }

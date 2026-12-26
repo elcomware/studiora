@@ -51,6 +51,11 @@ export interface Licence {
     "lastDay": string;
 
     /**
+     * Products are what it covers, as plans name them, or "pro" for all.
+     */
+    "products": string[] | null;
+
+    /**
      * AddOns are the ids of the packs in use that it covers.
      */
     "addOns": string[] | null;

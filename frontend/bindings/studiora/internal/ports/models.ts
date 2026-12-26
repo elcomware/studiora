@@ -26,6 +26,12 @@ export interface AddOnOffer {
      * Currency is an ISO 4217 code.
      */
     "currency": string;
+
+    /**
+     * RefundDays is how long a buyer can ask for the money back, null when the
+     * shop names no time.
+     */
+    "refundDays": number | null;
     "plans": AddOnPlan[] | null;
 }
 
@@ -57,12 +63,22 @@ export interface AddOnPlan {
      * Computers is how many may use one key, null without limit.
      */
     "computers": number | null;
+
+    /**
+     * Featured is the plan the shop recommends.
+     */
+    "featured": boolean;
     "features": AddOnPlanFeature[] | null;
 
     /**
      * Products are what the plan unlocks, as packs name them, or "pro" for all.
      */
     "products": string[] | null;
+
+    /**
+     * Pictures are the addresses of pictures of what is in the plan.
+     */
+    "pictures": string[] | null;
 
     /**
      * Buy is the page to pay on.

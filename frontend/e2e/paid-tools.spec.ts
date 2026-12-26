@@ -28,7 +28,10 @@ test("a locked tool says what it does and where to get it, in the ribbon and the
   expect(box.height).toBeLessThan(120);
   await audit(page, "a tool that a plan adds");
   await card.getByRole("button", { name: "See plans" }).click();
-  await expect(card).toHaveAccessibleName("Add-ons");
+  await expect(card).toHaveAccessibleName("Do more with Studiora");
+  await expect(card.getByRole("button", { name: "Get Mini", exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: "Get Translator, $10.00 a year", exact: true })).toBeVisible();
+  await audit(page, "the plans");
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-command="insert-details"] .paid-mark')).toHaveCount(0);
 

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"studiora/internal/ports"
@@ -58,7 +59,7 @@ func TestRequestsAndAnswers(t *testing.T) {
 
 func TestOfferIsTheShopsOwn(t *testing.T) {
 	answer := `{"currency":"usd","refundDays":14,"plans":[
-		{"id":"1","title":"Pro","price":90.99,"computers":3,"features":[{"title":"Translator","value":""}],"buy":"https://shop.example/1"},
+		{"id":"1","title":"Pro","price":90.99,"computers":3,"featured":true,"features":[{"title":"Translator","value":""}],"pictures":["starters-canopy.webp","../v1/plans","https://other.example/a.webp"],"buy":"https://shop.example/1"},
 		{"id":"2","title":"All","price":5,"computers":null,"features":[],"buy":"https://shop.example/2"},
 		{"id":"3","title":"Not a page","price":5,"buy":"javascript:alert(1)"},
 		{"id":"4","title":"Not safe","price":5,"buy":"http://shop.example/4"}]}`
@@ -77,6 +78,9 @@ func TestOfferIsTheShopsOwn(t *testing.T) {
 	pro := offer.Plans[0]
 	if pro.Price != 90.99 || pro.Computers == nil || *pro.Computers != 3 || pro.Features[0].Title != "Translator" || offer.Plans[1].Computers != nil {
 		t.Errorf("%+v", offer.Plans)
+	}
+	if !pro.Featured || offer.RefundDays == nil || *offer.RefundDays != 14 || !slices.Equal(pro.Pictures, []string{server.URL + "/pictures/starters-canopy.webp"}) {
+		t.Errorf("%+v", offer)
 	}
 	for _, answer = range []string{`<html>`, `{}`} {
 		if _, err := c.Offer(context.Background()); err == nil {
