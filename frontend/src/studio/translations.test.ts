@@ -67,6 +67,7 @@ describe("one page in several languages", () => {
 
   it("holds two languages on a page and leaves separate versions alone", () => {
     expect(canAddLanguage(doc)).toBe(false);
+    expect(canAddLanguage(doc, ["languages"])).toBe(true);
     expect(canAddLanguage({ ...doc, site: { language: "en", locales: [{ tag: "de", label: "Deutsch" }] } })).toBe(true);
     expect(missingLanguages(doc, home).map(({ tag }) => tag)).toEqual(["de"]);
     const apart = { ...doc, pages: [...doc.pages!, { id: "accueil", slug: "accueil", title: "Accueil", status: "draft", language: "fr", translationOf: "home", nodes: [] }] } as Doc;

@@ -12,9 +12,11 @@ export type Word = { path: string; field: string; original: string; state: WordS
 
 export const onPageLanguages = (doc: Doc): ContentLocale[] => (doc.site?.locales ?? []).filter((locale) => locale.onPage);
 
-/** The free Studiora holds two languages on each page. Opening, saving and
- * exporting never ask: a project with more languages stays whole. */
-export const canAddLanguage = (doc: Doc): boolean => onPageLanguages(doc).length < 1;
+/** The free Studiora holds two languages on each page, and an add-on can allow
+ * more. Opening, saving and exporting never ask: a project with more
+ * languages stays whole. */
+export const canAddLanguage = (doc: Doc, permissions: readonly string[] = []): boolean =>
+  onPageLanguages(doc).length < 1 || permissions.includes("languages");
 
 /** The separate page that holds a page's version in a language, if any. */
 export const separateVersion = (doc: Doc, page: Page, tag: string): Page | undefined =>
@@ -90,7 +92,9 @@ export function readWord(doc: Doc, pageId: string, path: string, field: string, 
   const at = wordAt(doc, pageId, path, field);
   if (!at) return undefined;
   const said = at.said?.[tag], words = said?.words, from = said?.from;
-  return { original: at.original, text: words?.[at.key] ?? "", rich: at.key === "text" ? words?.rich ?? "" : "", from: from?.[at.key] ?? "",
+  // Bold words and links of the original, which plain text would lose.
+  const styled = at.key === "text" && !field.includes(":") && !!getNode(doc, path)?.props?.rich;
+  return { original: at.original, styled, text: words?.[at.key] ?? "", rich: at.key === "text" ? words?.rich ?? "" : "", from: from?.[at.key] ?? "",
     state: wordState(at.said, tag, at.key, at.original) };
 }
 

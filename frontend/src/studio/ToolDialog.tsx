@@ -19,7 +19,7 @@ export function ToolDraftActions({ children }: { children: ReactNode }) {
 export function ToolDialog(props: {
   title: string;
   hint?: string;
-  size?: "compact" | "standard" | "settings" | "gallery" | "writing";
+  size?: "compact" | "standard" | "settings" | "gallery" | "writing" | "workspace";
   className?: string;
   dismissOnBackdrop?: boolean;
   icon?: IconName;

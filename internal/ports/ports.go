@@ -152,6 +152,28 @@ type AddOns interface {
 	Bundles(ctx context.Context, target string, src Source, own []export.Bundle) ([]export.Bundle, []design.Issue)
 }
 
+// AddOnPanels are the screens and permissions of the packs in use.
+type AddOnPanels interface {
+	Extras() AddOnExtras
+	// PanelFile returns one checked file of a pack's screen.
+	PanelFile(id, version, name string) (data []byte, ok bool)
+}
+
+// AddOnExtras is what packs add to the Studio itself.
+type AddOnExtras struct {
+	Panels      []AddOnPanel `json:"panels"`
+	Permissions []string     `json:"permissions"`
+}
+
+// AddOnPanel is a screen a pack adds.
+type AddOnPanel struct {
+	ID      string            `json:"id"`
+	Name    map[string]string `json:"name"`
+	Version string            `json:"version"`
+	Place   string            `json:"place"`
+	Styled  bool              `json:"styled"`
+}
+
 // AddOnStore keeps the packs and the licence on this computer.
 type AddOnStore interface {
 	// ComputerCode names this computer to the licence service. It is random

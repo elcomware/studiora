@@ -1,3 +1,4 @@
+import { useAddOnExtras } from "./addOnExtras";
 import { canAddLanguage, describeLanguage } from "./translations";
 import { MeasurementInput } from "./MeasurementInput";
 import { AssetsPanel, FontFileField, ImageField, ShareImageField, useAssetsContext } from "./assets";
@@ -621,7 +622,7 @@ const languages = ["en", "en-GB", "fr", "fr-CA", "de", "es", "pt-BR", "it", "nl"
 const contentLanguageCopy = {
   en: {
     place: "Where its words are", page: "On the same page", separate: "On separate pages",
-    pageHelp: "Each page holds its words in both languages. Change the language above the page to write and see them.",
+    pageHelp: "Each page holds its words in every language. Change the language above the page to write and see them.",
     separateHelp: "Every page gets a copy for this language, which you build yourself.",
     limit: "Pages can hold two languages in this version. More languages can have pages of their own.",
     preparing: "Being prepared: exports leave it out until you turn on “Visitors see it” above the page.",
@@ -629,7 +630,7 @@ const contentLanguageCopy = {
   },
   fr: {
     place: "Où sont ses textes", page: "Sur la même page", separate: "Sur des pages séparées",
-    pageHelp: "Chaque page contient ses textes dans les deux langues. Changez de langue au-dessus de la page pour les écrire et les voir.",
+    pageHelp: "Chaque page contient ses textes dans toutes les langues. Changez de langue au-dessus de la page pour les écrire et les voir.",
     separateHelp: "Chaque page reçoit une copie pour cette langue, que vous composez vous-même.",
     limit: "Les pages peuvent contenir deux langues dans cette version. D’autres langues peuvent avoir leurs propres pages.",
     preparing: "En préparation : les exports l’ignorent tant que « Visible par les visiteurs » n’est pas activé au-dessus de la page.",
@@ -648,7 +649,8 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
   const candidate = tag.trim();
   const known = describeLanguage(candidate);
   const name = (label ?? known.label).trim(), reads = direction ?? known.direction;
-  const room = canAddLanguage(doc), where = room ? place ?? "page" : "separate";
+  const { permissions } = useAddOnExtras();
+  const room = canAddLanguage(doc, permissions), where = room ? place ?? "page" : "separate";
   const duplicate = [primaryLanguage(doc), ...locales.map((l) => l.tag)].some((known) => known.toLowerCase() === candidate.toLowerCase());
   const reserved = (doc.pages ?? []).some((p) => !p.home && !alternateLanguage(doc, p) && p.slug === candidate.toLowerCase());
   const canAdd = languageTag.test(candidate) && name.length > 0 && !duplicate && !reserved;
