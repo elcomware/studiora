@@ -11,7 +11,7 @@ test("pastes spreadsheet values into a native header table or a layout grid in o
   const canvas = page.frameLocator("iframe.canvas");
   const open = async () => {
     await page.getByRole("tab", { name: "Components", exact: true }).click();
-    await page.getByRole("button", { name: "Paste spreadsheet cells", exact: true }).click({ timeout: 3000 });
+    await page.getByRole("button", { name: "Paste cells from a spreadsheet", exact: true }).click({ timeout: 3000 });
   };
   const dialog = page.getByRole("dialog", { name: "Paste spreadsheet cells" });
   const input = dialog.getByRole("textbox", { name: "Spreadsheet cells" });

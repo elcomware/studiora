@@ -961,7 +961,7 @@ function elementGroups(ctx: TabContext): Group[] {
     {
       label: "Lists and quotes",
       commands: [insertCmd(ctx, "list", "list"), insertCmd(ctx, "description-list", "definitions"), insertCmd(ctx, "download-list", "export"), insertCmd(ctx, "quote", "quote"), {
-        id: "paste-list", label: "Paste list", icon: "list", small: true, opensDialog: true,
+        id: "paste-list", label: "Paste list", icon: "list", opensDialog: true,
         disabled: ctx.openPaste ? undefined : "Add a page first", run: () => ctx.openPaste?.("list"),
       }],
     },
@@ -2252,7 +2252,7 @@ function openTabs(ctx: TabContext): Tab[] {
   content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups];
   const premade: Tab = { id: "insert", label: "Components", groups: [
     { label: "Table", commands: [insertCmd(ctx, "table", "table"), {
-      id: "paste-spreadsheet", label: "Paste spreadsheet cells", icon: "table", opensDialog: true, small: true,
+      id: "paste-spreadsheet", label: "Paste cells from a spreadsheet", short: "Paste cells", icon: "table", opensDialog: true,
       keywords: "excel sheets numbers clipboard tsv spreadsheet paste coller tableur cellules",
       disabled: ctx.openPaste ? undefined : "Add a page first",
       run: () => ctx.openPaste?.("cells"),
@@ -2298,12 +2298,13 @@ function openTabs(ctx: TabContext): Tab[] {
     ] },
     { label: "Site parts", commands: [
       ...regionPresets,
-      regionContainerCmd(ctx, "header"), regionContainerCmd(ctx, "footer"),
-      placeCmd(ctx, "footer-columns", "Footer columns", "columns", "footer", "columns", ["paragraph"], "layout"),
-      ...(!regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : []),
-      { id: "parts-browser", label: "Reusable parts…", icon: "part", opensDialog: true,
+      ...[regionContainerCmd(ctx, "header"), regionContainerCmd(ctx, "footer"),
+        { ...placeCmd(ctx, "footer-columns", "Footer columns", "columns", "footer", "columns", ["paragraph"], "layout"), short: "Footer columns" },
+        ...(!regionPart(ctx, "sidebar") ? sidebarCmds(ctx).main : []),
+      ].map((command): Command => ({ ...command, small: true })),
+      { id: "parts-browser", label: "Reusable parts…", icon: "part", opensDialog: true, small: true,
         keywords: "parts template reusable header footer cms structure", run: () => ctx.showPanel("structure") },
-      { id: "library", label: "Library…", icon: "library", opensDialog: true,
+      { id: "library", label: "Library…", icon: "library", opensDialog: true, small: true,
         keywords: "saved sections bookmark reuse", run: ctx.openLibrary },
     ] },
     ...areaGroups,
