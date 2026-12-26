@@ -35,7 +35,14 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
   const { onState } = props;
   useEffect(() => { void Desktop.AddOns().then(onState, () => undefined); }, [onState]);
 
-  useEffect(() => { if (state.online) void Desktop.AddOnOffer().then(setOffer, () => setOffer("none")); }, [state.online]);
+  // What is bought can lower the other prices.
+  const bought = (state.licences ?? []).map((licence) => licence.id).join();
+  useEffect(() => {
+    let left = false;
+    const show = (answer: AddOnOffer | "none") => { if (!left) setOffer(answer); };
+    if (state.online) void Desktop.AddOnOffer().then(show, () => show("none"));
+    return () => { left = true; };
+  }, [state.online, bought]);
 
   async function run(action: () => Promise<Message | null>) {
     setBusy(true);

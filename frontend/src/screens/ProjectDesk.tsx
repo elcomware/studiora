@@ -47,8 +47,8 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
   useEffect(() => {
     if (!online || !showPaid) return;
     void Desktop.UpdateShowcase().then((newer) => { if (newer) setShowcase((value) => value + 1); }, () => undefined);
-    void Desktop.AddOnOffer().then(setOffer, () => undefined);
   }, [online, showPaid]);
+  useEffect(() => { if (online && showPaid) void Desktop.AddOnOffer().then(setOffer, () => undefined); }, [online, showPaid, packs]);
   const starters = useMemo<PaidStarters>(() => ({ version: `${packs}|${showcase}`, offer,
     show: ({ name, product }, element) => setPaid({ thing: { name, product: product ?? "" }, anchor: { element, box: element.getBoundingClientRect() } }),
   }), [packs, showcase, offer]);

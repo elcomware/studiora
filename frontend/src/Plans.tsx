@@ -17,6 +17,7 @@ const copy = {
     oneComputer: "Use it on 1 computer", computers: "Use it on {n} computers",
     best: "Recommended", choose: "Get {plan}", alone: "Need just one thing?", get: "Get it",
     pay: "You pay safely on the shop’s page, and your key arrives by email.", refund: "Not happy? Ask for your money back within {n} days.",
+    off: "{percent} off with your plan.", then: "Usually {price} a year.", first: "For the first year, then {price} a year.",
     pictures: "The pictures in the premium websites were made with AI.",
   },
   fr: {
@@ -32,6 +33,7 @@ const copy = {
     oneComputer: "Utilisable sur 1 ordinateur", computers: "Utilisable sur {n} ordinateurs",
     best: "Conseillée", choose: "Obtenir {plan}", alone: "Besoin d’une seule chose ?", get: "Obtenir",
     pay: "Vous payez en sécurité sur la page de la boutique, et votre clé arrive par e-mail.", refund: "Pas satisfait ? Demandez un remboursement sous {n} jours.",
+    off: "{percent} de réduction avec votre formule.", then: "Prix habituel : {price} par an.", first: "La première année, puis {price} par an.",
     pictures: "Les images des sites premium ont été créées avec une IA.",
   },
 };
@@ -47,6 +49,9 @@ export function Plans({ offer, owned, busy, onBuy }: { offer: AddOnOffer; owned:
   const whole = plans.filter(isWhole);
   const alone = plans.filter((plan) => !whole.includes(plan));
   const money = (price: number) => new Intl.NumberFormat(locale, { style: "currency", currency: offer.currency }).format(price);
+  // What a buyer of another plan saves here, in the shop's own numbers.
+  const saving = ({ price, usual, firstYear }: AddOnPlan) => usual && usual > price ? <span className="plans-off">
+    <b>{say.off.replace("{percent}", new Intl.NumberFormat(locale, { style: "percent" }).format(1 - price / usual))}</b> {(firstYear ? say.first : say.then).replace("{price}", money(usual))}</span> : null;
   const places = (plan: AddOnPlan) => plan.computers && (plan.computers === 1 ? say.oneComputer : say.computers.replace("{n}", String(plan.computers)));
   const covers = [...new Set(plans.flatMap((plan) => plan.pictures ?? []))];
   return <section className="plans" aria-label={owned.length ? say.more : say.lead}>
@@ -63,6 +68,7 @@ export function Plans({ offer, owned, busy, onBuy }: { offer: AddOnOffer; owned:
         <h4>{plan.title}</h4>
         {plan.description && <p>{plan.description}</p>}
         <p className="plans-price"><strong>{money(plan.price)}</strong> <span>{say.year.replace("{price}", "").trim()}</span></p>
+        {saving(plan)}
         <small>{say.month.replace("{price}", money(plan.price / 12))}</small>
         <button type="button" className={plan.featured ? "primary" : undefined} disabled={busy} onClick={() => onBuy(plan)}>{say.choose.replace("{plan}", () => plan.title)}</button>
         <ul>
@@ -76,7 +82,7 @@ export function Plans({ offer, owned, busy, onBuy }: { offer: AddOnOffer; owned:
       <ul className="plans-alone">
         {alone.map((plan) => <li key={plan.id}>
           {plan.pictures?.[0] && <img src={plan.pictures[0]} alt="" onError={hide} />}
-          <div><strong>{plan.title}</strong>{plan.description && <span>{plan.description}</span>}</div>
+          <div><strong>{plan.title}</strong>{plan.description && <span>{plan.description}</span>}{saving(plan)}</div>
           <button type="button" disabled={busy} aria-label={`${say.get} · ${say.year.replace("{price}", money(plan.price))}, ${plan.title}`} onClick={() => onBuy(plan)}>{say.get} · {money(plan.price)}</button>
         </li>)}
       </ul>

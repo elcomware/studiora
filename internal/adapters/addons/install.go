@@ -137,6 +137,18 @@ func (s *Set) Place(licence string) (ports.LicencePlace, bool) {
 	return place, place.Key != "" && place.Install != ""
 }
 
+// LicenceFiles implements ports.AddOnStore.
+func (s *Set) LicenceFiles() [][]byte {
+	defer s.hold()()
+	var out [][]byte
+	for _, licence := range s.licences {
+		if data, err := os.ReadFile(s.licenceFile(licence.ID, licenceExt)); err == nil {
+			out = append(out, data)
+		}
+	}
+	return out
+}
+
 // replaceFile writes a file only its owner can read, whole or not at all.
 func replaceFile(name string, data []byte) error {
 	if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {

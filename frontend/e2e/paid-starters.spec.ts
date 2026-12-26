@@ -76,3 +76,16 @@ test("someone who hides paid things sees no paid starters", async ({ page }) => 
   await expect(page.locator(".plan-badge")).toHaveCount(0);
   expect(asked, "nothing is asked of the shop").toBe(0);
 });
+
+test("the plans show what a buyer saves, and what it costs otherwise", async ({ page }) => {
+  await onSale(page);
+  await page.route("**/call/2433714775", (route) => route.fulfill({ json: { available: true, online: true, page: "", addOns: [], leftOut: [], problem: "",
+    licences: [{ id: "lic_1", keyEnd: "MINI", updatesUntil: "2099-01-01", lastDay: "2099-01-08", notice: "", products: ["tools"], addOns: [] }] } }));
+  await page.route("**/call/821008632", (route) => route.fulfill({ json: { currency: "USD", refundDays: null, plans: [["Dashboard", 24, 30, false], ["Translator", 40, 50, true], ["Harbour", 30, 0, false]].map(([title, price, usual, firstYear], id) => (
+    { id: `${id}`, title, description: "", price, usual, firstYear, computers: 3, features: [], products: [`${title}`.toLowerCase()], buy: "" })) } }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Add-ons", exact: true }).click();
+  await expect(page.locator(".plans-off")).toHaveText(["20% off with your plan. Usually $30.00 a year.", "20% off with your plan. For the first year, then $50.00 a year."]);
+  await expect(page.getByRole("button", { name: "Get it · $24.00 a year, Dashboard", exact: true })).toBeVisible();
+  await audit(page, "a buyer's lower prices");
+});

@@ -2,6 +2,7 @@ package addons
 
 import (
 	"archive/zip"
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"os"
@@ -226,6 +227,15 @@ func TestLastCoveredVersionStaysInUse(t *testing.T) {
 	s.Installed()
 	if len(s.packs) != 1 || s.packs[0].Version != "1.1.0" {
 		t.Fatalf("%d packs, %v", len(s.packs), s.problems)
+	}
+}
+
+func TestLicenceFilesAreTheSignedOnes(t *testing.T) {
+	s := newSet(t)
+	write(t, filepath.Join(s.Licences, "wrong.licence.json"), []byte("{}"))
+	want, _ := os.ReadFile(filepath.Join(s.Licences, "lic_1.licence.json"))
+	if files := s.LicenceFiles(); len(files) != 1 || len(want) == 0 || !bytes.Equal(files[0], want) {
+		t.Errorf("%q", files)
 	}
 }
 

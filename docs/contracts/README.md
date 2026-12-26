@@ -862,7 +862,10 @@ Its packs run until seven days after the first and up to the second. A refusal i
 `{"error": "<code>"}`. `GET /v1/plans` lists what is on sale: `currency` and
 `plans` with `id`, `title`, `description`, yearly `price`, `computers`,
 `products` (what the plan unlocks, `pro` for all), `features` and the `https`
-page to `buy` on. The app holds no price or plan.
+page to `buy` on. With the computer's licences (`{"licences": [...]}` by `POST`)
+it gives that buyer's prices: a lowered plan has its `usual` price too,
+`firstYear` when only the first year is lowered, and a `buy` page with the
+shop's coupon in it. The app holds no price, plan or coupon.
 
 ## History
 | Date | Change |

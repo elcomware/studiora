@@ -71,7 +71,7 @@ func TestOfferIsTheShopsOwn(t *testing.T) {
 	}))
 	defer server.Close()
 	c := Client{Base: server.URL}
-	offer, err := c.Offer(context.Background())
+	offer, err := c.Offer(context.Background(), nil)
 	if err != nil || offer.Currency != "usd" || len(offer.Plans) != 2 {
 		t.Fatalf("%+v %v", offer, err)
 	}
@@ -83,7 +83,7 @@ func TestOfferIsTheShopsOwn(t *testing.T) {
 		t.Errorf("%+v", offer)
 	}
 	for _, answer = range []string{`<html>`, `{}`} {
-		if _, err := c.Offer(context.Background()); err == nil {
+		if _, err := c.Offer(context.Background(), nil); err == nil {
 			t.Errorf("%s was taken for an offer", answer)
 		}
 	}
@@ -108,5 +108,21 @@ func TestShowcaseSendsNothing(t *testing.T) {
 	}
 	if data, err := c.ShowcasePack(context.Background(), pack.File); err != nil || string(data) != "/v1/showcase/showcase-1.0.0.studiora-addon" {
 		t.Fatalf("%s %v", data, err)
+	}
+}
+
+// The service finds a buyer's lower prices from the licences, and only it
+// knows the shop's code for them.
+func TestOfferForABuyer(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if body, _ := io.ReadAll(r.Body); r.Method != http.MethodPost || r.URL.Path != "/v1/plans" || string(body) != `{"licences":[{"payload":"a"},{"payload":"b"}]}` {
+			t.Errorf("sent %s %s %s", r.Method, r.URL, body)
+		}
+		_, _ = io.WriteString(w, `{"currency":"usd","plans":[{"id":"1","title":"Translator","price":39.99,"usual":49.99,"firstYear":true,"buy":"https://shop.example/1?coupon=x"}]}`)
+	}))
+	defer server.Close()
+	offer, err := Client{Base: server.URL}.Offer(context.Background(), [][]byte{[]byte("{\"payload\":\"a\"}\n"), []byte(`{"payload":"b"}`)})
+	if err != nil || len(offer.Plans) != 1 || offer.Plans[0].Usual != 49.99 || !offer.Plans[0].FirstYear || offer.Plans[0].Buy != "https://shop.example/1?coupon=x" {
+		t.Fatalf("%+v %v", offer, err)
 	}
 }

@@ -204,6 +204,8 @@ type AddOnStore interface {
 	// Place is this computer's place on a licence's key; ok is false for a
 	// licence that came as a file.
 	Place(licence string) (place LicencePlace, ok bool)
+	// LicenceFiles are the valid licences as the service signed them.
+	LicenceFiles() [][]byte
 	Installed() InstalledAddOns
 }
 
@@ -259,8 +261,9 @@ type LicenceService interface {
 	// it, so these two calls send nothing about this computer or its user.
 	Showcase(ctx context.Context) (OfferedPack, error)
 	ShowcasePack(ctx context.Context, file string) ([]byte, error)
-	// Offer is what the shop sells now, with its own prices and words.
-	Offer(ctx context.Context) (AddOnOffer, error)
+	// Offer is what the shop sells now, with its own prices and words, and the
+	// lower prices that the buyer of these licences gets.
+	Offer(ctx context.Context, licences [][]byte) (AddOnOffer, error)
 }
 
 // AddOnOffer is what the shop sells.
@@ -279,6 +282,10 @@ type AddOnPlan struct {
 	Title       string  `json:"title"`
 	Description string  `json:"description"`
 	Price       float64 `json:"price"` // for one year
+	// Usual is the price without a discount for this buyer, 0 when there is
+	// none. FirstYear tells that the next years cost the usual price again.
+	Usual     float64 `json:"usual,omitempty"`
+	FirstYear bool    `json:"firstYear,omitempty"`
 	// Computers is how many may use one key, null without limit.
 	Computers *int `json:"computers"`
 	// Featured is the plan the shop recommends.
