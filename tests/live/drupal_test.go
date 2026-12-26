@@ -205,6 +205,7 @@ func TestDrupalLivePreview(t *testing.T) {
 		t.Fatal(err)
 	}
 	began = time.Now()
+	go spy(t, sum.Dir)
 	if site, err = e.ss.StartLive(ctx, sum.Dir); err != nil {
 		t.Fatal(err)
 	}
