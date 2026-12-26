@@ -202,6 +202,8 @@ type renderer struct {
 	megaDisclosure    bool
 	menuCurrent       map[string]int // the section marked for each page, in a menu that marks
 	menuSection       int            // the top-level menu item being written
+	menuCount         int            // on this page so far
+	menuGroup         string         // the name the top-level submenus of a list share
 	lazyImages        bool
 	faq               faqRender
 	b                 strings.Builder

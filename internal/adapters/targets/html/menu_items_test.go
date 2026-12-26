@@ -34,7 +34,7 @@ func TestMegaPanelColumnsAndPageOwnership(t *testing.T) {
 			t.Errorf("missing %s", want)
 		}
 	}
-	if css := string(b.Files["site/studiora.css"]); !strings.Contains(css, "200vmax") || !strings.Contains(css, "header:has(.studiora-mega-header)") || !strings.Contains(css, ".studiora-mega-feature") ||
+	if css := string(b.Files["site/studiora.css"]); !strings.Contains(css, "200vmax") || !strings.Contains(css, "header:not(.is-sticky):has(.studiora-mega-header)") || !strings.Contains(css, ".studiora-mega-feature") ||
 		// A tall phone menu scrolls; wrapping would push its items off the side.
 		!strings.Contains(css, "z-index: 30; flex-direction: column; flex-wrap: nowrap;") {
 		t.Error("the stylesheet lacks the panel rules")
@@ -90,5 +90,36 @@ func TestSubmenuArrowsAreDrawnAndTurn(t *testing.T) {
 	css := string(compile(t, ports.Source{Design: loadStarter(t, "simple")}).Files["site/studiora.css"])
 	if strings.Contains(css, "▾") || !strings.Contains(css, "rotate(45deg)") || !strings.Contains(css, "rotate(225deg)") {
 		t.Error("submenu arrows should be thin, turn when open and stay out of the item's name")
+	}
+}
+
+func TestSubmenusOnAClickKeepTheirPageAndTakeTurns(t *testing.T) {
+	d := loadStarter(t, "simple")
+	about := d.Pages[1]
+	d.Menus[0].Items = []design.MenuItem{
+		{Label: "Portals", Page: about.ID, Items: []design.MenuItem{{Label: "Families", Page: about.ID, Anchor: "families"}}},
+		{Label: "Contact", Page: about.ID, Items: []design.MenuItem{{Label: "Map", URL: "/map/", Items: []design.MenuItem{{Label: "Parking", URL: "/parking/"}}}}},
+	}
+	d.Parts[0].Nodes = []design.Node{{Type: design.NodeMenu, Props: map[string]string{"menu": d.Menus[0].ID, "overlay": "never", "submenu": "click"}}}
+	page := string(compile(t, ports.Source{Design: d}).Files["site/index.html"])
+	for _, want := range []string{
+		`<details name="menu-1"><summary>Portals</summary><ul><li><a href="about/#families">Families</a></li></ul>`,
+		`<details name="menu-1"><summary>Contact</summary><ul><li><a href="about/">Contact</a></li>`,
+		`<details><summary>Map</summary><ul><li><a href="/map/">Map</a></li>`,
+	} {
+		if !strings.Contains(page, want) {
+			t.Errorf("missing %s in\n%s", want, page)
+		}
+	}
+	canvas := string(compile(t, ports.Source{Design: d, Preview: true}).Files["site/index.html"])
+	if strings.Contains(canvas, "has-submenu\"") || !strings.Contains(canvas, `Families</`) {
+		t.Error("the canvas selects on a click, so its submenus must open on hover")
+	}
+	css := string(compile(t, ports.Source{Design: d}).Files["site/studiora.css"])
+	if !strings.Contains(css, ".menu li ul { display: none; position: absolute; top: 100%; inset-inline-start: 0;") {
+		t.Error("a submenu must start at its item in right-to-left pages too")
+	}
+	if !strings.Contains(css, "min-width: 12rem; color: var(--color-") {
+		t.Error("a submenu has the page's background, so it needs the page's text colour in a dark header")
 	}
 }
