@@ -31,8 +31,8 @@ type Options struct {
 	// AssetPrefix is prepended to assets/ paths in background images, so
 	// they resolve from wherever the stylesheet is served.
 	AssetPrefix string
-	// Preview dims hidden content instead of removing it, so the canvas can
-	// still select it.
+	// Preview draws hidden content, dimmed, while it or something in it is
+	// selected. The rest of the time the canvas looks like the website.
 	Preview bool
 	// Native Columns can impose an important default; explicit row alignment must outrank it.
 	ColumnAlignmentImportant bool
@@ -481,9 +481,10 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 	}
 
 	hidden := "false"
-	hide := "display: none !important"
+	away, dimmed := sel, ""
 	if o.Preview {
-		hide = "opacity: .35; outline: 1px dashed currentColor"
+		away = childSel(sel) + ":not([data-studiora-selected], :has([data-studiora-selected]))"
+		dimmed = "\n" + sel + " { opacity: .35; outline: 1px dashed currentColor; }"
 	}
 	devs := []design.Device{""}
 	for _, bp := range design.Breakpoints {
@@ -503,9 +504,9 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 			continue
 		}
 		if q != "" {
-			fmt.Fprintf(b, "@media %s {\n  %s { %s; }\n}\n", q, sel, hide)
+			fmt.Fprintf(b, "@media %s {\n  %s { display: none !important; }%s\n}\n", q, away, dimmed)
 		} else {
-			fmt.Fprintf(b, "%s { %s; }\n", sel, hide)
+			fmt.Fprintf(b, "%s { display: none !important; }%s\n", away, dimmed)
 		}
 	}
 }

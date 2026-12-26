@@ -249,9 +249,9 @@ func menuPanelCSS(d *design.Document) string {
 			".menu .studiora-mega-caption { display: block; margin: .75rem .75rem 0; font-weight: 700; }\n"
 	}
 	if d.MarksActiveMenuItems() {
-		// On the canvas a panel opens right under its item, so leave room for the
-		// line; the padding keeps the pointer on the item across that gap.
-		css += ".menu-active-line .menu-bar > ul > .has-studiora-mega:has(> .studiora-mega-panel) { padding-block-end: .4rem; }\n" +
+		// A panel opens right under its item, so leave room for the line; on the
+		// canvas the padding keeps the pointer on the item across that gap.
+		css += ".menu-active-line.studiora-mega-menu .menu-bar > ul > li { padding-block-end: .4rem; }\n" +
 			".menu.menu-active-line .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel { margin-block-start: .4rem; }\n" +
 			".menu-active-line:not(.is-vertical) .menu-bar > ul > li:not(.has-studiora-mega):has(> ul) { padding-block-end: .4rem; margin-block-end: -.4rem; }\n"
 	}

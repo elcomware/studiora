@@ -141,7 +141,7 @@ before Codex compiles it. Codex starts a batch only after Claude's
   go into `studiora.css` (HTML, in cascade layers so node style beats
   element defaults, which beat the built-in look) and theme.json
   `styles.css` (WordPress; no plugin needed). In preview a hidden node is
-  dimmed, not removed, so it stays selectable. WordPress cannot point
+  drawn, dimmed, only while it or something in it is selected. WordPress cannot point
   custom CSS at design assets: background images from `assets/` are left
   out of theme.json there and go to a theme stylesheet instead (X6, ADR 0014). Working now:
   Format › Box (each command opens its field) and Per device, General ›

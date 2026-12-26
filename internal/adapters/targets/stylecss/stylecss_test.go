@@ -54,6 +54,18 @@ func TestRulesAreMobileFirst(t *testing.T) {
 	}
 }
 
+func TestCanvasDrawsHiddenContentOnlyWhileItIsSelected(t *testing.T) {
+	canvas := opts
+	canvas.Preview = true
+	var b strings.Builder
+	canvas.Rules(&b, tokens, design.NodeGroup, ".x", map[string]string{"hidden@desktop": "true"})
+	want := "@media (min-width: 1024px) {\n  .x:not([data-studiora-selected], :has([data-studiora-selected])) { display: none !important; }\n" +
+		".x { opacity: .35; outline: 1px dashed currentColor; }\n}\n"
+	if got := b.String(); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}
+
 func TestArrowColourReachesTheArrowsOfOneSlideshow(t *testing.T) {
 	n := design.Node{Type: design.NodeSlideshow, Props: map[string]string{"arrowColor": "accent"}}
 	var b strings.Builder

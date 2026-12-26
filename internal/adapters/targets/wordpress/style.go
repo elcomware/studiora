@@ -236,6 +236,7 @@ func customCSS(d *design.Document) string {
 	if usesType(d, design.NodeMenu) {
 		// The same 32px target as the menu button on the canvas and static site.
 		b.WriteString(":root .wp-block-navigation__responsive-container-open { padding: .25rem; }\n")
+		b.WriteString(menuBarCSS)
 	}
 	if usesType(d, design.NodeDetails) {
 		// The answer sits close to its question, as on the canvas. An element's
