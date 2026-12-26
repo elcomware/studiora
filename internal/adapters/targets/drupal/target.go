@@ -21,9 +21,12 @@ type Target struct{}
 
 var _ ports.Target = Target{}
 
+// DefaultPins are the versions the live preview of a new project runs.
+var DefaultPins = map[string]string{"drupal": "11.5.1", "php": "8.4"}
+
 func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
-		ID: ID, Name: "Drupal", Status: ports.TargetAvailable, ExportOnly: true,
+		ID: ID, Name: "Drupal", Status: ports.TargetAvailable, Live: true, Pins: DefaultPins,
 		Capabilities: capabilities(),
 		Description:  "For Drupal 11 and 12: a theme, and a module that brings in the pages, menus and pictures, ready to edit in Drupal.",
 		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
@@ -106,9 +109,6 @@ func postNode(kind design.NodeType) bool {
 
 // Compile builds the theme, and the content module of a website.
 func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
-	if src.Live {
-		return nil, fmt.Errorf("drupal: live preview is not available yet")
-	}
 	if !src.Kind.HasDesign() {
 		return nil, fmt.Errorf("drupal: unsupported kind %q", src.Kind)
 	}
@@ -131,15 +131,42 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		return nil, err
 	}
 	bundles := []export.Bundle{theme}
-	if src.Kind == project.KindSite {
+	// A theme's pages are only its preview, so the live preview shows them.
+	if src.Kind == project.KindSite || src.Live {
 		content, err := b.contentBundle(pieces)
 		if err != nil {
 			return nil, err
 		}
 		bundles = append(bundles, content)
 	}
+	if src.Live {
+		bundles = append(bundles, buildMark(bundles))
+	}
 	return bundles, nil
 }
+
+// BuildFolder holds the live preview's mark of a build. It sorts after the
+// theme and the module, so the mark is written when they are complete.
+const BuildFolder = "version"
+
+// buildMark lets the live preview see that a build differs from the last one.
+func buildMark(bundles []export.Bundle) export.Bundle {
+	sum := sha256.New()
+	for _, b := range bundles {
+		for _, p := range b.Paths() {
+			ref := b.Media[p]
+			fmt.Fprintf(sum, "%s\x00%d\x00%s\x00%d\x00%d\x00", p, len(b.Files[p]), ref.Name, ref.Size, ref.Modified.UnixNano())
+			sum.Write(b.Files[p])
+		}
+	}
+	return export.Bundle{Files: map[string][]byte{BuildFolder + "/build": fmt.Appendf(nil, "%x\n", sum.Sum(nil))}}
+}
+
+// ThemeName is the theme's folder and name in Drupal.
+func ThemeName(slug string) string { return machineName(slug) }
+
+// ContentName is the content module's folder and name in Drupal.
+func ContentName(slug string) string { return machineName(slug) + contentSuffix }
 
 // machineName is the theme's folder and name in Drupal, where every extension
 // shares one namespace of at most 50 characters. It leaves room for the name

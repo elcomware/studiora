@@ -55,7 +55,7 @@ export function WordField({ doc, pageId, path, field, tag, label, rich, showOrig
   return <div className="field compact word-field">
     <div className="word-field-head">{rich ? <span aria-hidden="true">{label}</span> : <label htmlFor={id}>{label}</label>}{!address && <WordMark state={word.state} />}</div>
     {showOriginal && <p className="word-original"><span>{say.original}</span> <bdi>{word.original}</bdi></p>}
-    {!address && word.state === "check" && <p className="word-original"><span>{say.changed}</span> <bdi>{word.from}</bdi></p>}
+    {!address && word.state === "check" && word.from && <p className="word-original"><span>{say.changed}</span> <bdi>{word.from}</bdi></p>}
     {rich ? <div lang={tag}><RichText id={id} label={label} text={word.text} rich={word.rich} hideHelp {...wordTokens(doc)} onChange={write} /></div>
       : long ? <textarea id={id} lang={tag} rows={3} dir="auto" value={word.text} onChange={(event) => write(event.target.value)} />
       : <input id={id} lang={tag} dir="auto" value={word.text} placeholder={address ? word.original : undefined}

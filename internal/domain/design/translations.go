@@ -445,27 +445,34 @@ func mirrorValue(name, value string) string {
 }
 
 // UntranslatedIssues says, for each language visitors get, how many texts
-// still show the original, and names languages that are not on the site yet.
+// still show the original or need another look, and names languages that are not on the site yet.
 func (d Document) UntranslatedIssues() []Issue {
 	if d.Site == nil {
 		return nil
 	}
 	var out []Issue
 	for _, locale := range d.Site.Locales {
-		switch missing := 0; {
+		switch missing, check := 0, 0; {
 		case !locale.OnPage:
 		case locale.Hidden:
 			out = append(out, Issue{Path: "site.locales", Disposition: "omitted",
 				Message: fmt.Sprintf("%s is still being prepared, so visitors do not get it. Turn it on in the language bar when it is ready.", locale.Label)})
 		default:
-			d.eachOriginal(func(said Translations, key, _ string) {
-				if strings.TrimSpace(said.in(locale.Tag).Words[key]) == "" {
+			d.eachOriginal(func(said Translations, key, original string) {
+				at := said.in(locale.Tag)
+				if strings.TrimSpace(at.Words[key]) == "" {
 					missing++
+				} else if from, ok := at.From[key]; ok && from != original {
+					check++
 				}
 			})
 			if missing > 0 {
 				out = append(out, Issue{Path: "site.locales", Disposition: "fallback",
 					Message: fmt.Sprintf("%s: texts not translated yet: %d. Visitors see the original words there.", locale.Label, missing)})
+			}
+			if check > 0 {
+				out = append(out, Issue{Path: "site.locales", Disposition: "fallback",
+					Message: fmt.Sprintf("%s: translations to check again: %d. Their original changed, or they are not finished.", locale.Label, check)})
 			}
 		}
 	}

@@ -71,12 +71,12 @@ The status is a first reading from the code, the docs and using the app, on the 
 
 | | WordPress | WooCommerce | Drupal | Static HTML | Joomla |
 |---|---|---|---|---|---|
-| Can be a project's home | yes | no, export only | no, export only | yes | planned |
+| Can be a project's home | yes | no, export only | yes | yes | planned |
 | Look: colours, fonts, spacing | yes | yes | yes, as CSS | yes | planned |
-| Header, footer and page layouts | yes | yes | own fixed regions, reported | yes | planned |
-| Pages and menus | separate content package | separate content package | no, reported | yes | planned |
+| Header, footer and page layouts | yes | yes | yes | yes | planned |
+| Pages and menus | separate content package | separate content package | separate content module | yes | planned |
 | Posts and lists of posts | yes | yes | no, reported | canvas only, reported | planned |
-| Forms that send | optional plugin | optional plugin | no | no, reported | planned |
+| Forms that send | optional plugin | optional plugin | Drupal's contact form; others open the visitor's mail app | no, reported | planned |
 | Shop pages | no, reported | yes | no | no, reported | planned |
 | Language, direction, favicon | used or reported | used or reported | reported where the theme cannot set them (DATA-07, #23) | yes | planned |
 | Live preview | yes | no | no | canvas | planned |
