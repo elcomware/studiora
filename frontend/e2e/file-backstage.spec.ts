@@ -57,7 +57,7 @@ test("Export says what each destination gets before anything is written", async 
 
   await dialog.getByRole("radio", { name: /^Drupal/ }).check();
   await expect(part("Colours, fonts and spacing")).toContainText("Included");
-  for (const name of ["Pages and what is on them", "Header, menu and footer"]) await expect(part(name)).toContainText("Not included");
+  for (const name of ["Pages and what is on them", "Header, menu and footer"]) await expect(part(name)).toContainText("Included");
   await expect(part("Live preview in Studiora")).toContainText("Not yet");
   await expect(dialog.getByRole("radio", { name: /^Joomla/ })).toBeDisabled();
   // WordPress, HTML, Drupal and Joomla show their own logo file; the shop has a drawing.

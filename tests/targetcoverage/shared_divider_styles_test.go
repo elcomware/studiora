@@ -38,9 +38,6 @@ func TestSharedDividerStylePublishedProjectionKeepsNativeMarkupWithoutPrivateKey
 					haveColor = true
 				}
 			}
-			if target.Info().ID == "drupal" {
-				return
-			}
 			out := compiledPage(t, target, result, src.Slug)
 			if !strings.Contains(out, "authored-divider") || !haveColor {
 				t.Fatal("visible authored anchor or resolved fixed colour was lost")

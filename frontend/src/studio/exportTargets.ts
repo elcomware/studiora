@@ -11,7 +11,7 @@ const scopes: Record<string, { site: Message; theme: Message; plugin?: Message }
   wordpress: { site: "export.scopeThemePages", theme: "export.scopeTheme", plugin: "export.scopePlugin" },
   html: { site: "export.scopeSite", theme: "export.scopeSite" },
   woocommerce: { site: "export.scopeShop", theme: "export.scopeShopTheme" },
-  drupal: { site: "export.scopeLook", theme: "export.scopeLook" },
+  drupal: { site: "export.scopeThemePages", theme: "export.scopeTheme" },
 };
 
 export function exportScope(target: Target, kind: string | undefined, text: Text): string {

@@ -29,11 +29,10 @@ func TestNestedGridFollowCompatibilityMatchesOutput(t *testing.T) {
 			src.Design.Pages[0].Nodes = []design.Node{outer}
 			d := src.Design.ForWrite()
 			src.Design = &d
-			if id != "html" {
+			if isWordPressGridTarget(id) {
 				matched := false
 				for _, i := range target.Compatibility(src) {
-					if i.Path == "page:home/0/0/0" && ((isWordPressGridTarget(id) && i.Code == "grid-follow-stack-only" && i.Disposition == "fallback") ||
-						(id == "drupal" && i.Code == "grid-follow-theme-only" && i.Disposition == "omitted")) {
+					if i.Path == "page:home/0/0/0" && i.Code == "grid-follow-stack-only" && i.Disposition == "fallback" {
 						matched = true
 					}
 				}
@@ -42,20 +41,12 @@ func TestNestedGridFollowCompatibilityMatchesOutput(t *testing.T) {
 				}
 			}
 			got := compile(t, target, src)
-			if id == "drupal" {
-				for k, v := range got.files {
-					if strings.Contains(string(v), "Nested title proof") {
-						t.Errorf("theme-only archive contains page content: %s", k)
-					}
-				}
-				return
-			}
 			out := compiledPage(t, target, got, src.Slug)
 			first, last := strings.Index(out, "Nested title proof"), strings.Index(out, "Nested price proof")
 			if first < 0 || last <= first {
 				t.Fatal("nested heading and price did not remain in source order")
 			}
-			if id == "html" && !strings.Contains(out, "data-grid-column-bridge") {
+			if !isWordPressGridTarget(id) && !strings.Contains(out, "data-grid-column-bridge") {
 				t.Error("actual HTML did not enable the desktop bridge")
 			}
 			if isWordPressGridTarget(id) && (!strings.Contains(out, `"orientation":"vertical"`) || strings.Contains(out, "data-grid-column-bridge")) {

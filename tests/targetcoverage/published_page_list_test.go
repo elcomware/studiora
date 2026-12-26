@@ -33,6 +33,15 @@ func TestPublishedPageListCompatibilityIsHonest(t *testing.T) {
 				}
 				return
 			}
+			if info.ID == "drupal" {
+				frozen := slices.ContainsFunc(issues, func(issue design.Issue) bool {
+					return issue.Path == nodePath && issue.Disposition == "fallback" && issue.Message == cap.Note
+				})
+				if !found || cap.Support != ports.CapabilityEmulated || !frozen || !strings.Contains(compiledPage(t, target, compile(t, target, src), src.Slug), "published-page-list") {
+					t.Fatalf("Drupal must carry the list and say it does not follow later pages: %#v %v", cap, issues)
+				}
+				return
+			}
 			if !found || cap.Support != ports.CapabilityNone || !hasOmission {
 				t.Fatalf("missing exact nonblocking omission %#v %v", cap, issues)
 			}

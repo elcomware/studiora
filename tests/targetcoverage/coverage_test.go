@@ -229,6 +229,14 @@ func TestEverySiteFieldIsCompiledOrReported(t *testing.T) {
 							return
 						}
 						out := compile(t, target, src)
+						if isDrupal(out, src.Slug) {
+							site := drupalContentOf(t, out, src.Slug)
+							p := site.Pages[len(site.Pages)-1]
+							if len(site.Languages) != 2 || site.Languages[1].ID != "fr" || p.Language != "fr" || p.TranslationOf != "home" {
+								t.Fatal("the French page did not become a Drupal translation")
+							}
+							return
+						}
 						page := string(out.files["coverage/fr/index.html"])
 						if !strings.Contains(page, `lang="fr"`) {
 							t.Fatal("target neither compiled nor reported additional locales")
@@ -324,6 +332,10 @@ func verifySiteSEO(t *testing.T, target ports.Target) {
 	}
 	out := compile(t, target, src)
 	switch {
+	case isDrupal(out, src.Slug):
+		if drupalContentOf(t, out, src.Slug).Pages[0].ShareImage != "@studiora@/assets/preview.png" || !reported(target, src, "site.seo.baseUrl", "") {
+			t.Fatal("Drupal did not carry the default share image and report its own public address")
+		}
 	case len(out.files["coverage/sitemap.xml"]) > 0:
 		if !strings.Contains(out.markup, `rel="canonical" href="`+base+`"`) ||
 			!strings.Contains(out.markup, base+"assets/preview.png") || !strings.Contains(string(out.files["coverage/sitemap.xml"]), base) {
@@ -411,6 +423,11 @@ func compile(t *testing.T, target ports.Target, src ports.Source) output {
 				markup.Write(body)
 			}
 			switch {
+			case strings.HasSuffix(file, "_content/content/site.json"):
+				site := drupalContentOf(t, output{files: files}, src.Slug)
+				for _, c := range append(site.Pages, site.Parts...) {
+					markup.WriteString(c.markup())
+				}
 			case strings.HasSuffix(file, ".css"):
 				css.Write(body)
 			case strings.HasSuffix(file, "/theme.json"):
@@ -457,6 +474,9 @@ func reported(target ports.Target, src ports.Source, path, field string) bool {
 }
 
 func siteSettingApplied(field, value string, out output, assets map[string][]byte) bool {
+	if isDrupal(out, "coverage") {
+		return drupalSettingApplied(field, value, out, assets)
+	}
 	switch field {
 	case "language":
 		return strings.Contains(out.markup, `lang="`+value+`"`)

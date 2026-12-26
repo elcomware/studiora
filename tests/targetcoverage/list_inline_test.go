@@ -28,14 +28,6 @@ func TestInlineListPreservesNativeMarkupAndFallback(t *testing.T) {
 			}, Children: []design.Node{item("Original outer copy")}}
 			nested.Children[0].Children = []design.Node{{Type: design.NodeList, Children: []design.Node{item("Original nested copy")}}}
 			src.Design.Pages[0].Nodes = append(src.Design.Pages[0].Nodes, active, ordered, nested)
-			if id == "drupal" {
-				for _, issue := range target.Compatibility(src) {
-					if issue.Code == "list-inline-theme-only" && issue.Disposition == "omitted" {
-						return
-					}
-				}
-				t.Fatal("Drupal omitted the styled inline list without saying so")
-			}
 			out := compile(t, target, src)
 			page := compiledPage(t, target, out, src.Slug)
 			for _, keep := range []string{"First inline link", "Second inline link", `href="#inline-links"`, "studiora-list-inline-slash",

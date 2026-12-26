@@ -25,7 +25,7 @@ func TestVisitorListAdaptersDeclareActualRuntimeAndFallback(t *testing.T) {
 			id := target.Info().ID
 			support := ports.CapabilityNone
 			switch id {
-			case "html":
+			case "html", "drupal":
 				support = ports.CapabilityNative
 			case "wordpress", "woocommerce":
 				support = ports.CapabilityEmulated
@@ -35,7 +35,7 @@ func TestVisitorListAdaptersDeclareActualRuntimeAndFallback(t *testing.T) {
 			}) {
 				t.Fatalf("%s has no explicit visitor-list support decision", id)
 			}
-			note := map[string]string{"wordpress": "visitor-list-theme-runtime", "woocommerce": "visitor-list-theme-runtime", "drupal": "visitor-list-theme-only"}[id]
+			note := map[string]string{"wordpress": "visitor-list-theme-runtime", "woocommerce": "visitor-list-theme-runtime"}[id]
 			if note != "" && !slices.ContainsFunc(target.Compatibility(src), func(i design.Issue) bool {
 				return i.Code == note && strings.HasPrefix(i.Path, "page:")
 			}) {

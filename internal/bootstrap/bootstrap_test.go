@@ -86,7 +86,7 @@ func TestWooCommerceIsExportOnly(t *testing.T) {
 	}
 }
 
-func TestDrupalExportsOneThemeWithoutChangingProjectCMS(t *testing.T) {
+func TestDrupalExportsThemeAndContentWithoutChangingProjectCMS(t *testing.T) {
 	root := t.TempDir()
 	ctx := context.Background()
 	svc, err := Build(Paths{Config: filepath.Join(root, "cfg"), Cache: filepath.Join(root, "cache")}, nopUI{}, nopUI{})
@@ -96,7 +96,7 @@ func TestDrupalExportsOneThemeWithoutChangingProjectCMS(t *testing.T) {
 	defer svc.Shutdown()
 	for _, info := range svc.API.Targets() {
 		if info.ID == "drupal" {
-			t.Fatal("theme export was offered as a Drupal project home")
+			t.Fatal("Drupal was offered as a project home before it has a live preview")
 		}
 	}
 	req := projects.CreateRequest{Kind: project.KindSite, Name: "Drupal transfer", Target: "drupal", StarterID: "simple", ParentDir: root}
@@ -112,8 +112,8 @@ func TestDrupalExportsOneThemeWithoutChangingProjectCMS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(product.Artifacts) != 1 || !strings.Contains(product.Artifacts[0].Path, "-drupal-theme-") {
-		t.Fatalf("exported %v, want exactly one Drupal theme", product.Artifacts)
+	if len(product.Artifacts) != 2 || !strings.Contains(product.Artifacts[0].Path, "-drupal-theme-") || !strings.Contains(product.Artifacts[1].Path, "-drupal-content-") {
+		t.Fatalf("exported %v, want a Drupal theme and its content", product.Artifacts)
 	}
 	theme, err := zip.OpenReader(product.Artifacts[0].Path)
 	if err != nil {

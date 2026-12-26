@@ -5,7 +5,7 @@ canvas in the middle, and settings on the right that follow whatever you
 select. A design is built once in a CMS-neutral format and exported for the
 CMS you need. WordPress block themes and static HTML are the primary targets.
 You can also export a [WooCommerce storefront theme](docs/WOOCOMMERCE-EXPORT.md)
-or a [Drupal 11 theme](docs/DRUPAL-EXPORT.md). These are export targets, not
+or a [Drupal website or theme](docs/DRUPAL-EXPORT.md). These are export targets, not
 separate live environments inside Studiora. Joomla remains on the
 [roadmap](docs/ROADMAP.md).
 

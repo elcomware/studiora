@@ -37,6 +37,9 @@ func translationRoot(p design.Page) string {
 // Canvas URLs remain compatible with the editor's globally unique page
 // slugs. Locale prefixes are part of the published static export only.
 func (r *renderer) pageRoute(p design.Page) string {
+	if r.host != nil {
+		return strings.TrimSuffix(r.doc.PageRoute(p), "/")
+	}
 	if !r.src.Preview {
 		return r.doc.PageRoute(p)
 	}
@@ -82,6 +85,14 @@ func (r *renderer) linkedPage(id string) (design.Page, bool) {
 }
 
 func (r *renderer) languageSwitcher(n design.Node, attrs, style string) {
+	if r.host != nil {
+		label := strings.TrimSpace(n.Prop("label"))
+		if label == "" {
+			label = "Language versions"
+		}
+		r.w(`<nav%s%s aria-label="%s">%s</nav>`, classAttr("studiora-language-switcher", style), attrs, esc(label), r.host.Languages)
+		return
+	}
 	options := r.locales[translationRoot(r.pageCur)]
 	if len(options) < 2 {
 		if r.src.Preview {

@@ -215,7 +215,6 @@ export const english = {
   "export.scopeShopTheme": "Theme and shop layouts",
   "export.scopeSite": "Complete website, no CMS",
   "export.scopePlugin": "Plugin",
-  "export.scopeLook": "Theme only, no pages",
   "export.scopePlanned": "Not available yet",
   "export.scopeOneCms": "Plugins work in one CMS only",
   "export.aboutTheme": "One theme to install. Its layouts stay editable in the site editor.",

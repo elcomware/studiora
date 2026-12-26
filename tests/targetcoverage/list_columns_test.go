@@ -19,14 +19,6 @@ func TestBalancedListColumnsPreserveNativeSemanticsOrReportOmission(t *testing.T
 			src.Design.Pages[0].Nodes = append(src.Design.Pages[0].Nodes, design.Node{Type: design.NodeList,
 				Props:    map[string]string{"listColumns": "4", "ordered": "true", "reversed": "true", "start": "12", "markerScale": "large"},
 				Children: []design.Node{item(first, design.Node{Type: design.NodeList, Children: []design.Node{item(nested)}}), item(next)}})
-			if id == "drupal" {
-				for _, issue := range target.Compatibility(src) {
-					if issue.Code == "list-columns-theme-only" && issue.Disposition == "omitted" {
-						return
-					}
-				}
-				t.Fatal("Drupal theme did not disclose omission of authored list columns")
-			}
 			out := compile(t, target, src)
 			page := compiledPage(t, target, out, src.Slug)
 			for _, want := range []string{"<ol", "reversed", `start="12"`, "studiora-list-columns-4", "studiora-marker-size-large", "<ul", first, nested, next} {

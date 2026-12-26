@@ -21,16 +21,6 @@ func TestDescriptionListKeepsOrderedTermsAndLinkedDefinitions(t *testing.T) {
 			d := src.Design.ForWrite()
 			src.Design = &d
 			got := compile(t, target, src)
-			if id == "drupal" {
-				found := false
-				for _, i := range target.Compatibility(src) {
-					found = found || i.Code == "description-list-theme-only"
-				}
-				if !found {
-					t.Error("must report the theme-only omission")
-				}
-				return
-			}
 			page := compiledPage(t, target, got, src.Slug)
 			last := -1
 			for _, frag := range []string{"Warranty period", "full terms", "Support", "First response"} {

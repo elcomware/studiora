@@ -1,0 +1,24 @@
+<?php
+
+/**
+ * @file
+ * Brings the website's pages, menus and files into Drupal.
+ */
+
+declare(strict_types=1);
+
+use Drupal\STUDIORA_MODULE\Importer;
+
+/**
+ * Implements hook_install().
+ */
+function STUDIORA_MODULE_install(bool $is_syncing): void {
+  if ($is_syncing) {
+    return;
+  }
+  $done = Importer::create(\Drupal::getContainer())->import();
+  \Drupal::messenger()->addStatus(t('The website is in place: @pages pages and @menus menus. Edit pages under Content, and the header and footer under Content, Blocks.', [
+    '@pages' => $done['pages'],
+    '@menus' => $done['menus'],
+  ]));
+}
