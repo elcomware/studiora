@@ -151,7 +151,7 @@
   .launcher-showcase { min-block-size: 130px; }
   .launcher-begin { grid-template-columns: minmax(0, 1fr); }
   .launcher-starter-grid, .launcher-starter-grid[data-many] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .launcher-starter-grid[data-many] > :nth-child(n+7):not([aria-pressed="true"]) { display: none; }
+  .launcher-starter-grid[data-many] > :nth-child(n+7):not([aria-pressed="true"], :has(.plan-badge)) { display: none; }
   .starter-preview-copy { flex-wrap: wrap; }
 }
 /* On a short window the pictures give up height, so Home still fits. */
@@ -164,3 +164,20 @@
   .launcher-starter-grid[data-many] .starter-picture { block-size: clamp(48px, (100dvh - var(--window-bar, 0px) - 452px) / 3, 7vw); }
   .launcher-preview .starter-picture { aspect-ratio: auto; block-size: clamp(150px, 100dvh - var(--window-bar, 0px) - 400px, 22.5vw); }
 }
+
+/* A starter to be bought: the smallest plan that opens it, on its picture. */
+.plan-badge { display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px 3px 6px; border-radius: 99px; background: #23318f; color: #fff; font-size: 11px; font-weight: 650; line-height: 1.3; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0; white-space: nowrap; }
+.plan-badge .icon { flex: none; margin: 0; color: currentColor; }
+.plan-badge .icon-fill { display: none; }
+:is(.launcher-starter, .desk-starter-card, .setup-strip label) { position: relative; }
+:is(.launcher-starter, .desk-starter-card, .setup-strip label) > .plan-badge { position: absolute; inset-block-start: 7px; inset-inline-end: 7px; box-shadow: 0 0 0 1px #ffffffb3, 0 2px 8px rgb(7 12 33 / .3); }
+:is(.starter-preview-copy, .setup-caption) .plan-badge { margin-inline-start: 9px; vertical-align: .2em; }
+.starter-preview-copy .starter-plans { color: #23318f; font-weight: 600; }
+.starter-preview-copy .primary .icon, .setup-actions .primary .icon { margin-inline-end: 6px; color: currentColor; vertical-align: -2px; }
+:is(.starter-preview-copy, .setup-actions) .primary .icon-fill { display: none; }
+.starter-pages { position: absolute; inset-block-end: 10px; inset-inline: 0; margin-inline: auto; inline-size: max-content; display: flex; align-items: center; gap: 6px; padding: 3px; border-radius: 99px; background: rgb(17 26 58 / .88); color: #fff; font-size: 12px; }
+.starter-pages button { display: grid; place-items: center; inline-size: 28px; block-size: 28px; padding: 0; border-color: transparent; border-radius: 50%; background: none; color: #fff; }
+.starter-pages button:hover { background: #ffffff26; }
+.starter-pages button:focus-visible { outline-color: #fff; }
+.starter-pages .icon { margin: 0; color: currentColor; }
+[dir="rtl"] .starter-pages .icon { transform: scaleX(-1); }

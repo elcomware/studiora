@@ -88,3 +88,25 @@ func TestOfferIsTheShopsOwn(t *testing.T) {
 		}
 	}
 }
+
+func TestShowcaseSendsNothing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if body, _ := io.ReadAll(r.Body); r.Method != http.MethodGet || len(body) != 0 || r.URL.RawQuery != "" {
+			t.Errorf("sent %s %s %q", r.Method, r.URL, body)
+		}
+		if r.URL.Path == "/v1/showcase" {
+			_, _ = io.WriteString(w, `{"id":"showcase","released":"2026-12-26","file":"showcase-1.0.0.studiora-addon","sha256":"ab"}`)
+			return
+		}
+		_, _ = io.WriteString(w, r.URL.Path)
+	}))
+	defer server.Close()
+	c := Client{Base: server.URL}
+	pack, err := c.Showcase(context.Background())
+	if err != nil || pack.Released != "2026-12-26" {
+		t.Fatalf("%+v %v", pack, err)
+	}
+	if data, err := c.ShowcasePack(context.Background(), pack.File); err != nil || string(data) != "/v1/showcase/showcase-1.0.0.studiora-addon" {
+		t.Fatalf("%s %v", data, err)
+	}
+}

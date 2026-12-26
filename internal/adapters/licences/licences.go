@@ -136,6 +136,23 @@ func (c Client) Pack(ctx context.Context, licence []byte, file string) ([]byte, 
 	return c.post(ctx, "/v1/packs/"+url.PathEscape(file), maxPack, packTime, licenceRequest{licence})
 }
 
+// Showcase implements ports.LicenceService.
+func (c Client) Showcase(ctx context.Context) (pack ports.OfferedPack, err error) {
+	data, err := c.ask(ctx, http.MethodGet, "/v1/showcase", maxAnswer, answerTime, nil)
+	if err != nil {
+		return pack, err
+	}
+	if err := json.Unmarshal(data, &pack); err != nil {
+		return pack, fmt.Errorf("the licence service's answer cannot be read: %w", err)
+	}
+	return pack, nil
+}
+
+// ShowcasePack implements ports.LicenceService.
+func (c Client) ShowcasePack(ctx context.Context, file string) ([]byte, error) {
+	return c.ask(ctx, http.MethodGet, "/v1/showcase/"+url.PathEscape(file), maxPack, packTime, nil)
+}
+
 // Offer implements ports.LicenceService.
 func (c Client) Offer(ctx context.Context) (ports.AddOnOffer, error) {
 	data, err := c.ask(ctx, http.MethodGet, "/v1/plans", maxAnswer, answerTime, nil)

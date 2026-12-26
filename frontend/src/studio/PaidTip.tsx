@@ -1,16 +1,17 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Desktop, type AddOnPlan } from "../api";
+import { Desktop, type AddOnOffer } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { designProduct } from "./designPack";
 import { Icon } from "./icons";
+import { planWords } from "./planWords";
 import { isDesign, toolsPermission, type PaidThing } from "./paidTools";
 import "./paid-note.css";
 
-type Words = { plans: string; paid: string; soon: string; ended: string; see: string; names: Record<PaidThing, string> };
+type Words = { paid: string; soon: string; ended: string; see: string; names: Record<PaidThing, string> };
 const copy: Record<"en" | "fr", Words> = {
   en: {
-    plans: "Included in {plans}.", paid: "Part of the paid plans.", soon: "Not on sale yet.",
+    paid: "Part of the paid plans.", soon: "Not on sale yet.",
     ended: "Your paid year has ended. Renew it to open this again.", see: "See plans",
     names: {
       "site-css": "Custom CSS", "site-js": "Custom JavaScript", "element-code": "CSS and source code", "mega-menu": "Mega menu",
@@ -22,7 +23,7 @@ const copy: Record<"en" | "fr", Words> = {
     },
   },
   fr: {
-    plans: "Inclus dans {plans}.", paid: "Fait partie des formules payantes.", soon: "Pas encore en vente.",
+    paid: "Fait partie des formules payantes.", soon: "Pas encore en vente.",
     ended: "Votre année payée est terminée. Renouvelez-la pour rouvrir ceci.", see: "Voir les formules",
     names: {
       "site-css": "CSS personnalisé", "site-js": "JavaScript personnalisé", "element-code": "CSS et code source", "mega-menu": "Mega menu",
@@ -39,14 +40,18 @@ const copy: Record<"en" | "fr", Words> = {
  * menu may close and take the element away. */
 export type PaidAnchor = { element: HTMLElement; box: DOMRect };
 
+/** What is locked: a tool, or something with its own name, such as a starter. */
+export type PaidSubject = PaidThing | { name: string; product: string };
+
 /** A small note beside something locked: which plans hold it, and the way to them. */
-export default function PaidTip({ thing, anchor, onSeePlans, onClose }: { thing: PaidThing; anchor?: PaidAnchor; onSeePlans: () => void; onClose: () => void }) {
+export default function PaidTip({ thing, anchor, onSeePlans, onClose }: { thing: PaidSubject; anchor?: PaidAnchor; onSeePlans: () => void; onClose: () => void }) {
   const { locale } = useText(), say = copy[locale];
-  const product = isDesign(thing) ? designProduct : toolsPermission;
+  const name = typeof thing === "string" ? say.names[thing] : thing.name;
+  const product = typeof thing !== "string" ? thing.product : isDesign(thing) ? designProduct : toolsPermission;
   const note = useRef<HTMLDivElement>(null);
   const [onSale, setOnSale] = useState<boolean | null>(null);
   const [ended, setEnded] = useState(false);
-  const [plans, setPlans] = useState<AddOnPlan[]>([]);
+  const [offer, setOffer] = useState<AddOnOffer>();
   const close = useRef(onClose);
   close.current = onClose;
 
@@ -54,11 +59,11 @@ export default function PaidTip({ thing, anchor, onSeePlans, onClose }: { thing:
     let left = false;
     void Desktop.AddOns().then(async ({ available, online, licences }) => {
       if (!left) { setOnSale(available); setEnded(!!licences?.some(({ notice }) => notice === "ended")); }
-      const offer = online ? await Desktop.AddOnOffer() : null;
-      if (!left) setPlans((offer?.plans ?? []).filter(({ products }) => products?.some((name) => name === product || name === "pro")));
+      const answer = online ? await Desktop.AddOnOffer() : undefined;
+      if (!left) setOffer(answer);
     }).catch(() => undefined);
     return () => { left = true; };
-  }, [product]);
+  }, []);
 
   useEffect(() => {
     note.current?.focus({ preventScroll: true });
@@ -97,12 +102,10 @@ export default function PaidTip({ thing, anchor, onSeePlans, onClose }: { thing:
     card.style.top = `${box.bottom + 6 + height <= window.innerHeight - edge ? box.bottom + 6 : Math.max(edge, box.top - height - 6)}px`;
   });
 
-  const titles = plans.map(({ title }) => title), last = titles.pop();
-  const names = titles.length ? `${titles.join(", ")} ${locale === "fr" ? "et" : "and"} ${last}` : last;
   return createPortal(
-    <div className="paid-tip" role="dialog" aria-label={say.names[thing]} tabIndex={-1} ref={note}>
-      <strong><Icon name="lock" size={13} />{say.names[thing]}</strong>
-      <p>{onSale === false ? say.soon : ended ? say.ended : names ? say.plans.replace("{plans}", names) : say.paid}
+    <div className="paid-tip" role="dialog" aria-label={name} tabIndex={-1} ref={note}>
+      <strong><Icon name="lock" size={13} />{name}</strong>
+      <p>{onSale === false ? say.soon : ended ? say.ended : planWords(locale, offer, product) || say.paid}
         {onSale && <> <button type="button" className="link" onClick={onSeePlans}>{say.see}</button></>}</p>
     </div>,
     // Above an open dialog, only what is inside it can be seen and used.

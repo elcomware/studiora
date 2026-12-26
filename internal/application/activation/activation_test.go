@@ -78,6 +78,15 @@ func (s *shop) Refresh(_ context.Context, p ports.LicencePlace, _ string) ([]byt
 	}
 	return s.file(p.Key), s.err
 }
+func (s *shop) Showcase(context.Context) (ports.OfferedPack, error) {
+	s.asked = append(s.asked, "showcase")
+	sum := sha256.Sum256([]byte("1.9.0"))
+	return ports.OfferedPack{ID: "showcase", Version: "1.9.0", Released: released["1.9.0"], File: "1.9.0", SHA256: hex.EncodeToString(sum[:])}, s.err
+}
+func (s *shop) ShowcasePack(_ context.Context, file string) ([]byte, error) {
+	s.asked = append(s.asked, "pack "+file)
+	return []byte(file), s.packErr
+}
 func (s *shop) Offer(context.Context) (ports.AddOnOffer, error) { return ports.AddOnOffer{}, s.err }
 func (s *shop) Deactivate(_ context.Context, p ports.LicencePlace, _ string) error {
 	s.asked = append(s.asked, "free "+p.Install)
@@ -253,5 +262,27 @@ func TestABuildThatTrustsNoKeyDoesNothing(t *testing.T) {
 	}
 	if len(sh.asked) > 0 || len(st.licences) > 0 || len(st.packs) > 0 {
 		t.Fatal("something was asked or saved")
+	}
+}
+
+func TestShowcaseIsAskedForOnceADay(t *testing.T) {
+	service, _, shop := newService()
+	shop.err = errors.New("no internet")
+	if service.Showcase(context.Background()) {
+		t.Error("something new without an answer")
+	}
+	shop.err = nil
+	if service.Showcase(context.Background()) {
+		t.Error("asked twice on one day")
+	}
+	service.Clock = clock("2026-12-27")
+	if !service.Showcase(context.Background()) {
+		t.Error("the pictures were not fetched")
+	}
+	want(t, shop.asked, []string{"showcase", "showcase", "pack 1.9.0"})
+	service.Trusted = false
+	service.Clock = clock("2026-12-28")
+	if service.Showcase(context.Background()) {
+		t.Error("a build that accepts no add-ons fetched one")
 	}
 }

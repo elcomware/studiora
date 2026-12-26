@@ -257,10 +257,10 @@ func TestStarterPackJoinsTheGallery(t *testing.T) {
 	if err != nil || starter.Design.Meta.Name != "Sample" || string(starter.Files["assets/logo.svg"]) != "<svg/>" {
 		t.Errorf("%+v, %v", starter, err)
 	}
-	if picture, err := catalog.Picture("sample", true); err != nil || string(picture) != "large" {
+	if picture, err := catalog.Picture("sample", "cover-large.webp"); err != nil || string(picture) != "large" {
 		t.Errorf("picture %q, %v", picture, err)
 	}
-	if _, err := catalog.Picture("sample", false); err == nil {
+	if _, err := catalog.Picture("sample", "cover.webp"); err == nil {
 		t.Error("a missing picture is no error")
 	}
 	if err := s.RemoveLicence("lic_1"); err != nil {
@@ -268,5 +268,55 @@ func TestStarterPackJoinsTheGallery(t *testing.T) {
 	}
 	if _, err := catalog.Open("sample"); err == nil || len(catalog.List()) != usual {
 		t.Error("the starters stay without a licence")
+	}
+}
+
+// The showcase needs no licence and never opens a design. What is bought
+// takes its place in the gallery.
+func TestShowcaseListsWhatCanBeBought(t *testing.T) {
+	s := newSet(t)
+	catalog := starters.New(builtin.Designs, builtin.Plugins)
+	usual := len(catalog.List())
+	catalog.Added, catalog.Showcase = s.Starters, s.Showcase
+	addFile(t, s, "showcase-1.0.0", map[string][]byte{
+		addon.ManifestFile: []byte(`{"contract":1,"id":"showcase","name":{"en":"On sale"},"version":"1.0.0",
+			"released":"2026-12-25","product":"showcase","hooks":["showcase"]}`),
+		"designs/first/starter.json":  []byte(`{"order":1,"name":"First","product":"first-starter"}`),
+		"designs/second/starter.json": []byte(`{"order":2,"name":"Second","product":"notes"}`),
+		"designs/second/view-1.webp":  []byte("one"),
+		"designs/second/view-2.webp":  []byte("two"),
+		"designs/free/starter.json":   []byte(`{"order":3,"name":"Without a product"}`),
+		"designs/simple/starter.json": []byte(`{"name":"Not the built-in one","product":"notes"}`),
+	}, packKey)
+	if err := s.RemoveLicence("lic_1"); err != nil {
+		t.Fatal(err)
+	}
+	list := catalog.List()
+	if len(list) != usual+2 || len(s.Installed().Problems) != 0 {
+		t.Fatalf("%d starters, want %d; %v", len(list), usual+2, s.Installed().Problems)
+	}
+	if first, second := list[usual-1], list[usual]; first.Product != "first-starter" || second.Product != "notes" || second.Views != 2 {
+		t.Errorf("%+v %+v", first, second)
+	}
+	if picture, err := catalog.Picture("second", "view-2.webp"); err != nil || string(picture) != "two" {
+		t.Errorf("picture %q, %v", picture, err)
+	}
+	if _, err := catalog.Open("second"); err == nil {
+		t.Error("a starter that is only shown opened")
+	}
+
+	s = newSet(t)
+	catalog.Added = s.Starters
+	addFile(t, s, "second-1.0.0", map[string][]byte{
+		addon.ManifestFile: []byte(`{"contract":1,"id":"second","name":{"en":"Second"},"version":"1.0.0",
+			"released":"2026-12-25","product":"notes","hooks":["starters"]}`),
+		"designs/second.json":         []byte(`{"schema":1,"meta":{"name":"Second"}}`),
+		"designs/second/starter.json": []byte(`{"order":2,"name":"Second","product":"notes"}`),
+	}, packKey)
+	if list = catalog.List(); len(list) != usual+2 || list[usual].ID != "second" || list[usual].Product != "" {
+		t.Errorf("a bought starter is listed as %+v", list)
+	}
+	if _, err := catalog.Open("second"); err != nil {
+		t.Error(err)
 	}
 }

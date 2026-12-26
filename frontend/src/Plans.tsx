@@ -1,5 +1,6 @@
 import type { AddOnOffer, AddOnPlan } from "./api";
 import { useText } from "./i18n/InterfaceLanguage";
+import { isWhole } from "./studio/planWords";
 import "./plans.css";
 
 const copy = {
@@ -43,7 +44,7 @@ export function Plans({ offer, owned, busy, onBuy }: { offer: AddOnOffer; owned:
   const { locale } = useText(), say = copy[locale];
   const plans = (offer.plans ?? []).filter((plan) => !owned.includes("pro") && !(plan.products?.length && plan.products.every((product) => owned.includes(product))));
   if (!plans.length) return null;
-  const whole = plans.filter((plan) => plan.products?.some((product) => product === "tools" || product === "pro"));
+  const whole = plans.filter(isWhole);
   const alone = plans.filter((plan) => !whole.includes(plan));
   const money = (price: number) => new Intl.NumberFormat(locale, { style: "currency", currency: offer.currency }).format(price);
   const places = (plan: AddOnPlan) => plan.computers && (plan.computers === 1 ? say.oneComputer : say.computers.replace("{n}", String(plan.computers)));

@@ -3,6 +3,7 @@ import { errorMessage, type RecentEntry } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
 import { StarterCover } from "./StarterCover";
+import { PlanBadge } from "./paidStarters";
 import { StarterPreview } from "./StarterPreview";
 import { useStarters } from "./useStarters";
 
@@ -78,6 +79,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
               <button type="button" className="launcher-starter" key={item.id} title={item.name} aria-pressed={item.id === starter?.id} onClick={() => setSelected(item.id)}>
                 <span className="starter-picture" aria-hidden="true"><StarterCover starter={item} /></span>
                 <strong>{item.name}</strong>
+                <PlanBadge starter={item} />
               </button>)}
           </div>}
         {!!bare?.length && <p className="launcher-bare"><span>{words.bare}</span>
@@ -87,7 +89,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
         <div className="desk-section-title">
           <div><h2 id="launcher-preview-title">{words.preview}</h2><p>{words.previewHint}</p></div>
         </div>
-        <StarterPreview starter={starter} heading="h3" onUse={() => onStart(starter.id)} />
+        <StarterPreview key={starter.id} starter={starter} heading="h3" onUse={() => onStart(starter.id)} />
       </section>}
     </div>
   </section>;
