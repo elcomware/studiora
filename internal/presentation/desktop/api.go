@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"strings"
 
+	"studiora/internal/application/activation"
 	"studiora/internal/application/projects"
 	"studiora/internal/application/studio"
 	"studiora/internal/domain/design"
@@ -38,6 +39,8 @@ type API struct {
 	Studio   *studio.Service
 	Windows  Windows
 	Dialogs  Dialogs
+	// Activation puts paid add-ons in use.
+	Activation *activation.Service
 	// Browser is true when the app is served to a web browser (Wails server
 	// mode) instead of running in native windows.
 	Browser      bool

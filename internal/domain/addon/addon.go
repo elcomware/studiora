@@ -26,6 +26,10 @@ const Contract = 1
 // HookBundles adds export bundles after a target has compiled.
 const HookBundles = "bundles"
 
+// HookStarters adds the pack's designs/ folder to the starter gallery. It is
+// the only hook that needs no code.
+const HookStarters = "starters"
+
 // AllProducts in a licence covers every pack.
 const AllProducts = "pro"
 
@@ -51,6 +55,10 @@ var (
 	ErrDamaged = errors.New("the add-on is damaged")
 	// ErrNotCovered means the licence does not include the add-on.
 	ErrNotCovered = errors.New("the licence does not cover this add-on")
+	// ErrVersion means a pack or licence is made for another Studiora.
+	ErrVersion = errors.New("this needs another version of Studiora")
+	// ErrComputer means the licence was given to another computer.
+	ErrComputer = errors.New("the licence is for another computer")
 )
 
 // ID is the form of add-on ids, products and plugin folders.
@@ -83,7 +91,7 @@ type Manifest struct {
 func (m Manifest) Validate() error {
 	switch {
 	case m.Contract != Contract:
-		return fmt.Errorf("the add-on needs another version of Studiora (contract %d, this one has %d)", m.Contract, Contract)
+		return fmt.Errorf("%w (contract %d, this one has %d)", ErrVersion, m.Contract, Contract)
 	case !ID.MatchString(m.ID), !ID.MatchString(m.Product):
 		return errors.New("the add-on has no valid id or product")
 	case m.Name["en"] == "" || m.Version == "":
@@ -162,13 +170,13 @@ func ReadLicence(data []byte, computer string, keys Keys) (Licence, error) {
 		return Licence{}, fmt.Errorf("the licence file cannot be read: %w", err)
 	}
 	if l.V != 1 {
-		return Licence{}, errors.New("the licence needs a newer version of Studiora")
+		return Licence{}, ErrVersion
 	}
 	if _, err := time.Parse(time.DateOnly, l.UpdatesUntil); err != nil {
 		return Licence{}, fmt.Errorf("the licence has no valid date: %w", err)
 	}
 	if computer == "" || !slices.Contains(l.Computers, computer) {
-		return Licence{}, errors.New("the licence is for another computer")
+		return Licence{}, ErrComputer
 	}
 	return l, nil
 }

@@ -152,8 +152,14 @@ func TestPrepareWritesTheProjectsState(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "installed"), nil, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, "open"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	if err := k.Prepare(t.Context(), spec, io.Discard); err != nil || read(t, dir, "salt") != salt || k.New(spec) {
 		t.Errorf("a later start changed the state (%v)", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "open")); err == nil {
+		t.Error("a start must close the site until Drupal is ready")
 	}
 }
 

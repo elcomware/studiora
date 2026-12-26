@@ -85,6 +85,10 @@ func (k *Kit) Prepare(ctx context.Context, spec ports.SiteSpec, log io.Writer) e
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
+	// Until boot.php is done, settings.php turns visitors away.
+	if err := os.Remove(filepath.Join(dir, "open")); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
 	settings, err := os.ReadFile(filepath.Join(k.SiteDir, "settings.php"))
 	if err != nil {
 		return err

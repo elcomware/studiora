@@ -26,3 +26,12 @@ targets instead would hide their optional interfaces.
   prepared code on disk would be faster, but it would run without a check.
 - `STUDIORA_ADDONS_DIR` and `STUDIORA_LICENCE_FILE` choose other places, for
   servers.
+
+**Activation.** With a key, the app asks a licence service for the signed
+licence and the packs. It sends the key and a random code for this computer,
+and nothing about projects. About once a month it asks for a renewed licence.
+Only the service's own word "withdrawn" removes a licence; no answer, a fault
+or another refusal changes nothing. Without internet, the licence and the packs
+come as files. This build knows no service, so it sends nothing and hides the
+Add-ons screen. The key is kept in `activation.json` beside the licence, in a
+file only the user can read, because the service keeps no record.

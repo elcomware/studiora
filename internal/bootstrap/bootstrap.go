@@ -19,6 +19,7 @@ import (
 	"studiora/internal/adapters/addons"
 	"studiora/internal/adapters/archive"
 	"studiora/internal/adapters/fsstore"
+	"studiora/internal/adapters/licences"
 	"studiora/internal/adapters/pluginfs"
 	"studiora/internal/adapters/recents"
 	"studiora/internal/adapters/starters"
@@ -30,6 +31,7 @@ import (
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/adapters/targets/wordpress/playground"
 	"studiora/internal/adapters/writercheckpoint"
+	"studiora/internal/application/activation"
 	"studiora/internal/application/projects"
 	"studiora/internal/application/studio"
 	"studiora/internal/presentation/desktop"
@@ -132,10 +134,12 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 		Computer: filepath.Join(p.Config, "computer"), Keys: trustedKeys()}
 	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock, AddOns: packs,
 		Library: filepath.Join(p.Config, "library")}
+	catalog := starters.New(embedded.Designs, embedded.Plugins)
+	catalog.Added = packs.Starters
 	projectSvc := &projects.Service{
 		Store:    store,
 		Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},
-		Starters: starters.New(embedded.Designs, embedded.Plugins),
+		Starters: catalog,
 		Targets:  targets,
 		Clock:    clock,
 		IDs:      randomIDs{},
@@ -145,6 +149,11 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 		Studio:   studioSvc,
 		Windows:  windows,
 		Dialogs:  dialogs,
+		Activation: &activation.Service{Store: packs, Clock: clock,
+			Trusted: len(packs.Keys.Packs) > 0 && len(packs.Keys.Licences) > 0},
+	}
+	if address := licenceService(); address != "" {
+		api.Activation.Shop, api.Activation.Page = licences.Client{Base: address}, address
 	}
 	return &Services{
 		API: api, Preview: desktop.PreviewHandler{Studio: studioSvc}, Starters: desktop.StarterPreviewHandler{Projects: projectSvc},
@@ -169,9 +178,10 @@ func envOr(name, fallback string) string {
 func (s *Services) PrepareAddOns() {
 	go func() {
 		s.AddOns.Load(context.Background())
-		for _, problem := range s.AddOns.Problems() {
+		for _, problem := range s.AddOns.Installed().Problems {
 			log.Printf("add-on %s is not used: %v", problem.File, problem.Err)
 		}
+		s.API.Activation.RefreshWhenOld(context.Background())
 	}()
 }
 
