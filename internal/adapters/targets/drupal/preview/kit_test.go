@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
@@ -17,6 +18,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"studiora/internal/adapters/targets/drupal"
 	"studiora/internal/domain/project"
@@ -260,5 +262,23 @@ func TestSiteCarriesThePreviewsOwnCode(t *testing.T) {
 		if data, err := fs.ReadFile(site, name); err != nil || len(data) == 0 {
 			t.Errorf("%s: %v", name, err)
 		}
+	}
+}
+
+func TestPrepareGivesUpOnASilentConnection(t *testing.T) {
+	was := patience
+	patience = 50 * time.Millisecond
+	defer func() { patience = was }()
+	done := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Write([]byte("a little"))
+		w.(http.Flusher).Flush()
+		<-done
+	}))
+	defer server.Close()
+	defer close(done)
+	err := download(t.Context(), release{url: server.URL, bytes: 1000}, io.Discard, io.Discard)
+	if !errors.Is(err, errSilent) {
+		t.Fatalf("a silent connection must end with an explanation, got %v", err)
 	}
 }

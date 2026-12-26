@@ -92,7 +92,22 @@ func (k *Kit) fetchCore(ctx context.Context, version string, log io.Writer) erro
 	return os.Rename(tmp, dst)
 }
 
-func download(ctx context.Context, r release, dst io.Writer, log io.Writer) error {
+// patience is how long a download may bring nothing: a connection can open and
+// then stay silent for good.
+var patience = 30 * time.Second
+
+var errSilent = errors.New("the download of Drupal stopped: nothing arrived for a while. Check the internet connection and start the preview again")
+
+func download(caller context.Context, r release, dst io.Writer, log io.Writer) (err error) {
+	ctx, cancel := context.WithCancelCause(caller)
+	defer cancel(nil)
+	silence := time.AfterFunc(patience, func() { cancel(errSilent) })
+	defer silence.Stop()
+	defer func() {
+		if err != nil && context.Cause(ctx) == errSilent {
+			err = errSilent
+		}
+	}()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.url, nil)
 	if err != nil {
 		return err
@@ -109,7 +124,7 @@ func download(ctx context.Context, r release, dst io.Writer, log io.Writer) erro
 		return fmt.Errorf("download Drupal: %s answered %s", req.URL.Host, resp.Status)
 	}
 	sum := sha256.New()
-	progress := &progressWriter{log: log}
+	progress := &progressWriter{log: log, arrived: func() { silence.Reset(patience) }}
 	// The archive's size is known, so a wrong file cannot fill the disk.
 	n, err := io.Copy(io.MultiWriter(dst, sum, progress), io.LimitReader(resp.Body, r.bytes+1))
 	if err != nil {
@@ -126,12 +141,14 @@ func download(ctx context.Context, r release, dst io.Writer, log io.Writer) erro
 
 // progressWriter says how much arrived, at most once a second.
 type progressWriter struct {
-	log   io.Writer
-	bytes int64
-	last  time.Time
+	log     io.Writer
+	arrived func()
+	bytes   int64
+	last    time.Time
 }
 
 func (p *progressWriter) Write(b []byte) (int, error) {
+	p.arrived()
 	p.bytes += int64(len(b))
 	if time.Since(p.last) >= time.Second {
 		p.last = time.Now()
