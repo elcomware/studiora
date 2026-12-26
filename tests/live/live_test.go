@@ -232,6 +232,10 @@ func (notes) Bundles(_ context.Context, _ string, src ports.Source, _ []export.B
 		Activate: "site-notes/site-notes.php", Files: map[string][]byte{"site-notes/site-notes.php": []byte(php)}}}, nil
 }
 
+func (notes) Languages(context.Context, string, ports.Source) ([]export.Bundle, []design.Issue) {
+	return nil, nil
+}
+
 // An add-on's plugin runs on the live site and follows the design, also when
 // the add-on came after the first start.
 func TestLivePreviewAddOn(t *testing.T) {

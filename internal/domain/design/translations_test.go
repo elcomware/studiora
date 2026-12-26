@@ -92,6 +92,28 @@ func TestLanguageInPreparationComesOnlyWhenWanted(t *testing.T) {
 	}
 }
 
+func TestOriginalWordsAlone(t *testing.T) {
+	d := bilingual(t)
+	d.Site.Locales = append(d.Site.Locales, ContentLocale{Tag: "de", Label: "Deutsch"})
+	alone := d.WithoutPageLanguages()
+	if got := issues(t, alone); len(got) != 0 {
+		t.Fatalf("the original pages do not validate: %s", got)
+	}
+	if alone.HoldsLanguages(true) || len(alone.Site.Locales) != 1 || len(alone.EachLanguage(true).Pages) != len(d.Pages) {
+		t.Fatalf("languages left: %+v", alone.Site.Locales)
+	}
+	if len(d.Site.Locales) != 3 || !d.HoldsLanguages(false) {
+		t.Fatal("the design itself changed")
+	}
+	d.Site.Locales[0].Hidden = true
+	if d.HoldsLanguages(false) || !d.HoldsLanguages(true) || (Document{}).HoldsLanguages(true) {
+		t.Fatal("languages still being prepared count as published")
+	}
+	if d.HasPageVersions() {
+		t.Fatal("translations on the page count as separate pages")
+	}
+}
+
 func TestReportCountsTranslationsOfAnotherOriginal(t *testing.T) {
 	d := Document{Site: &Site{Locales: []ContentLocale{{Tag: "fr", Label: "Français", OnPage: true}}},
 		Pages: []Page{{ID: "home", Status: PagePublished, Nodes: []Node{

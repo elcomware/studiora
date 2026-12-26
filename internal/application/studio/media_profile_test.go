@@ -70,7 +70,7 @@ func TestLargeMediaProfile(t *testing.T) {
 			t.Fatalf("export: %v, %v", result, err)
 		}
 	case "live":
-		if _, err := e.studio.build(ctx, w.Manifest, dir, nil); err != nil {
+		if _, err := e.studio.build(ctx, w.Manifest, dir, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		t.Logf("initial managed build: %s", time.Since(start))
@@ -79,7 +79,7 @@ func TestLargeMediaProfile(t *testing.T) {
 		if _, err := e.studio.SaveDesign(ctx, dir, saved.Design); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := e.studio.build(ctx, w.Manifest, dir, nil); err != nil {
+		if _, err := e.studio.build(ctx, w.Manifest, dir, false, nil); err != nil {
 			t.Fatal(err)
 		}
 		output := filepath.Join(layout.Build("wordpress"), w.Manifest.Slug, "assets", "clip-00.mp4")

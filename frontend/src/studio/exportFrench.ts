@@ -37,6 +37,10 @@ export const exportFrench: Record<string, string> = {
     "L’aperçu WordPress local montre chaque langue sur sa propre page, reliée par le sélecteur de langue. Il n’utilise pas Polylang.",
   "Each imported page shows its own language and reading direction. The language switcher links the versions of a page. Addresses such as /fr/ need Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import.":
     "Chaque page importée s’affiche dans sa langue et son sens de lecture. Le sélecteur de langue relie les versions d’une page. Les adresses comme /fr/ demandent Polylang et l’étape d’attribution décrite dans le fichier de contenu WordPress. Vérifiez la navigation après l’import.",
+  "Some pages still have a separate page for a language. So this export makes a page for each language of every page. Joined into one page, they would stay one page on the website.":
+    "Certaines pages ont encore une page séparée pour une langue. Cet export crée donc une page par langue pour chaque page. Réunies en une seule page, elles resteraient une seule page sur le site.",
+  "Your last export kept every language in one page on the website. The add-on for that is not available now, so this export makes a page for each language. The website already online keeps working. Renew the add-on to export one page again.":
+    "Votre dernier export gardait toutes les langues dans une seule page du site. Le module nécessaire n’est pas disponible actuellement : cet export crée donc une page par langue. Le site déjà en ligne continue de fonctionner. Renouvelez le module pour exporter à nouveau une seule page.",
 };
 
 // Lines that carry a language's name or a number.

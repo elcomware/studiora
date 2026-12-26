@@ -69,7 +69,7 @@ func (s *Service) startSession(ctx context.Context, m project.Manifest, dir stri
 	defer cancelStart()
 	l := project.Layout{Root: dir}
 	var site ports.Site
-	plugins, err := s.build(startCtx, m, dir, nil)
+	plugins, err := s.build(startCtx, m, dir, false, nil)
 	if err == nil {
 		var switchOn []ports.LivePlugin
 		for _, b := range plugins {
@@ -132,7 +132,7 @@ func (s *Service) refresh(run *liveSession) {
 		revision := run.wanted
 		earlier := run.plugins
 		s.liveMu.Unlock()
-		plugins, err := s.build(run.ctx, run.manifest, run.dir, earlier)
+		plugins, err := s.build(run.ctx, run.manifest, run.dir, true, earlier)
 		s.liveMu.Lock()
 		run.attempt = revision
 		if err != nil {
