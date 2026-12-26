@@ -73,7 +73,7 @@ func newEnv() env {
 	}
 	store := &fsstore.Store{}
 	return env{
-		studio: &Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}},
+		studio: &Service{Store: store, Designs: store, Targets: reg, Archiver: archive.Zip{}, Clock: clock{}, Settings: store},
 		projects: &projects.Service{Store: store, Recents: recents{}, Targets: reg, Clock: clock{}, IDs: &ids{},
 			Starters: starters.New(embedded.Designs, embedded.Plugins)},
 		rt: rt,

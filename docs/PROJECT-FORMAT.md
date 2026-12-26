@@ -13,6 +13,7 @@ acme-bakery/
   plugin/                plugin projects instead of design/: code for the home CMS
     plugin.php           WordPress: main file, activation path <slug>/plugin.php
     blocks/<name>/       WordPress: one folder per block
+  add-ons/<id>.json      what an add-on keeps in this project, if any
   exports/               zips handed to the user (git-ignored)
   .gitignore             ignores .studiora/ and exports/
   .studiora/             editor and runtime state (git-ignored)

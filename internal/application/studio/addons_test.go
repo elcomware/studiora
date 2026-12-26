@@ -2,6 +2,7 @@ package studio
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -19,6 +20,8 @@ type fakeAddOns struct {
 	live   []bool
 	issues []design.Issue
 
+	settings map[string]json.RawMessage
+
 	languages bool
 	whole     []int // the pages it was asked about, each time
 }
@@ -30,6 +33,13 @@ func (f *fakeAddOns) Bundles(_ context.Context, target string, src ports.Source,
 	}
 	return []export.Bundle{{Kind: export.KindPlugin, Root: "site-notes", Name: "site-notes", Version: "1.0.0", Activate: "site-notes/site-notes.php",
 		Files: map[string][]byte{"site-notes/site-notes.php": []byte("<?php // " + target + " " + src.Slug)}}}, nil
+}
+
+func (f *fakeAddOns) Files(_ context.Context, _ string, _ ports.Source, own []export.Bundle, settings map[string]json.RawMessage) ([]export.Bundle, []design.Issue) {
+	f.settings = settings
+	own[0].Files = map[string][]byte{own[0].Root + "/style.css": []byte("changed")}
+	own[0].Media = nil
+	return own, []design.Issue{{Path: "add-on/notes", Message: "said"}}
 }
 
 func (f *fakeAddOns) Languages(_ context.Context, _ string, src ports.Source) ([]export.Bundle, []design.Issue) {
@@ -247,5 +257,43 @@ func TestLivePreviewKeepsLanguagesTogetherFromItsStart(t *testing.T) {
 	}
 	if spec := e.rt.started[1]; !slices.Contains(spec.Plugins, ports.LivePlugin{Root: "translator", Activate: "translator/translator.php"}) {
 		t.Fatalf("the plugin is not switched on: %+v", spec.Plugins)
+	}
+}
+
+// What an add-on keeps in a project reaches it at the next export only, and a
+// project without any is not asked about.
+func TestSettingsLetAnAddOnChangeTheExportedTheme(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindTheme, "simple")
+	add := &fakeAddOns{}
+	e.studio.AddOns = add
+	if _, err := e.studio.ExportAs(ctx, dir, "wordpress"); err != nil || add.settings != nil {
+		t.Fatalf("asked without settings: %s, %v", add.settings, err)
+	}
+	if err := e.studio.SaveAddOnSettings(ctx, dir, "notes", []byte(`{"say":"hello"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := e.studio.AddOnSettings(ctx, dir, "notes"); err != nil || !strings.Contains(string(got), "hello") {
+		t.Errorf("%s, %v", got, err)
+	}
+	if _, err := e.studio.StartLive(ctx, dir); err != nil || add.settings != nil {
+		t.Fatalf("the live preview asked: %v", err)
+	}
+	res, err := e.studio.ExportAs(ctx, dir, "wordpress")
+	if err != nil || len(add.settings) != 1 || !slices.ContainsFunc(res.Issues, func(i design.Issue) bool { return i.Message == "said" }) {
+		t.Fatalf("%s, %+v, %v", add.settings, res.Issues, err)
+	}
+	if theme := res.Artifacts[0]; theme.Kind != export.KindTheme || theme.Bytes > 400 {
+		t.Errorf("the change is not in the export: %+v", theme)
+	}
+	add.settings = nil
+	if err := e.studio.SaveAddOnSettings(ctx, dir, "notes", nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.studio.ExportAs(ctx, dir, "wordpress"); err != nil || add.settings != nil {
+		t.Errorf("asked after the settings were removed: %v", err)
+	}
+	if err := e.studio.SaveAddOnSettings(ctx, t.TempDir(), "notes", []byte(`{}`)); err == nil {
+		t.Error("wrote outside a project")
 	}
 }

@@ -22,6 +22,10 @@ import "./export.css";
 // left to do.
 
 
+/** What add-ons left out is known only once they were asked, by the export. */
+const withAddOns = (before: Issue[], after: Issue[] | null) => [...before, ...(after ?? []).filter((issue) => issue.path.startsWith("add-on/") &&
+  !before.some((known) => known.path === issue.path && known.message === issue.message))];
+
 export function ExportDialog(props: { dir: string; targets: TargetChoice[]; kind?: string; dirty: boolean; doc?: Doc | null; onJump?: (path: string) => void; onClose: () => void }) {
   const { text, number, locale } = useText();
   const firstUsable = props.targets.find((t) => t.home && t.usable) ?? props.targets.find((t) => t.usable);
@@ -183,7 +187,7 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; kind
             </ul>
           </section>}
         </>}
-        {issues && <ExportIssueReport doc={props.doc} target={chosen} issues={issues} onJump={props.onJump} />}
+        {issues && <ExportIssueReport doc={props.doc} target={chosen} issues={result ? withAddOns(issues, result.issues) : issues} onJump={props.onJump} />}
         {props.doc && <CapabilityMatrix doc={props.doc} targets={props.targets} />}
       </section>
     </ToolDialog>

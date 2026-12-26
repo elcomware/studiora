@@ -44,6 +44,12 @@ export interface AddOnPanel {
     "version": string;
     "place": string;
     "styled": boolean;
+
+    /**
+     * Targets and Kinds are the projects it is for; empty means all.
+     */
+    "targets": string[] | null;
+    "kinds": project$0.Kind[] | null;
 }
 
 /**

@@ -43,8 +43,14 @@ export const exportFrench: Record<string, string> = {
     "Votre dernier export gardait toutes les langues dans une seule page du site. Le module nécessaire n’est pas disponible actuellement : cet export crée donc une page par langue. Le site déjà en ligne continue de fonctionner. Renouvelez le module pour exporter à nouveau une seule page.",
 };
 
-// Lines that carry a language's name or a number.
+// Lines that carry a name or a number.
 const patterns: [RegExp, string][] = [
+  [/^The add-on "(.+)" could not finish, so the export leaves its files out \(([^]+)\)\.$/,
+    "Le module « $1 » n’a pas pu terminer : l’export ne contient pas ses fichiers ($2)."],
+  [/^The add-on "(.+)" is locked, so the export leaves its files out\. Renew it on the Add-ons screen to have them again\.$/,
+    "Le module « $1 » est verrouillé : l’export ne contient pas ses fichiers. Renouvelez-le dans l’écran des modules pour les retrouver."],
+  [/^This project is set up for the add-on "(.+)", which is not on this computer, so the export leaves its files out\.$/,
+    "Ce projet est réglé pour le module « $1 », qui n’est pas sur cet ordinateur : l’export ne contient pas ses fichiers."],
   [/^(.+) is still being prepared, so visitors do not get it\. Turn it on in the language bar when it is ready\.$/,
     "$1 est encore en préparation : les visiteurs ne la voient pas. Activez-la dans la barre des langues quand elle est prête."],
   [/^(.+): texts not translated yet: (\d+)\. Visitors see the original words there\.$/,

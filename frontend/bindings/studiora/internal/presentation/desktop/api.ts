@@ -81,6 +81,13 @@ export function AddOnRequest(): $CancellablePromise<string> {
 }
 
 /**
+ * AddOnSettings returns what an add-on keeps in a project as JSON, or "".
+ */
+export function AddOnSettings(dir: string, id: string): $CancellablePromise<string> {
+    return $Call.ByID(3811598603, dir, id);
+}
+
+/**
  * AddOns describes the licences and the add-ons on this computer.
  */
 export function AddOns(): $CancellablePromise<activation$0.State> {
@@ -334,6 +341,14 @@ export function RestoreVersion(dir: string, id: string): $CancellablePromise<des
  */
 export function SaveAddOnRequest(title: string): $CancellablePromise<string> {
     return $Call.ByID(2678551314, title);
+}
+
+/**
+ * SaveAddOnSettings keeps the JSON object an add-on wants to remember about a
+ * project; "" removes it.
+ */
+export function SaveAddOnSettings(dir: string, id: string, settings: string): $CancellablePromise<void> {
+    return $Call.ByID(262930152, dir, id, settings);
 }
 
 export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePromise<$models.SaveOutcome> {

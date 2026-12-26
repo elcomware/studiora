@@ -36,6 +36,8 @@ export function FileMenu(props: {
   onOpenRecent: (dir: string) => void;
   onRestored: () => void;
   onReadDraft: (id: string, interrupted?: boolean) => void;
+  /** What add-ons offer for this project, and what they would. */
+  offers: { label: string; locked?: boolean; run: () => void }[];
   // initialPane opens the menu on a pane other than Recent (the "?" button opens Help).
   initialPane?: Pane;
 }) {
@@ -79,7 +81,7 @@ export function FileMenu(props: {
     props.onClose();
     f();
   };
-  type Item = { label: string; icon: IconName; hint?: string; keys?: string; run?: () => void; pane?: Pane };
+  type Item = { label: string; icon: IconName; hint?: string; keys?: string; locked?: boolean; run?: () => void; pane?: Pane };
   // What to work on, what to do with it, and the app itself.
   const groups: Item[][] = [
     [
@@ -90,6 +92,8 @@ export function FileMenu(props: {
     [
       { label: text("file.save"), icon: "save", hint: text(props.saved ? "file.saved" : "file.saveNow"), run: props.onSave },
       { label: text("file.export"), icon: "export", run: then(props.onExport) },
+      // A note about something locked stands beside it, so the menu stays.
+      ...props.offers.map(({ label, locked, run }) => ({ label, locked, icon: "tag" as const, run: locked ? run : then(run) })),
       ...(props.live ? [{ label: text("wizard.live"), icon: "live" as const, pane: "live" as const }] : []),
       ...(ws.design ? [{ label: text("file.history"), icon: "history" as const, pane: "history" as const }] : []),
       { label: text("file.info"), icon: "page", pane: "info" },
@@ -142,6 +146,7 @@ export function FileMenu(props: {
                     role="menuitem"
                     className="file-entry"
                     aria-controls={it.pane ? "file-backstage-pane" : undefined}
+                    aria-haspopup={it.locked ? "dialog" : undefined}
                     aria-current={it.pane && pane === it.pane ? "page" : undefined}
                     onClick={() => (it.pane ? setPane(it.pane) : it.run?.())}
                   >
@@ -150,6 +155,7 @@ export function FileMenu(props: {
                       {it.label}
                       {it.hint && <small>{it.hint}</small>}
                     </span>
+                    {it.locked && <Icon name="lock" size={14} />}
                     {it.keys && <kbd>{it.keys}</kbd>}
                   </button>
                 ))}

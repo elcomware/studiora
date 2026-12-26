@@ -8,6 +8,7 @@ package ports
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"maps"
@@ -157,6 +158,18 @@ type AddOns interface {
 	// Bundles returns what add-ons add to an export or a live preview, after the bundles the
 	// target compiled itself.
 	Bundles(ctx context.Context, target string, src Source, own []export.Bundle) ([]export.Bundle, []design.Issue)
+	// Files returns own, with what the add-ons that settings names by id change
+	// in the project's theme or plugin. An add-on that is not here is reported.
+	Files(ctx context.Context, target string, src Source, own []export.Bundle, settings map[string]json.RawMessage) ([]export.Bundle, []design.Issue)
+}
+
+// AddOnSettings keeps what add-ons need to remember about a project, in the
+// project itself.
+type AddOnSettings interface {
+	// AddOnSettings returns them by the add-on's id.
+	AddOnSettings(ctx context.Context, layout project.Layout) (map[string]json.RawMessage, error)
+	// SaveAddOnSettings replaces those of one add-on; without data it removes them.
+	SaveAddOnSettings(ctx context.Context, layout project.Layout, id string, data json.RawMessage) error
 }
 
 // AddOnPanels are the screens and permissions of the packs in use.
@@ -187,6 +200,9 @@ type AddOnPanel struct {
 	Version string            `json:"version"`
 	Place   string            `json:"place"`
 	Styled  bool              `json:"styled"`
+	// Targets and Kinds are the projects it is for; empty means all.
+	Targets []string       `json:"targets"`
+	Kinds   []project.Kind `json:"kinds"`
 }
 
 // AddOnStore keeps the packs and the licences on this computer.

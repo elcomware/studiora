@@ -38,6 +38,8 @@ type Service struct {
 	Clock    ports.Clock
 	// AddOns extend exports; nil when there are none.
 	AddOns ports.AddOns
+	// Settings are what add-ons keep in a project; nil when there are none.
+	Settings ports.AddOnSettings
 	// Library is the folder of sections saved for every project (R23),
 	// in the user's app folder; "" when there is none.
 	Library string
@@ -486,6 +488,10 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 		// An add-on that fails is reported and never stops the export.
 		extra, issues := s.AddOns.Bundles(ctx, targetID, src.Source, bundles)
 		bundles, res.Issues = append(bundles, extra...), append(res.Issues, issues...)
+		if bundles, issues, err = s.addOnFiles(ctx, layout, targetID, src.Source, bundles); err != nil {
+			return res, err
+		}
+		res.Issues = append(res.Issues, issues...)
 	}
 	inExports := out == layout.Exports()
 	for _, b := range bundles {

@@ -774,6 +774,7 @@ export const french: Record<Message, string> = {
   "window.restore": "Restaurer la fenêtre",
   "window.close": "Fermer la fenêtre",
   "studio.backTip": "Revenir aux projets (arrête l’aperçu en direct de ce projet)",
+  "file.sell": "Vendre avec Freemius",
   "studio.plugin": "Projet d’extension",
   "studio.pluginBadge": "Extension {cms}",
   "studio.pluginHelp":

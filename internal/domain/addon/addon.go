@@ -43,6 +43,11 @@ const HookShowcase = "showcase"
 // PanelStyle if it has one. It needs no other code.
 const HookPanel = "panel"
 
+// HookFiles changes the project's own theme or plugin after a target has
+// compiled it. It is asked only for a project that holds settings of the pack,
+// and only for an export, never for a preview.
+const HookFiles = "files"
+
 // PermissionLanguages lets a page hold more than two languages. It is asked
 // only when a language is added, never to open, save or export a project.
 const PermissionLanguages = "languages"
