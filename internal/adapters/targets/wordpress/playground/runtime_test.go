@@ -137,7 +137,7 @@ func TestStartRunsUntilReadyThenStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if site.State != ports.SiteRunning || site.URL != "http://127.0.0.1:9555" {
+	if site.State != ports.SiteRunning || site.URL != "http://127.0.0.1:9555" || site.AdminURL != "http://127.0.0.1:9555/wp-admin/" {
 		t.Fatalf("unexpected %+v", site)
 	}
 	if !strings.Contains(strings.Join(gotArgs, " "), "--blueprint="+BlueprintPath(s.Layout)) {

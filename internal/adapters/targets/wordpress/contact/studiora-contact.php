@@ -1,12 +1,16 @@
 <?php
 /**
  * Plugin Name:       Studiora Contact
- * Description:       Enables delivery for optional Studiora contact blocks.
- * Version:           0.2.0
+ * Description:       Shows the contact forms of a website made with Studiora and sends each message to the address you choose. Set it up in Settings, Studiora Contact.
+ * Version:           0.2.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
+ * Tested up to:      7.2
+ * Author:            Studiora
  * License:           GPL-2.0-or-later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       studiora-contact
+ * Update URI:        false
  */
 
 defined( 'ABSPATH' ) || exit;

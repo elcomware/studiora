@@ -1,5 +1,5 @@
-/* Studiora's own title bar (WindowBar.tsx). Everything here waits for
-   data-window-bar, which only the Linux and Windows app sets. */
+/* Studiora's own top bar (WindowBar.tsx). Everything here waits for
+   data-window-bar: "linux", "windows" or "browser". macOS keeps its own bar. */
 .window-mark { display: none; }
 
 :root[data-window-bar] {
@@ -7,6 +7,7 @@
   --window-button: 46px;
   --window-buttons: calc(3 * var(--window-button));
 }
+:root[data-window-bar="browser"] { --window-buttons: 0px; }
 [data-window-bar] #root { padding-block-start: var(--window-bar); }
 [data-window-bar] .shell { height: calc(100vh - var(--window-bar)); }
 [data-window-bar] .project-desk > .sidebar .brand { display: none; }

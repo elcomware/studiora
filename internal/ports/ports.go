@@ -254,13 +254,15 @@ const (
 
 // Site is a snapshot of a project's running CMS.
 type Site struct {
-	ProjectID    string    `json:"projectId"`
-	Target       string    `json:"target"`
-	State        SiteState `json:"state"`
-	URL          string    `json:"url"`
-	Error        string    `json:"error,omitempty"`
-	Refreshing   bool      `json:"refreshing,omitempty"`
-	RefreshError string    `json:"refreshError,omitempty"`
+	ProjectID string    `json:"projectId"`
+	Target    string    `json:"target"`
+	State     SiteState `json:"state"`
+	URL       string    `json:"url"`
+	// AdminURL is the CMS's own administration, when the runtime has one.
+	AdminURL     string `json:"adminUrl,omitempty"`
+	Error        string `json:"error,omitempty"`
+	Refreshing   bool   `json:"refreshing,omitempty"`
+	RefreshError string `json:"refreshError,omitempty"`
 }
 
 // LivePreparation describes work a preview may need before it can start.
@@ -364,6 +366,13 @@ func (s Source) ShipAsset(b *export.Bundle, dest, name string) {
 // a pure compiler (such as an icon check or screenshot conversion).
 type InlineMediaTarget interface {
 	InlineMediaNames(Source) []string
+}
+
+// CompileMediaTarget names media whose bytes Compile uses when they are
+// there, such as the picture in a theme's preview. Unlike inline media they are
+// never needed to judge compatibility, and a missing one is not an error.
+type CompileMediaTarget interface {
+	CompileMediaNames(Source) []string
 }
 
 // ImageExportTarget declares the preparation needed for published images.
