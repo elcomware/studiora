@@ -25,6 +25,28 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
 - Looks were not compared on 11.4 and 12.0, nor in other browsers than
   Chromium. Not tried on a hosting provider or a large site.
 
+## Lighter and more reliable live preview (26 December 2026)
+
+Why and how: [ADR 0026](adr/0026-light-live-preview.md). Measured with a
+starter of 15 pages on Linux, 4 cores, Node.js 24; one run of each, so these
+are indications:
+
+| | Before | Now |
+|---|---|---|
+| Start of an existing project | 15 s | 10 s |
+| Memory of the preview, 4 cores | 1.1 to 1.2 GB | 0.75 GB |
+| Memory with six workers, the default from 7 cores | 1.9 GB | 0.75 GB |
+| Preview left behind when Studiora is killed | yes, about 1 GB | no |
+| Twelve pages asked for at the same moment | 4 s | 6 s |
+
+- A download that stays silent, breaks off halfway, brings another file or is
+  refused: `core_test.go`, against a local server.
+- Starts with the network cut off once WordPress and the CLI are there: done
+  once by hand in a network namespace.
+- Pages and the dashboard loaded as fast in Chromium with two workers as with
+  three. Eight visitors writing at once left the database whole.
+- Not run: Windows, the Docker engine, and a computer with little memory.
+
 ## Drupal live preview and home CMS (26 December 2026)
 
 - `tests/live` creates a Drupal project from a starter and runs it in the

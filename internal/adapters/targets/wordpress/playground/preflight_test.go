@@ -11,6 +11,7 @@ import (
 )
 
 func TestPreflightChecksColdAndWarmCacheWithoutPreparingIt(t *testing.T) {
+	hideArchives(t)
 	cache := t.TempDir()
 	r := &Runtime{Engine: EngineDocker, CacheDir: cache, DockerCheck: func(context.Context) error { return nil }}
 	spec := ports.SiteSpec{ProjectID: "fixture", Pins: map[string]string{"wordpress": "7.2"}}

@@ -23,7 +23,7 @@ func TestArgsOrderAndFlags(t *testing.T) {
 	s := spec()
 	got := strings.Join(Args("@wp-playground/cli@1.2.3", s, Mounts(s, "/app/studiora"), 9400, "/p/bp.json"), " ")
 	want := "--yes --prefer-offline --fetch-retries=0 --loglevel=http @wp-playground/cli@1.2.3 server --port=9400 --site-url=http://127.0.0.1:9400 --login --debug " +
-		"--blueprint=/p/bp.json --wp=https://wordpress.org/wordpress-7.2.zip --php=8.3 " +
+		"--blueprint=/p/bp.json --workers=2 --no-redis --no-memcached --wp=https://wordpress.org/wordpress-7.2.zip --php=8.3 " +
 		"--mount-before-install=" + filepath.FromSlash("/p/.studiora/runtime/wordpress") + ":/wordpress/wp-content " +
 		"--mount=/app/studiora:/wordpress/wp-content/plugins/studiora " +
 		"--mount=" + filepath.FromSlash("/p/.studiora/build/wordpress/acme") + ":/wordpress/wp-content/themes/acme " +

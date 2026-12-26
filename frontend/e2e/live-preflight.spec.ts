@@ -29,6 +29,19 @@ test("reports missing preview software separately from complete runtime details"
   expect(starts).toBe(0);
 });
 
+test("a download that stopped points to the internet connection", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Preview without internet");
+  await page.route(check, route => route.fulfill({ json: { ok: true } }));
+  const details = "Prepare WordPress for the live preview: the first live preview needs an internet connection to download WordPress";
+  await page.route(start, route => route.fulfill({ status: 422, json: { message: details } }));
+  await page.locator(".quickbar").getByRole("button", { name: "Live preview", exact: true }).click();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("Check your internet connection and try again.");
+  await alert.getByText("Technical details", { exact: true }).click();
+  await expect(alert.locator("pre")).toContainText(details);
+});
+
 test("does not start a preview download until the author accepts; Later is safe", async ({ page }) => {
   await page.goto("/");
   await createProject(page, "Preview download consent");
