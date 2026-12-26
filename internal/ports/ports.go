@@ -474,6 +474,8 @@ type StarterInfo struct {
 	// Bare marks a starter with little or no design of its own, listed
 	// apart from the complete websites.
 	Bare bool `json:"bare,omitempty"`
+	// AddOn marks a starter that an add-on brought.
+	AddOn bool `json:"addOn,omitempty"`
 	// Translations holds the catalogue text by interface language.
 	Translations map[string]StarterText `json:"translations,omitempty"`
 }
@@ -516,6 +518,9 @@ type Starter struct {
 type Starters interface {
 	List() []StarterInfo
 	Open(id string) (Starter, error)
+	// Picture returns the gallery picture an add-on's starter came with. The
+	// interface has the pictures of the built-in ones itself.
+	Picture(id string, large bool) ([]byte, error)
 }
 
 // Clock and IDs are injected so tests are deterministic.

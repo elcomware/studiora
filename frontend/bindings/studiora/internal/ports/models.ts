@@ -133,6 +133,11 @@ export interface StarterInfo {
     "bare"?: boolean;
 
     /**
+     * AddOn marks a starter that an add-on brought.
+     */
+    "addOn"?: boolean;
+
+    /**
      * Translations holds the catalogue text by interface language.
      */
     "translations"?: { [_ in string]?: StarterText } | null;

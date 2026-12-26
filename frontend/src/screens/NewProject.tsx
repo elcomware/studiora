@@ -166,7 +166,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
               <div className="setup-window-bar"><span>{name || text("wizard.untitled")}</span></div>
               <div className="setup-window-page" key={starterId}>
                 {kind === "plugin" ? <span className="setup-plugin"><Icon name="part" size={64} /></span>
-                  : starter && starter.id !== "blank" ? <StarterCover id={starter.id} large /> : <BlankPage />}
+                  : starter && starter.id !== "blank" ? <StarterCover starter={starter} large /> : <BlankPage />}
               </div>
             </div>
           </div>
@@ -187,7 +187,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
             {fitting.map((item) => <label key={item.id} title={item.name}>
               <input type="radio" name="project-starter" value={item.id} checked={starterId === item.id} disabled={locked}
                 onChange={() => pick(item.id)} />
-              <span className="setup-strip-picture" aria-hidden="true">{item.id === "blank" ? <BlankPage /> : <StarterCover id={item.id} />}</span>
+              <span className="setup-strip-picture" aria-hidden="true">{item.id === "blank" ? <BlankPage /> : <StarterCover starter={item} />}</span>
               <span className="setup-strip-name">{item.name}</span>
             </label>)}
           </div>}

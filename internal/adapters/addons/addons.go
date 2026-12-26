@@ -61,6 +61,8 @@ var _ ports.AddOns = (*Set)(nil)
 type pack struct {
 	addon.Manifest
 	code []byte
+	// files is the checked pack, kept only when it brings starters.
+	files fs.FS
 
 	once    sync.Once
 	runtime wazero.Runtime
@@ -89,8 +91,23 @@ func (s *Set) hold() (release func()) {
 func (s *Set) Load(ctx context.Context) {
 	defer s.hold()()
 	for _, p := range s.packs {
-		_ = p.prepare(ctx)
+		if slices.Contains(p.Hooks, addon.HookBundles) {
+			_ = p.prepare(ctx)
+		}
 	}
+}
+
+// Starters returns the packs that add designs to the starter gallery, each
+// with a designs folder like the app's own.
+func (s *Set) Starters() []fs.FS {
+	defer s.hold()()
+	var out []fs.FS
+	for _, p := range s.packs {
+		if p.files != nil {
+			out = append(out, p.files)
+		}
+	}
+	return out
 }
 
 // Installed lists what is in use and what was left out.
@@ -138,7 +155,7 @@ func (s *Set) read() {
 	s.licence = &licence
 	newest := map[string]*pack{}
 	for _, file := range files {
-		contents, err := readPack(file)
+		contents, archive, err := readPack(file)
 		if err != nil {
 			fail(file, err)
 			continue
@@ -153,7 +170,11 @@ func (s *Set) read() {
 		}
 		// An older version stays in use when the newer one is not covered.
 		if old := newest[m.ID]; old == nil || old.Released < m.Released {
-			newest[m.ID] = &pack{Manifest: m, code: contents[addon.CodeFile]}
+			p := &pack{Manifest: m, code: contents[addon.CodeFile]}
+			if slices.Contains(m.Hooks, addon.HookStarters) {
+				p.files = archive
+			}
+			newest[m.ID] = p
 		}
 	}
 	for _, p := range newest {
