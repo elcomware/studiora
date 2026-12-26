@@ -35,7 +35,7 @@ func (s *Service) Cover(ctx context.Context, dir string) (ProjectCover, error) {
 	if !ok {
 		return cover, nil
 	}
-	frame, err := s.RenderCanvas(ctx, m.ID, doc, home.ID, "")
+	frame, err := s.RenderCanvas(ctx, m.ID, doc, home.ID, "", "")
 	if err != nil {
 		return ProjectCover{}, err
 	}

@@ -69,9 +69,9 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if hasLocales(src.Design) {
 		message := "Theme export does not import pages. Set up languages and translations in Polylang separately."
 		if src.Live {
-			message = "The local WordPress preview does not run Polylang. Use the canvas or the Static HTML preview to verify authored languages."
+			message = "The local WordPress preview shows each language on a page of its own, linked by the language switcher. It does not run Polylang."
 		} else if src.Kind == project.KindSite {
-			message = "Each imported page shows its own language and reading direction. Linked page languages require Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import."
+			message = "Each imported page shows its own language and reading direction. The language switcher links the versions of a page. Addresses such as /fr/ need Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import."
 		}
 		out = append(out, design.Issue{Path: "site.locales", Message: message})
 	}

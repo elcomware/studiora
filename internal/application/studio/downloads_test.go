@@ -310,7 +310,7 @@ func TestDownloadCanvasShowsSelectedMetadataWithoutAFileBecomingPublic(t *testin
 	}
 	p := &loaded.Design.Pages[0]
 	p.Nodes = append(p.Nodes, design.Node{Type: design.NodeDownloadList, Props: map[string]string{"downloadSelection": `["canvas-only.png"]`}})
-	view, err := e.studio.RenderCanvas(ctx, loaded.Manifest.ID, *loaded.Design, p.ID, "")
+	view, err := e.studio.RenderCanvas(ctx, loaded.Manifest.ID, *loaded.Design, p.ID, "", "")
 	if err != nil || !strings.Contains(view.Body, "canvas-only.png") || !strings.Contains(view.Body, "PNG") || strings.Contains(view.Body, "downloads/canvas-only.png") {
 		t.Fatalf("canvas should show permitted metadata but no public file URL, err=%v", err)
 	}

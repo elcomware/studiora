@@ -8,6 +8,8 @@ import { SettingHelp } from "./SettingHelp";
 import { SettingsTabs } from "./SettingsTabs";
 import type { IconName } from "./icons";
 import { PageMenuPlacement } from "./PageMenuPlacement";
+import { languagesOn } from "./translations";
+import { WordField } from "./LanguageWords";
 import { alternateLanguage, primaryLanguage, translationParents, updatePage, type Doc, type PageSEO } from "./doc";
 
 const PageHealth = lazy(() => import("./PageHealth"));
@@ -46,6 +48,13 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
   const savedLayouts = choices.filter((layout) => !defaultLayouts.has(layout.id));
   const missing = missingLanguages(doc, page);
   const seo = page.seo ?? {};
+  const held = languagesOn(doc, page);
+  const inLanguages = (fields: { field: string; label: string }[]) => held.map(({ tag, label }) =>
+    <fieldset key={tag} className="language-words">
+      <legend><bdi>{label}</bdi></legend>
+      {fields.map(({ field, label }) => <WordField key={field} doc={doc} pageId={page.id} path="" field={field} tag={tag} label={label}
+        edit={(change) => { const latest = props.latest(); if (latest) props.onChange(change(latest)); }} />)}
+    </fieldset>);
   const setSEO = (patch: PageSEO) => props.onChange(updatePage(doc, page.id, { seo: { ...seo, ...patch } }));
   return (
     <div className="page-settings-fields">
@@ -88,6 +97,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
               <option value="publish" disabled={!!primary && primary.status !== "publish"}>{text("studio.published")}</option>
             </select>
           </div>
+          {inLanguages([{ field: "page:title", label: text("studio.title") }, ...(page.home ? [] : [{ field: "page:slug", label: text("studio.address") }])])}
         </PropertySection>
         <PropertySection title={text("studio.pageLayoutSettings")} icon="template" open>
           <div className="field compact">
@@ -195,6 +205,9 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
               onChange={(e) => setSEO({ description: e.target.value })}
             />
           </div>
+          {(seo.title?.trim() || seo.description?.trim()) && inLanguages([
+            ...(seo.title?.trim() ? [{ field: "page:seoTitle", label: text("studio.seoTitle") }] : []),
+            ...(seo.description?.trim() ? [{ field: "page:seoDescription", label: text("studio.seoDescription") }] : [])])}
           <div className="field compact">
             <label htmlFor="pg-seo-image">{text("studio.seoImage")}</label>
             <ShareImageField id="pg-seo-image" value={seo.shareImage ?? ""} onChange={(shareImage) => setSEO({ shareImage })} />

@@ -24,7 +24,7 @@ func TestCanvasRendersUnsavedDesignWithoutWritingIt(t *testing.T) {
 	title := "<b>Only in the draft canvas</b>"
 	d.Pages[0].Nodes = append(d.Pages[0].Nodes,
 		design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": title}})
-	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, d, d.Pages[0].ID, "")
+	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, d, d.Pages[0].ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -33,10 +33,10 @@ func TestCanvasRendersUnsavedDesignWithoutWritingIt(t *testing.T) {
 		!strings.Contains(frame.CSS, "--content-width:") {
 		t.Fatalf("unexpected canvas body or style")
 	}
-	if _, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, d, "missing", ""); !IsNotFound(err) {
+	if _, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, d, "missing", "", ""); !IsNotFound(err) {
 		t.Fatalf("missing page: %v", err)
 	}
-	if _, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, d, d.Pages[0].ID, "single"); err != nil {
+	if _, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, d, d.Pages[0].ID, "single", ""); err != nil {
 		t.Fatalf("sample post preview: %v", err)
 	}
 	persisted, err := e.studio.Designs.LoadDesign(ctx, project.Layout{Root: dir})
@@ -88,7 +88,7 @@ func TestAssetListingAndCanvasDoNotReadMediaContents(t *testing.T) {
 	doc.Pages[0].Nodes = append(doc.Pages[0].Nodes, design.Node{
 		Type: design.NodeVideo, Props: map[string]string{"src": "assets/long-clip.mp4"},
 	})
-	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, doc.Pages[0].ID, "")
+	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, doc.Pages[0].ID, "", "")
 	if err != nil || !strings.Contains(frame.Body, "assets/long-clip.mp4") {
 		t.Fatalf("canvas did not render the project's media reference: %v", err)
 	}
@@ -113,7 +113,7 @@ func TestCanvasProjectsFirstGridSpanBeforeAutosave(t *testing.T) {
 			{Type: design.NodeGroup, Props: map[string]string{"gridCell": "true"}},
 		},
 	})
-	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, page.ID, "")
+	frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, page.ID, "", "")
 	if err != nil || !strings.Contains(frame.Body, "data-grid-placement") || !strings.Contains(frame.CSS, "--studiora-column-span") {
 		t.Fatalf("draft span cannot render before its first save: %v", err)
 	}

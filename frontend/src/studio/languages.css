@@ -1,0 +1,33 @@
+/* The languages of the open page, above the canvas. */
+.language-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-block-size: 36px; padding: 4px 12px; border-block-end: 1px solid var(--line); background: var(--surface); font-size: 12px; }
+.language-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 6px; background: #f0f2f5; }
+.studio .language-tabs > button { display: flex; align-items: center; gap: 6px; min-block-size: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; }
+.studio .language-tabs > button:hover { background: #e3e7ee; }
+.studio .language-tabs > button[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px #0003; }
+.studio .language-tabs > .language-add { padding: 0 6px; color: var(--muted); }
+.language-tabs small { min-inline-size: 18px; padding: 0 5px; border-radius: 9px; background: #e9e5fb; color: #4b3a9c; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+.language-todo { display: flex; align-items: center; gap: 5px; color: #57534e; }
+.studio .language-next { display: flex; align-items: center; gap: 5px; min-block-size: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--accent); font: inherit; font-weight: 600; }
+.studio .language-next:hover { background: var(--hover); }
+.language-visible { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; color: #57534e; cursor: pointer; }
+.language-visible > input { appearance: none; position: relative; flex: none; inline-size: 28px; block-size: 16px; margin: 0; border-radius: 8px; background: #a8a29e; cursor: pointer; transition: background .12s; }
+.language-visible > input::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 12px; block-size: 12px; border-radius: 50%; background: #fff; transition: inset-inline-start .12s; }
+.language-visible > input:checked { background: var(--accent); }
+.language-visible > input:checked::after { inset-inline-start: 14px; }
+.language-visible > input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (forced-colors: active) { .language-visible > input { appearance: auto; } }
+
+/* The words of one element, or of a page, in another language. */
+.language-words { display: grid; gap: 10px; min-inline-size: 0; margin: 0 0 12px; padding: 4px 10px 10px; border: 1px solid var(--line); border-radius: 6px; }
+.language-words[data-shown] { border-color: #b9b0e6; background: #faf9ff; }
+.language-words > legend { padding: 0 4px; font-size: 12px; font-weight: 600; }
+.language-words .word-field { margin: 0; }
+.word-field-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
+.word-field .rich-field { margin: 0; }
+.word-field .rich-field > label { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.word-mark { display: inline-flex; flex: none; align-items: center; gap: 3px; color: #57534e; font-size: 11px; }
+.word-mark[data-state="missing"], .word-mark[data-state="check"] { padding: 0 6px; border-radius: 8px; background: #e9e5fb; color: #4b3a9c; font-weight: 600; line-height: 16px; }
+.word-original { margin: 0; color: #57534e; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.word-original > span { color: var(--muted); }
+.word-original > span::after { content: ":"; }
+.studio .word-keep { justify-self: start; align-self: flex-start; }

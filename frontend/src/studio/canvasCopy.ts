@@ -1,6 +1,7 @@
 import { getNode, setDescription, setProp, setSiteTitle, updatePage, type Doc, type MenuItem } from "./doc";
 import { itemAt, updateItem } from "./menus";
 import { richTypes } from "./richtext";
+import { readWord, writeWord } from "./translations";
 
 // Every authored text on the canvas can be written where it stands. The
 // compiler names what the words belong to (see html/writable.go); this module
@@ -43,7 +44,13 @@ const menuPlace = (field: string) => {
   return match && { id: match[1], path: match[2].slice(1).split("/").map(Number), key: match[3] };
 };
 
-export function readCopy(doc: Doc, pageId: string, path: string, field: string): CanvasCopy | undefined {
+/** With a language, the words the page shows in it: the original ones until
+ * they are translated. */
+export function readCopy(doc: Doc, pageId: string, path: string, field: string, language = ""): CanvasCopy | undefined {
+  if (language) {
+    const original = readCopy(doc, pageId, path, field), word = original && readWord(doc, pageId, path, field, language);
+    return word && { ...original, ...(word.text && { text: word.text, rich: word.rich }) };
+  }
   const plain = (text: string | undefined, required = true): CanvasCopy => ({ text: text ?? "", rich: "", formatted: false, required });
   if (field === "site:title") return plain(doc.meta.name);
   if (field === "site:tagline") return plain(doc.meta.description);
@@ -70,9 +77,13 @@ export function readCopy(doc: Doc, pageId: string, path: string, field: string):
   return plainTypes.has(node.type) ? plain(node.props?.text) : undefined;
 }
 
-export function writeCopy(doc: Doc, pageId: string, path: string, field: string, words: Words): Doc {
-  const before = readCopy(doc, pageId, path, field);
+export function writeCopy(doc: Doc, pageId: string, path: string, field: string, words: Words, language = ""): Doc {
+  const before = readCopy(doc, pageId, path, field, language);
   if (!before) return doc;
+  if (language) {
+    const next = before.formatted ? words : { text: words.text.replace(/\s+/g, " ").trim(), rich: "" };
+    return next.text === before.text && next.rich === before.rich ? doc : writeWord(doc, pageId, path, field, language, next);
+  }
   if (before.formatted) return before.text === words.text && before.rich === words.rich ? doc
     : setProp(setProp(doc, path, "text", words.text), path, "rich", words.rich);
   const text = words.text.replace(/\s+/g, " ").trim();

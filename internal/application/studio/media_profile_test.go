@@ -60,7 +60,7 @@ func TestLargeMediaProfile(t *testing.T) {
 		for _, asset := range list {
 			got += asset.Size
 		}
-		frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, saved.Design, d.Pages[0].ID, "")
+		frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, saved.Design, d.Pages[0].ID, "", "")
 		if err != nil || got != total || !strings.Contains(frame.Body, "assets/clip-00.mp4") {
 			t.Fatalf("canvas only listed %d bytes, expected %d: %v", got, total, err)
 		}

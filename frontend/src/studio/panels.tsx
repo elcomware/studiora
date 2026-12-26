@@ -1,3 +1,4 @@
+import { canAddLanguage, describeLanguage } from "./translations";
 import { MeasurementInput } from "./MeasurementInput";
 import { AssetsPanel, FontFileField, ImageField, ShareImageField, useAssetsContext } from "./assets";
 import { MenuEditor } from "./MenuEditor";
@@ -617,16 +618,40 @@ const PostDefaults = (p: PanelProps) => <ElementDefaults {...p} group="posts" />
 // SiteSettingsPanel: website settings (S5, R15; atlas General › Website
 // Preferences, Favicons, Theme Thumbnail, CSS and JavaScript).
 const languages = ["en", "en-GB", "fr", "fr-CA", "de", "es", "pt-BR", "it", "nl", "ar", "he", "fa", "ur", "zh", "ja"];
+const contentLanguageCopy = {
+  en: {
+    place: "Where its words are", page: "On the same page", separate: "On separate pages",
+    pageHelp: "Each page holds its words in both languages. Change the language above the page to write and see them.",
+    separateHelp: "Every page gets a copy for this language, which you build yourself.",
+    limit: "Pages can hold two languages in this version. More languages can have pages of their own.",
+    preparing: "Being prepared: exports leave it out until you turn on “Visitors see it” above the page.",
+    kept: "Words already written stay in the project and come back when you add the language again.",
+  },
+  fr: {
+    place: "Où sont ses textes", page: "Sur la même page", separate: "Sur des pages séparées",
+    pageHelp: "Chaque page contient ses textes dans les deux langues. Changez de langue au-dessus de la page pour les écrire et les voir.",
+    separateHelp: "Chaque page reçoit une copie pour cette langue, que vous composez vous-même.",
+    limit: "Les pages peuvent contenir deux langues dans cette version. D’autres langues peuvent avoir leurs propres pages.",
+    preparing: "En préparation : les exports l’ignorent tant que « Visible par les visiteurs » n’est pas activé au-dessus de la page.",
+    kept: "Les textes déjà écrits restent dans le projet et reviennent si vous ajoutez à nouveau la langue.",
+  },
+};
+
 function ContentLanguages({ doc, onChange }: PanelProps) {
-  const { text } = useText();
+  const { text, locale: shown } = useText();
+  const say = contentLanguageCopy[shown === "fr" ? "fr" : "en"];
   const [tag, setTag] = useState("");
-  const [label, setLabel] = useState("");
-  const [direction, setDirection] = useState<"ltr" | "rtl">("ltr");
+  const [label, setLabel] = useState<string>();
+  const [direction, setDirection] = useState<"ltr" | "rtl">();
+  const [place, setPlace] = useState<"page" | "separate">();
   const locales = doc.site?.locales ?? [];
   const candidate = tag.trim();
+  const known = describeLanguage(candidate);
+  const name = (label ?? known.label).trim(), reads = direction ?? known.direction;
+  const room = canAddLanguage(doc), where = room ? place ?? "page" : "separate";
   const duplicate = [primaryLanguage(doc), ...locales.map((l) => l.tag)].some((known) => known.toLowerCase() === candidate.toLowerCase());
   const reserved = (doc.pages ?? []).some((p) => !p.home && !alternateLanguage(doc, p) && p.slug === candidate.toLowerCase());
-  const canAdd = languageTag.test(candidate) && label.trim().length > 0 && !duplicate && !reserved;
+  const canAdd = languageTag.test(candidate) && name.length > 0 && !duplicate && !reserved;
   const change = (next: NonNullable<Doc["site"]>["locales"]) => onChange(updateSite(doc, { locales: next }));
   return (
     <section className="website-settings-group">
@@ -634,39 +659,55 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
       <p className="muted">{text("panel.contentLanguagesHelp")}</p>
       {locales.map((locale) => {
         const used = (doc.pages ?? []).some((p) => alternateLanguage(doc, p) === locale.tag);
+        const set = (patch: Partial<typeof locale>) => change(locales.map((item) => item.tag === locale.tag ? { ...item, ...patch } : item));
         return (
           <div key={locale.tag} className="field compact">
             <label htmlFor={`locale-${locale.tag}`}>{locale.label} ({locale.tag})</label>
             <select id={`locale-${locale.tag}`} value={locale.direction ?? "ltr"}
-              onChange={(e) => change(locales.map((item) => item.tag === locale.tag
-                ? { ...item, direction: e.target.value as "ltr" | "rtl" } : item))}>
+              onChange={(e) => set({ direction: e.target.value as "ltr" | "rtl" })}>
               <option value="ltr">{text("panel.leftToRight")}</option>
               <option value="rtl">{text("panel.rightToLeft")}</option>
             </select>
+            {(locale.onPage || room) && <select aria-label={`${say.place}: ${locale.label}`} value={locale.onPage ? "page" : "separate"}
+              onChange={(e) => change(locales.map(({ onPage: _, hidden: __, ...item }) => item.tag !== locale.tag
+                ? { ...item, ...(_ && { onPage: _ }), ...(__ && { hidden: __ }) }
+                : e.target.value === "page" ? { ...item, onPage: true, hidden: true } : item))}>
+              <option value="page">{say.page}</option>
+              <option value="separate">{say.separate}</option>
+            </select>}
+            {locale.onPage && locale.hidden && <small className="muted">{say.preparing}</small>}
             <button type="button" disabled={used} onClick={() => change(locales.filter((item) => item.tag !== locale.tag))}>
               {text("panel.removeContentLanguage", { language: locale.label })}
             </button>
-            {used && <small className="muted">{text("panel.contentLanguageInUse")}</small>}
+            {used ? <small className="muted">{text("panel.contentLanguageInUse")}</small> : locale.onPage && <small className="muted">{say.kept}</small>}
           </div>
         );
       })}
       <div className="field compact">
         <label htmlFor="content-language-tag">{text("panel.languageTag")}</label>
-        <input id="content-language-tag" placeholder="fr-CA" maxLength={42} value={tag} onChange={(e) => setTag(e.target.value)} />
+        <input id="content-language-tag" list="site-languages" placeholder="fr-CA" maxLength={42} value={tag} onChange={(e) => setTag(e.target.value)} />
         {(duplicate || reserved) && <small className="muted">{text("panel.languageTagUnavailable")}</small>}
         <label htmlFor="content-language-label">{text("panel.languageLabel")}</label>
-        <input id="content-language-label" maxLength={100} value={label} onChange={(e) => setLabel(e.target.value)} />
+        <input id="content-language-label" maxLength={100} value={label ?? known.label} onChange={(e) => setLabel(e.target.value)} />
         <label htmlFor="content-language-direction">{text("panel.direction")}</label>
-        <select id="content-language-direction" value={direction} onChange={(e) => setDirection(e.target.value as "ltr" | "rtl")}>
+        <select id="content-language-direction" value={reads} onChange={(e) => setDirection(e.target.value as "ltr" | "rtl")}>
           <option value="ltr">{text("panel.leftToRight")}</option>
           <option value="rtl">{text("panel.rightToLeft")}</option>
         </select>
+        <label htmlFor="content-language-place">{say.place}</label>
+        <select id="content-language-place" value={where} disabled={!room} aria-describedby="content-language-place-help"
+          onChange={(e) => setPlace(e.target.value as "page" | "separate")}>
+          <option value="page">{say.page}</option>
+          <option value="separate">{say.separate}</option>
+        </select>
+        <small className="muted" id="content-language-place-help">{!room ? say.limit : where === "page" ? say.pageHelp : say.separateHelp}</small>
         <button type="button" disabled={!canAdd} onClick={() => {
           if (!canAdd) return;
-          change([...locales, { tag: candidate, label: label.trim(), direction }]);
+          change([...locales, { tag: candidate, label: name, direction: reads, ...(where === "page" && { onPage: true, hidden: true }) }]);
           setTag("");
-          setLabel("");
-          setDirection("ltr");
+          setLabel(undefined);
+          setDirection(undefined);
+          setPlace(undefined);
         }}>{text("panel.addContentLanguage")}</button>
       </div>
     </section>

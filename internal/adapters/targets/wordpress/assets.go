@@ -187,7 +187,7 @@ type themeFeatures struct {
 	Consent        bool // studiora-consent.js (S6b)
 	Anchors        bool // fallback anchors for dynamic blocks
 	Breadcrumbs    bool
-	Locales        bool // optional Polylang language switcher
+	Locales        bool // language switcher
 	PageLanguages  bool // the language and direction of each page
 	SEO            bool // native page metadata and sitemap integration
 	FAQ            bool // native Details mode and public structured data

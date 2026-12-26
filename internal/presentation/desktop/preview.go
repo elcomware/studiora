@@ -37,6 +37,8 @@ type canvasRequest struct {
 	Design design.Document `json:"design"`
 	PageID string          `json:"pageId"`
 	View   string          `json:"view"`
+	// Language shows the page in one of the languages it holds.
+	Language string `json:"language,omitempty"`
 }
 
 func (h PreviewHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -159,7 +161,7 @@ func (h PreviewHandler) renderCanvas(w http.ResponseWriter, r *http.Request, id 
 		}
 		return
 	}
-	frame, err := h.Studio.RenderCanvas(r.Context(), id, request.Design, request.PageID, request.View)
+	frame, err := h.Studio.RenderCanvas(r.Context(), id, request.Design, request.PageID, request.View, request.Language)
 	if studio.IsNotFound(err) || errors.Is(err, ports.ErrNotAProject) {
 		http.NotFound(w, r)
 		return
