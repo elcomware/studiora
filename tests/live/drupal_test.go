@@ -212,6 +212,10 @@ func TestDrupalLivePreview(t *testing.T) {
 	if _, about := visitor(t)(site.URL + "/about"); !strings.Contains(about, "Baking since 1990") {
 		fail("the site did not survive a restart", about)
 	}
+	// The same browser still has the first start's cookies.
+	if code, dashboard := admin(site.AdminURL); code != http.StatusOK || !strings.Contains(dashboard, "/user/logout") {
+		fail("the dashboard asks for a password after a second start", dashboard)
+	}
 }
 
 // A theme's pages are not in its export, but its preview shows them.
