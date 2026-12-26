@@ -483,7 +483,7 @@ Defined in `design.go`, `style.go` and `validate.go`; tests in
 - `thumbnail`: the theme's preview picture where the CMS shows one
   (WordPress `screenshot.png`), a `.png` or `.jpg` under `assets/`. Without
   one, WordPress exports carry a picture drawn from the home page
-  (`screenshot.jpg`, ADR 0017);
+  (`screenshot.jpg`, ADR 0023);
 - `customCss`: added after the generated styles on every page, at most
   64 KiB, never containing `</`;
 - `customJs`: loaded on every page of the export (never on the canvas,

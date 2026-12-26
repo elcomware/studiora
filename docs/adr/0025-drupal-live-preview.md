@@ -1,4 +1,4 @@
-# 0021: Drupal's live preview runs in the WordPress preview's engine
+# 0025: Drupal's live preview runs in the WordPress preview's engine
 
 **Context.** A project whose home CMS is Drupal needs a real Drupal without
 asking for PHP, a database or a web server. Studiora already runs WordPress

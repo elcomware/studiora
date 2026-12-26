@@ -1,4 +1,4 @@
-# 0017: A theme's preview picture is drawn from the design, in Go
+# 0023: A theme's preview picture is drawn from the design, in Go
 
 **Context.** A CMS lists its themes with a picture. An exported theme had none
 unless the user uploaded a thumbnail, so it looked unfinished. A screenshot
