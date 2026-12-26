@@ -52,6 +52,24 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## CMS logos
+
+`frontend/src/assets/cms/` holds each project's own logo file, byte for byte.
+Studiora shows them beside the project's name, only to say where a site can go.
+The names and logos belong to their owners. None of these projects made,
+sponsors or endorses Studiora.
+
+| File | Source | Terms |
+| --- | --- | --- |
+| `wordpress.svg` | `wp-admin/images/wordpress-logo.svg` in the WordPress download from wordpress.org | GPL v2 or later. The [WordPress trademark policy](https://wordpressfoundation.org/trademark-policy/) allows the logo to refer to WordPress, not as part of a product's own name or logo. |
+| `html5.svg` | <https://www.w3.org/html/logo/downloads/HTML5_Badge.svg> | HTML5 Logo by the [W3C](https://www.w3.org/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). |
+| `drupal.png` | `core/misc/druplicon.png` in Drupal core, from www.drupal.org | The Druplicon, GPL v2 or later. The newer Drupal wordmark has [its own policy](https://www.drupal.org/about/media-kit/copyright-and-trademark) and is not used. |
+| `joomla.png` | <https://tm.joomla.org/images/stories/logos/conditional-use/Joomla_Symbol_BW_TM.png> | A [conditional use logo](https://tm.joomla.org/conditional-use-logos.html): no approval needed while it is unaltered, never enlarged, and less prominent than Studiora's own name. The coloured logo needs approval and is not used. |
+
+WooCommerce has no logo here. Its [guidelines](https://woocommerce.com/trademark-guidelines/)
+allow nobody to use it without a licence, so Studiora shows a plain shopping
+bag from Lucide.
+
 ## Photographs in the built-in starters
 
 Every photograph is dedicated to the public domain under

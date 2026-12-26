@@ -1,8 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { ModalWindowBar } from "../WindowBar";
 import brandLogo from "../assets/studiora-logo.png";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
 import { Desktop, type RecentEntry, type Workspace } from "../api";
+import { CmsLogo } from "./CmsLogo";
 import { Icon, type IconName } from "./icons";
 import type { Live } from "./live";
 import { version } from "../../package.json";
@@ -124,6 +126,7 @@ export function FileMenu(props: {
         close.current();
       }}
     >
+      <ModalWindowBar />
       <div className="file-menu-body">
         <div className="file-backstage-sidebar">
           <button ref={back} type="button" className="file-backstage-back" onClick={() => close.current()}>
@@ -253,6 +256,7 @@ export function FileMenu(props: {
                 <ul className="file-targets">
                   {ws.targets?.map((target) => (
                     <li key={target.id} data-usable={target.usable || undefined}>
+                      <CmsLogo id={target.id} size={26} />
                       <strong>{target.name}</strong>
                       {target.home && <span className="file-badge">{text("project.homeCMS")}</span>}
                       <small>{exportScope(target, ws.manifest.kind, text)}</small>

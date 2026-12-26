@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { useText } from "../i18n/InterfaceLanguage";
 import { Desktop, errorMessage, type KindOption, type RecentEntry, type StarterInfo, type TargetInfo } from "../api";
 import { shell } from "../shell";
+import { CmsLogo } from "../studio/CmsLogo";
 import { Icon, type IconName } from "../studio/icons";
 import { settleNativeInput } from "../studio/nativeInput";
 import { canCreateProject, defaultStarter, folderOf, initialWizard, projectChoices, type Kind } from "../wizard";
@@ -250,12 +251,15 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
                 <label htmlFor="setup-target">{text(kind === "plugin" ? "wizard.pluginPlatform" : "wizard.previewPlatform")}</label>
                 <SetupHelp label={words.platformHelp}>{text(scope?.portable ? "wizard.whyCMS" : "wizard.whyPluginCMS")}</SetupHelp>
               </div>
-              <select id="setup-target" value={targetId} disabled={locked}
-                onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))}>
-                {forKind.map((item) => <option key={item.id} value={item.id} disabled={item.status !== "available"}>
-                  {item.status === "available" ? item.name : `${item.name} · ${text("wizard.planned", { milestone: item.milestone ?? "" })}`}
-                </option>)}
-              </select>
+              <div className="setup-target">
+                <CmsLogo id={targetId} size={42} />
+                <select id="setup-target" value={targetId} disabled={locked}
+                  onChange={(event) => setDraft((current) => ({ ...current, target: event.target.value }))}>
+                  {forKind.map((item) => <option key={item.id} value={item.id} disabled={item.status !== "available"}>
+                    {item.status === "available" ? item.name : `${item.name} · ${text("wizard.planned", { milestone: item.milestone ?? "" })}`}
+                  </option>)}
+                </select>
+              </div>
             </div>
           </div>
 
