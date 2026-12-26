@@ -83,7 +83,7 @@ required by exported themes.
 ## M8: Drupal target
 - [x] Export a Drupal 11 theme (`*.info.yml`, Twig templates, regions and libraries) and verify it on stock Drupal. 
 - [x] Export a whole website: pages, menus, shared parts, files and translations as Drupal's own content, on every supported Drupal (11.4, 11.5, 12.0). See [DRUPAL-EXPORT](DRUPAL-EXPORT.md).
-- [ ] Live preview on a real Drupal, and Drupal as a home CMS in New project
+- [x] Live preview on a real Drupal, and Drupal as a home CMS in New project
 - [ ] Articles
 
 ## M9: Joomla target

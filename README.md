@@ -3,10 +3,10 @@
 A visual builder for websites, themes and plugins: pages on the left, a large
 canvas in the middle, and settings on the right that follow whatever you
 select. A design is built once in a CMS-neutral format and exported for the
-CMS you need. WordPress block themes and static HTML are the primary targets.
-You can also export a [WooCommerce storefront theme](docs/WOOCOMMERCE-EXPORT.md)
-or a [Drupal website or theme](docs/DRUPAL-EXPORT.md). These are export targets, not
-separate live environments inside Studiora. Joomla remains on the
+CMS you need. WordPress, [Drupal](docs/DRUPAL-EXPORT.md) and static HTML
+are the primary targets; WordPress and Drupal projects also run in a real copy
+of that CMS on your computer. You can also export a
+[WooCommerce storefront theme](docs/WOOCOMMERCE-EXPORT.md). Joomla remains on the
 [roadmap](docs/ROADMAP.md).
 
 **Start a site.** Open **New Project**, name the website and choose where

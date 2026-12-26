@@ -1,0 +1,6 @@
+name: 'Studiora preview'
+type: module
+description: 'Keeps this local preview in step with the project in Studiora. It is not part of an export.'
+package: Studiora
+core_version_requirement: '^11.4 || ^12'
+hidden: true
