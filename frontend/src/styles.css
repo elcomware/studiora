@@ -153,7 +153,6 @@ button .icon { margin-top: -2px; }
 .ribbon-commands { display: flex; gap: 2px; }
 .cmd { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 58px; max-width: 84px; padding: 6px 4px 4px; border: 1px solid transparent; border-radius: 6px; background: none; font-size: 11px; line-height: 1.2; position: relative; }
 .cmd:hover:not([aria-disabled="true"]) { background: var(--hover); border-color: var(--hover-line); }
-.cmd[aria-pressed="true"] { background: #e0e7ff; border-color: #a5b4fc; }
 .cmd .icon { width: 24px; height: 24px; color: #334155; }
 .cmd span { text-align: center; }
 .cmd[aria-disabled="true"] { opacity: .45; }
@@ -358,7 +357,6 @@ select, textarea, .field input:not(:where([type="checkbox"], [type="radio"])) { 
 .cmd { gap: 2px; min-width: 44px; max-width: 76px; padding: 3px 4px 2px; border-radius: 2px; font-size: 12px; line-height: 1.15; color: #444; }
 .cmd:hover:not([aria-disabled="true"]) { background: var(--hover); border-color: var(--hover-line); }
 .cmd:active:not([aria-disabled="true"]) { background: var(--pressed); border-color: var(--pressed-line); }
-.cmd[aria-pressed="true"] { background: var(--pressed); border-color: var(--pressed-line); }
 .cmd .icon { width: 30px; height: 30px; color: #2f64a6; stroke-width: 1.6; }
 .cmd[aria-disabled="true"] { opacity: .4; cursor: not-allowed; }
 .cmd[aria-disabled="true"]:is(:hover, :active) { background: none; border-color: transparent; }
@@ -408,6 +406,16 @@ select, textarea, .field input:not(:where([type="checkbox"], [type="radio"])) { 
 .quickbar .icon, button.primary .icon, .cmd.primary .icon { color: currentColor; }
 .quickbar .icon-fill, button.primary .icon-fill { display: none; }
 .cmd[aria-disabled="true"] .icon { filter: grayscale(1); opacity: .55; }
+
+/* A command that is on: its icon turns white on a filled square. The grey
+   box is left to the mouse, so "on" and "under the mouse" never look alike. */
+.cmd[aria-pressed="true"] { color: var(--accent); }
+.cmd[aria-pressed="true"] > .icon { box-sizing: border-box; padding: 4px; border-radius: 6px; background: var(--accent); color: #fff; }
+.cmd.small[aria-pressed="true"] > .icon { padding: 2px; border-radius: 3px; box-shadow: 0 0 0 1px var(--accent); }
+.cmd[aria-pressed="true"] .icon-fill { display: none; }
+@media (forced-colors: active) {
+  .cmd[aria-pressed="true"] > .icon { forced-color-adjust: none; background: Highlight; color: HighlightText; box-shadow: none; }
+}
 
 button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: #fff; }
 

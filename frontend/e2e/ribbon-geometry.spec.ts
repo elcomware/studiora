@@ -102,3 +102,28 @@ test("the Components tab stays compact and its shortened buttons keep their whol
     expect(named.filter(([name, words]) => !name.includes(words)), tab).toEqual([]);
   }
 });
+
+test("a command that is on fills its icon, unlike one under the mouse, and keeps its size", async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Commands that are on");
+  await page.getByRole("tab", { name: "View", exact: true }).click();
+  const grid = page.locator('.ribbon-groups [data-command="view-grid"]');
+  const look = () => grid.evaluate((button) => {
+    const { width, height } = button.getBoundingClientRect();
+    return { size: [width, height], box: getComputedStyle(button).backgroundColor, icon: getComputedStyle(button.querySelector(".icon")!).backgroundColor };
+  });
+  const clear = "rgba(0, 0, 0, 0)";
+  const off = await look();
+  expect(off).toMatchObject({ box: clear, icon: clear });
+  await grid.hover();
+  const hovered = await look();
+  expect(hovered.icon).toBe(clear);
+  expect(hovered.box).not.toBe(clear);
+  await grid.click();
+  await page.mouse.move(0, 0);
+  await expect(grid).toHaveAttribute("aria-pressed", "true");
+  const on = await look();
+  expect(on).toMatchObject({ size: off.size, box: clear });
+  expect(on.icon).not.toBe(clear);
+});
