@@ -41,6 +41,8 @@ export type Command = {
   capability?: CapabilityAdvisory;
   opensDialog?: boolean;
   shortcut?: string;
+  // paid: part of a plan this computer does not have. It opens and says so.
+  paid?: boolean;
   // tip explains the command; without one, a "tip.<id>" message is used.
   tip?: Message;
   // A ribbon-to-ribbon shortcut keeps a collapsed ribbon open temporarily.
@@ -442,7 +444,7 @@ function commandHelp(c: Command, labels: ReturnType<typeof useText>): CommandHel
   const own = `tip.${c.id}`;
   const tip = c.tip ?? (isMessage(own) ? own : undefined);
   const why = c.unavailable ? text("ribbon.coming", { reason: caption(c.unavailable) }) : c.disabled && caption(c.disabled);
-  return { detail: [why, tip && text(tip)].filter(Boolean).join(" · ") || undefined, status: capabilityStatus(c, labels), note: c.capability?.note };
+  return { detail: [why, c.paid && text("ribbon.paid"), tip && text(tip)].filter(Boolean).join(" · ") || undefined, status: capabilityStatus(c, labels), note: c.capability?.note };
 }
 
 export function CommandButton(props: { c: Command; compact?: boolean; measuring?: boolean }) {
@@ -464,6 +466,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
         c.unavailable ? "unavailable" : "",
         props.compact ? "compact" : "",
         c.small ? "small" : "",
+        c.paid ? "paid" : "",
       ]
         .join(" ")
         .trim()}
@@ -486,6 +489,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
     >
       <Icon name={c.icon} />
       <span>{brief ? caption(c.label) : label}</span>
+      {c.paid && <i className="paid-mark" aria-hidden="true"><Icon name="lock" size={9} /></i>}
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
     </button>
   );

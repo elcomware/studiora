@@ -17,6 +17,8 @@ export type Prefs = {
   ribbonCollapsed: boolean;
   // confirmDelete asks before a page or an asset is deleted.
   confirmDelete: boolean;
+  // showPaid keeps tools of the paid plans in the menus, marked with a lock.
+  showPaid: boolean;
   // This is the operator's locale, never the project's website language.
   interfaceLocale: InterfaceLocale;
 };
@@ -28,6 +30,7 @@ export const defaultPrefs: Prefs = {
   reopenLast: false,
   ribbonCollapsed: false,
   confirmDelete: true,
+  showPaid: true,
   interfaceLocale: "en",
 };
 export const autosaveChoices = [300, 600, 1500, 3000];
@@ -45,7 +48,7 @@ export function parsePrefs(raw: string | null): Prefs {
     const v = JSON.parse(raw) as Record<string, unknown>;
     if (isInterfaceLocale(v.interfaceLocale)) out.interfaceLocale = v.interfaceLocale;
     if (typeof v.autosaveMs === "number" && autosaveChoices.includes(v.autosaveMs)) out.autosaveMs = v.autosaveMs;
-    for (const k of ["rulers", "guides", "reopenLast", "ribbonCollapsed", "confirmDelete"] as const) if (typeof v[k] === "boolean") out[k] = v[k];
+    for (const k of ["rulers", "guides", "reopenLast", "ribbonCollapsed", "confirmDelete", "showPaid"] as const) if (typeof v[k] === "boolean") out[k] = v[k];
   } catch {
     /* damaged: defaults */
   }

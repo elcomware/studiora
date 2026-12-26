@@ -55,6 +55,11 @@ export interface AddOnPlan {
     "features": AddOnPlanFeature[] | null;
 
     /**
+     * Products are what the plan unlocks, as packs name them, or "pro" for all.
+     */
+    "products": string[] | null;
+
+    /**
      * Buy is the page to pay on.
      */
     "buy": string;

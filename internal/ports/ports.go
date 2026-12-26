@@ -251,6 +251,8 @@ type AddOnPlan struct {
 	// Computers is how many may use one key, null without limit.
 	Computers *int               `json:"computers"`
 	Features  []AddOnPlanFeature `json:"features"`
+	// Products are what the plan unlocks, as packs name them, or "pro" for all.
+	Products []string `json:"products"`
 	// Buy is the page to pay on.
 	Buy string `json:"buy"`
 }

@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 
 test("French Studio finds the reported labels by English and shows the translated commands", async ({ page }) => {
+  await withDesigns(page);
   await page.goto("/");
   await createProject(page, "Interface en français");
   await page.getByRole("button", { name: "File", exact: true }).click();

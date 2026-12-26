@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import axe from "axe-core";
 import type { AxeResults } from "axe-core";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 8_000 });
@@ -251,6 +252,7 @@ test("a Mega panel gets a heading, named groups and descriptions in the menu dia
 });
 
 test("slideshow counter, gallery columns and a button's section reach the published page", async ({ page, browser, baseURL }) => {
+  await withDesigns(page);
   const canvas = await startWith(page, "Published controls", (src, design) => {
     design.pages.push({ ...home(design), id: "visit", home: false, title: "Visit", ...{ slug: "visit" },
       nodes: [{ type: "group", props: { layout: "stack", anchor: "fees" }, children: [{ type: "heading", props: { text: "Fees" } }] }] } as Page_);
