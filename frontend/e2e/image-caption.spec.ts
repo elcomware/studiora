@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
 import { useDiningRoom } from "./fixtures/dining-room";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("caption is separate from alt text and survives reopening without reloading the canvas on edit", async ({ page }) => {
   await page.goto("/");

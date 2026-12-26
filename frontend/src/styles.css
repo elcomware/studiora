@@ -158,7 +158,9 @@ button .icon { margin-top: -2px; }
 .cmd span { text-align: center; }
 .cmd[aria-disabled="true"] { opacity: .45; }
 .cmd.unavailable { opacity: .5; }
-.cmd.paid > :is(.icon, span) { opacity: .5; }
+/* It answers a click, so its words stay readable. */
+.cmd.paid > .icon { opacity: .5; }
+.cmd.paid > span { color: #5b6472; }
 .cmd .paid-mark { position: absolute; top: 3px; right: 12px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
 .cmd .paid-mark .icon, .cmd.small .paid-mark .icon { width: 9px; height: 9px; margin: 0; color: #fff; }
 /* On a small button the mark sits on the corner of the icon, off the words. */

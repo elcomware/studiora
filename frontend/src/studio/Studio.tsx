@@ -665,9 +665,9 @@ export function Studio(props: StudioProps) {
       const target = e.target instanceof Element ? e.target.closest<HTMLElement>("button, label, select, input, [role=option]") : null;
       if (target) lastUsed.current = { element: target, box: target.getBoundingClientRect() };
     };
-    window.addEventListener("click", remember, true);
-    window.addEventListener("keydown", remember, true);
-    return () => { window.removeEventListener("click", remember, true); window.removeEventListener("keydown", remember, true); };
+    const uses = ["click", "keydown", "change"];
+    for (const use of uses) window.addEventListener(use, remember, true);
+    return () => { for (const use of uses) window.removeEventListener(use, remember, true); };
   }, []);
   // After the menu or list that held the click has closed.
   const tools = useMemo<ToolLock>(() => ({ state: toolState, show: (thing) => { const anchor = lastUsed.current; setTimeout(() => setPaid({ thing, anchor })); } }), [toolState]);
