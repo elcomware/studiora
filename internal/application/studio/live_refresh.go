@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 
+	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
@@ -23,6 +24,7 @@ type liveSession struct {
 	wanted   int
 	attempt  int
 	lastErr  string
+	plugins  []export.Bundle // of add-ons, from the last build
 }
 
 func (s *Service) startSession(ctx context.Context, m project.Manifest, dir string, rt ports.SiteRuntime) (ports.Site, error) {
@@ -67,11 +69,15 @@ func (s *Service) startSession(ctx context.Context, m project.Manifest, dir stri
 	defer cancelStart()
 	l := project.Layout{Root: dir}
 	var site ports.Site
-	err := s.build(startCtx, m, dir)
+	plugins, err := s.build(startCtx, m, dir, nil)
 	if err == nil {
+		var switchOn []ports.LivePlugin
+		for _, b := range plugins {
+			switchOn = append(switchOn, ports.LivePlugin{Root: b.Root, Activate: b.Activate})
+		}
 		site, err = rt.Start(startCtx, ports.SiteSpec{
 			ProjectID: m.ID, Name: m.Name, Slug: m.Slug, Kind: m.Kind,
-			Layout: l, BuildDir: l.Build(m.Target), Pins: m.Pins,
+			Layout: l, BuildDir: l.Build(m.Target), Pins: m.Pins, Plugins: switchOn,
 		})
 	}
 
@@ -80,6 +86,7 @@ func (s *Service) startSession(ctx context.Context, m project.Manifest, dir stri
 	close(run.done)
 	run.done = nil
 	run.booting = false
+	run.plugins = plugins
 	if run.stopping || s.liveClosed {
 		return ports.Site{}, context.Canceled
 	}
@@ -123,14 +130,16 @@ func (s *Service) refresh(run *liveSession) {
 	}()
 	for run.wanted > run.attempt && run.ctx.Err() == nil {
 		revision := run.wanted
+		earlier := run.plugins
 		s.liveMu.Unlock()
-		err := s.build(run.ctx, run.manifest, run.dir)
+		plugins, err := s.build(run.ctx, run.manifest, run.dir, earlier)
 		s.liveMu.Lock()
 		run.attempt = revision
 		if err != nil {
 			run.lastErr = err.Error()
 		} else {
 			run.lastErr = ""
+			run.plugins = plugins
 		}
 	}
 }

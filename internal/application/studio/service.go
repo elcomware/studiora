@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -493,34 +494,38 @@ func (s *Service) runtime(m project.Manifest) (ports.SiteRuntime, error) {
 	return rt, nil
 }
 
-// build compiles the project for its home target into .studiora/build.
-func (s *Service) build(ctx context.Context, m project.Manifest, dir string) error {
+// build compiles the project for its home target into .studiora/build. It
+// returns the plugins of add-ons in it. Those of an earlier build stay when an
+// add-on now fails, because the CMS has their folders in use.
+func (s *Service) build(ctx context.Context, m project.Manifest, dir string, earlier []export.Bundle) ([]export.Bundle, error) {
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
 	target, err := s.Targets.Get(m.Target)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	src, err := s.source(ctx, m, dir, false, true)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	layout := project.Layout{Root: dir}
 	if err := s.prepareInlineMedia(ctx, layout, target, &src); err != nil {
-		return err
+		return nil, err
 	}
 	src.Live = true
 	if err := s.prepareCompileMedia(ctx, layout, target, &src); err != nil {
-		return err
+		return nil, err
 	}
 	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
-		return err
+		return nil, err
 	}
 	bundles, err := target.Compile(src)
 	if err != nil {
-		return err
+		return nil, err
 	}
+	plugins := s.livePlugins(ctx, m.Target, src, bundles, earlier)
+	bundles = append(bundles, plugins...)
 	output := export.Bundle{
 		Files: map[string][]byte{},
 		Media: map[string]export.MediaRef{},
@@ -539,9 +544,27 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Store.WriteBuild(ctx, layout.Build(m.Target), output)
+	return plugins, s.Store.WriteBuild(ctx, layout.Build(m.Target), output)
+}
+
+// livePlugins asks the add-ons for the plugins a preview can switch on.
+func (s *Service) livePlugins(ctx context.Context, target string, src ports.Source, own, earlier []export.Bundle) []export.Bundle {
+	if s.AddOns == nil {
+		return nil
+	}
+	added, issues := s.AddOns.Bundles(ctx, target, src, own)
+	for _, issue := range issues {
+		log.Printf("live preview: %s", issue.Message)
+	}
+	plugins := slices.DeleteFunc(added, func(b export.Bundle) bool { return b.Activate == "" })
+	for _, old := range earlier {
+		if !slices.ContainsFunc(plugins, func(b export.Bundle) bool { return b.Root == old.Root }) {
+			plugins = append(plugins, old)
+		}
+	}
+	return plugins
 }
 
 // CheckLive reports whether the home target's runtime can run here.
