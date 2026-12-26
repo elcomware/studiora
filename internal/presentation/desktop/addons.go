@@ -3,8 +3,10 @@ package desktop
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"studiora/internal/application/activation"
+	"studiora/internal/ports"
 )
 
 // ---- Add-ons ------------------------------------------------------------------
@@ -23,6 +25,26 @@ func (a *API) RefreshAddOns(ctx context.Context) activation.State { return a.Act
 // RemoveAddOnLicence takes one licence off this computer.
 func (a *API) RemoveAddOnLicence(ctx context.Context, id string) activation.State {
 	return a.Activation.Remove(ctx, id)
+}
+
+// AddOnOffer lists the plans on sale, with the shop's prices and words.
+func (a *API) AddOnOffer(ctx context.Context) (ports.AddOnOffer, error) {
+	return a.Activation.Offer(ctx)
+}
+
+// BuyAddOnPlan opens the page to pay for a plan in the browser. It takes the
+// plan's id, because this is not a general "open any link" call.
+func (a *API) BuyAddOnPlan(ctx context.Context, id string) error {
+	offer, err := a.Activation.Offer(ctx)
+	if err != nil {
+		return err
+	}
+	for _, plan := range offer.Plans {
+		if plan.ID == id {
+			return a.Windows.OpenBrowser(plan.Buy)
+		}
+	}
+	return errors.New("this plan is not on sale any more")
 }
 
 // AddAddOnFile takes a licence or an add-on brought here as a file.

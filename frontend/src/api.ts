@@ -9,6 +9,7 @@ export type { KindOption, LiveCheck, SaveOutcome } from "../bindings/studiora/in
 export type { StarterInfo, RecentEntry, Site, TargetInfo } from "../bindings/studiora/internal/ports/models";
 export type { Summary } from "../bindings/studiora/internal/application/projects/models";
 export type { Workspace, TargetChoice, ExportResult, Asset, DownloadFile } from "../bindings/studiora/internal/application/studio/models";
+export type { AddOnOffer } from "../bindings/studiora/internal/ports/models";
 export type { State as AddOnsState } from "../bindings/studiora/internal/application/activation/models";
 export type { Artifact } from "../bindings/studiora/internal/domain/export/models";
 export type { Issue } from "../bindings/studiora/internal/domain/design/models";

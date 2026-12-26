@@ -1,13 +1,16 @@
 package desktop
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 
 	"studiora/internal/adapters/addons"
 	"studiora/internal/application/activation"
+	"studiora/internal/ports"
 )
 
 func TestRequestFileHoldsTheCodeAndReplacesNothing(t *testing.T) {
@@ -36,5 +39,22 @@ func TestRequestFileHoldsTheCodeAndReplacesNothing(t *testing.T) {
 	}
 	if path, err := (&API{Activation: api.Activation, Dialogs: chosenRecoveryDir("")}).SaveAddOnRequest(""); path != "" || err != nil {
 		t.Fatal("cancelling did something", path, err)
+	}
+}
+
+type offers struct{ ports.LicenceService }
+
+func (offers) Offer(context.Context) (ports.AddOnOffer, error) {
+	return ports.AddOnOffer{Currency: "usd", Plans: []ports.AddOnPlan{{ID: "7", Buy: "https://shop.example/7"}}}, nil
+}
+
+func TestBuyingOpensOnlyWhatTheShopSells(t *testing.T) {
+	ui := &fakeUI{}
+	api := &API{Activation: &activation.Service{Shop: offers{}, Trusted: true}, Windows: ui}
+	if err := api.BuyAddOnPlan(context.Background(), "https://elsewhere.example"); err == nil || len(ui.browser) > 0 {
+		t.Fatalf("opened %v, %v", ui.browser, err)
+	}
+	if err := api.BuyAddOnPlan(context.Background(), "7"); err != nil || !slices.Equal(ui.browser, []string{"https://shop.example/7"}) {
+		t.Fatalf("opened %v, %v", ui.browser, err)
 	}
 }

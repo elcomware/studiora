@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Desktop, errorMessage, type AddOnsState } from "./api";
+import { Desktop, errorMessage, type AddOnOffer, type AddOnsState } from "./api";
 import { addOnProblem, addOnText } from "./addOnsCopy";
 import { askConfirm } from "./dialogs";
 import { useText } from "./i18n/InterfaceLanguage";
@@ -25,12 +25,16 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
   const [key, setKey] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<Message | null>(null);
+  // null while the shop is asked, "none" when it gave no answer.
+  const [offer, setOffer] = useState<AddOnOffer | "none" | null>(null);
   const files = useRef<HTMLInputElement>(null);
   const t = (name: Parameters<typeof addOnText>[1], values?: Record<string, string>) => addOnText(locale, name, values);
 
   // The background refresh may have finished since the app started.
   const { onState } = props;
   useEffect(() => { void Desktop.AddOns().then(onState, () => undefined); }, [onState]);
+
+  useEffect(() => { if (state.online) void Desktop.AddOnOffer().then(setOffer, () => setOffer("none")); }, [state.online]);
 
   async function run(action: () => Promise<Message | null>) {
     setBusy(true);
@@ -87,10 +91,30 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
     return path ? { text: t("saved", { path }) } : null;
   });
 
+  const buy = (plan: { id: string; buy: string }) => run(async () => {
+    if ((await shell()).browser) window.open(plan.buy, "_blank", "noopener");
+    else await Desktop.BuyAddOnPlan(plan.id);
+    return null;
+  });
+
   const [inUse, leftOut] = [state.addOns ?? [], state.leftOut ?? []];
   const licences = state.licences ?? [];
   const until = (day: string) => day >= "9999" ? t("always") : date.format(new Date(`${day}T12:00:00`));
   const covered = (ids: string[] | null) => inUse.filter((item) => ids?.includes(item.id)).map((item) => item.name?.[locale] ?? item.name?.en ?? item.id);
+  const money = (price: number) => new Intl.NumberFormat(locale, { style: "currency", currency: offer === "none" ? undefined : offer?.currency }).format(price);
+  const plans = state.online && offer && (offer === "none" ? <p className="muted small">{t("noPlans")}</p> : offer.plans?.length ? <fieldset>
+    <legend>{t("plans")}</legend>
+    <ul className="settings-group addons-list">
+      {offer.plans.map((plan) => <li className="settings-row addons-plan" key={plan.id}>
+        <strong>{plan.title}</strong>
+        <button type="button" disabled={busy} aria-label={`${t("buy")} ${plan.title}`} onClick={() => void buy(plan)}>{t("buy")}</button>
+        <span>{t("year", { price: money(plan.price) })}{plan.computers && <span className="muted"> · {t(plan.computers === 1 ? "oneComputer" : "computers", { n: String(plan.computers) })}</span>}</span>
+        {plan.description && <small>{plan.description}</small>}
+        {plan.features && plan.features.length > 0 && <ul>{plan.features.map((line, index) => <li key={index}>{line.value ? `${line.title}: ${line.value}` : line.title}</li>)}</ul>}
+      </li>)}
+    </ul>
+    <p className="muted small">{t("buyHelp")}</p>
+  </fieldset> : null);
   return (
     <ToolDialog title={locale === "fr" ? "Extensions" : "Add-ons"} hint={t("hint")} icon="star" size="compact"
       focusId={!licences.length && state.online ? `${id}-key` : undefined} closeDisabled={busy} done onClose={() => { if (!busy) props.onClose(); }}>
@@ -104,6 +128,7 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
             <small id={`${id}-key-help`} className="muted">{t("keyHelp")}</small>
           </div>
         </form>}
+        {!licences.length && plans}
         {licences.length > 0 && <fieldset>
           <legend>{t("licence")}</legend>
           <ul className="settings-group addons-list">
@@ -134,6 +159,7 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
             {leftOut.map((item) => <li className="settings-row" key={item.file}><span>{item.file}</span><small className="muted">{addOnProblem(locale, item.problem)}</small></li>)}
           </ul>
         </fieldset>}
+        {licences.length > 0 && plans}
         <fieldset>
           <legend>{t("offline")}</legend>
           <div className="settings-group">

@@ -76,6 +76,7 @@ func (s *shop) Refresh(_ context.Context, p ports.LicencePlace, _ string) ([]byt
 	}
 	return s.file(p.Key), s.err
 }
+func (s *shop) Offer(context.Context) (ports.AddOnOffer, error) { return ports.AddOnOffer{}, s.err }
 func (s *shop) Deactivate(_ context.Context, p ports.LicencePlace, _ string) error {
 	s.asked = append(s.asked, "free "+p.Install)
 	return s.err

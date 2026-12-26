@@ -55,3 +55,32 @@ func TestRequestsAndAnswers(t *testing.T) {
 		}
 	}
 }
+
+func TestOfferIsTheShopsOwn(t *testing.T) {
+	answer := `{"currency":"usd","refundDays":14,"plans":[
+		{"id":"1","title":"Pro","price":90.99,"computers":3,"features":[{"title":"Translator","value":""}],"buy":"https://shop.example/1"},
+		{"id":"2","title":"All","price":5,"computers":null,"features":[],"buy":"https://shop.example/2"},
+		{"id":"3","title":"Not a page","price":5,"buy":"javascript:alert(1)"},
+		{"id":"4","title":"Not safe","price":5,"buy":"http://shop.example/4"}]}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet || r.URL.Path != "/v1/plans" {
+			t.Errorf("asked %s %s", r.Method, r.URL.Path)
+		}
+		_, _ = io.WriteString(w, answer)
+	}))
+	defer server.Close()
+	c := Client{Base: server.URL}
+	offer, err := c.Offer(context.Background())
+	if err != nil || offer.Currency != "usd" || len(offer.Plans) != 2 {
+		t.Fatalf("%+v %v", offer, err)
+	}
+	pro := offer.Plans[0]
+	if pro.Price != 90.99 || pro.Computers == nil || *pro.Computers != 3 || pro.Features[0].Title != "Translator" || offer.Plans[1].Computers != nil {
+		t.Errorf("%+v", offer.Plans)
+	}
+	for _, answer = range []string{`<html>`, `{}`} {
+		if _, err := c.Offer(context.Background()); err == nil {
+			t.Errorf("%s was taken for an offer", answer)
+		}
+	}
+}

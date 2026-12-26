@@ -36,7 +36,9 @@ underneath.
 
 **Activation.** With a key, the app asks a licence service for the signed
 licence and the packs. It sends the key and a random code for this computer,
-and nothing about projects. About once a month it asks for a renewed licence.
+and nothing about projects. Plans and prices on the Add-ons screen come from
+the service too, so the shop can change them without a new version of the app.
+About once a month it asks for a renewed licence.
 Only the service's own word "withdrawn" removes a licence; no answer, a fault
 or another refusal changes nothing. Without internet, the licence and the packs
 come as files. This build knows no service, so it sends nothing and hides the
