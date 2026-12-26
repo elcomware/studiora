@@ -263,6 +263,8 @@ export const english = {
   "live.toolAlternatives": "{first} or {last}",
   "live.failedExplanation": "The preview couldn’t complete the requested action. Your project is still available in Studio.",
   "live.failedNext": "Try again. If the problem continues, open the technical details.",
+  "live.offlineExplanation": "A download the preview needs could not finish. Your project is still available in Studio.",
+  "live.offlineNext": "Check your internet connection and try again.",
   "live.technicalDetails": "Technical details",
   "live.downloadTitle": "Download for live preview",
   "live.downloadExplanation": "Studiora may need to download files before it can run this site on your computer.",
