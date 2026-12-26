@@ -1152,7 +1152,7 @@ export const english = {
   "websiteSettings.code": "Code",
   "panel.language": "Language",
   "panel.contentLanguages": "Website content languages",
-  "panel.contentLanguagesHelp": "Add languages for pages you write yourself. The export comparison shows whether the destination supports translations directly or needs an add-on.",
+  "panel.contentLanguagesHelp": "Each page holds its words in all these languages. The export comparison shows whether the destination supports translations directly or needs an add-on.",
   "panel.languageTag": "Language tag",
   "panel.languageLabel": "Visitor-facing language name",
   "panel.languageTagUnavailable": "This language tag or its URL is already in use.",

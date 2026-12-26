@@ -3,6 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { alternateLanguage, primaryLanguage, updateSite, type Doc, type Page } from "./doc";
 import { useAddOnExtras } from "./addOnExtras";
 import { Icon } from "./icons";
+import { usePaidTools } from "./paidTools";
 import { canAddLanguage, languagesOn, pageWords, primaryLabel, separateVersion, type Word } from "./translations";
 import "./languages.css";
 
@@ -15,6 +16,7 @@ const copy = {
     check: (n: number) => n === 1 ? "1 to check again" : `${n} to check again`,
     visible: "Visitors see it", visibleHelp: "Off while a language is being prepared: you keep seeing it here, and exports leave it out.",
     left: (language: string, n: number) => `${language}, ${n} to do`,
+    join: "Put all languages on one page", joinHelp: "This project still has a page for each language. Join them, and each page holds all its languages.",
   },
   fr: {
     bar: "Langue de la page", add: "Ajouter une langue", next: "Texte suivant à traduire", done: "Tout est traduit sur cette page",
@@ -22,6 +24,7 @@ const copy = {
     check: (n: number) => n === 1 ? "1 à revoir" : `${n} à revoir`,
     visible: "Visible par les visiteurs", visibleHelp: "Désactivé pendant la préparation d’une langue : vous la voyez ici, mais les exports l’ignorent.",
     left: (language: string, n: number) => `${language}, ${n} à faire`,
+    join: "Réunir les langues sur une page", joinHelp: "Ce projet a encore une page par langue. Réunissez-les : chaque page contiendra toutes ses langues.",
   },
 };
 
@@ -38,7 +41,8 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
   const { locale, number } = useText();
   const say = copy[locale === "fr" ? "fr" : "en"];
   const extras = useAddOnExtras(), panels = extras.panels.filter((panel) => panel.place === "languages");
-  const [open, setOpen] = useState("");
+  const paid = usePaidTools();
+  const [open, setOpen] = useState(""), [joining, setJoining] = useState(false);
   const opened = panels.find((panel) => panel.id === open);
   const root = doc.pages?.find((item) => item.id === page.translationOf) ?? page;
   const held = useMemo(() => languagesOn(doc, root).map((item) => ({ ...item, words: pageWords(doc, root, item.tag) })), [doc, root]);
@@ -47,6 +51,8 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
     return version ? [{ ...item, version }] : [];
   });
   if (!held.length && !separate.length) return null;
+  const joiner = doc.pages?.some((item) => item.translationOf) ? panels[0] : undefined;
+  const lockedJoin = !joiner && separate.length > 0 && extras.known && paid.state !== "hidden";
   const own = alternateLanguage(doc, page);
   const show = (tag: string) => {
     if (page !== root) onOpen(root);
@@ -90,11 +96,14 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
         }} />{say.visible}
       </label>
     </>}
-    {panels.map((panel) => <button key={panel.id} type="button" className="language-next language-panel" onClick={() => setOpen(panel.id)}>
+    {(joiner || lockedJoin) && <button type="button" className="language-next language-panel language-join" title={say.joinHelp} aria-haspopup="dialog"
+      onClick={() => { if (!joiner) return paid.show("languages"); setJoining(true); setOpen(joiner.id); }}>
+      <Icon name={joiner ? "page" : "lock"} size={13} /> {say.join}</button>}
+    {held.length > 0 && panels.map((panel) => <button key={panel.id} type="button" className="language-next language-panel" onClick={() => { setJoining(false); setOpen(panel.id); }}>
       <Icon name="title" size={13} /> {panel.name[locale] ?? panel.name.en}</button>)}
   </div>
     {opened && <Suspense fallback={null}>
-      <AddOnPanel panel={opened} doc={doc} page={root} language={language} onChange={onChange} onClose={() => setOpen("")}
+      <AddOnPanel panel={opened} doc={doc} page={root} language={language} start={joining ? "join" : undefined} onChange={onChange} onClose={() => setOpen("")}
         onOpen={(at, tag, word) => { setOpen(""); if (at.id !== page.id) onOpen(at); onLanguage(tag); if (word) onWord(word); }} />
     </Suspense>}
   </>;

@@ -5,7 +5,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { designProduct } from "./designPack";
 import { Icon } from "./icons";
 import { planWords } from "./planWords";
-import { isDesign, toolsPermission, type PaidThing } from "./paidTools";
+import { isDesign, languagesProduct, toolsPermission, type PaidThing } from "./paidTools";
 import "./paid-note.css";
 
 type Words = { paid: string; soon: string; ended: string; see: string; names: Record<PaidThing, string> };
@@ -19,7 +19,7 @@ const copy: Record<"en" | "fr", Words> = {
       tabs: "Tabs", slideshow: "Slideshow", embeds: "Map, YouTube and Vimeo", shapes: "Shapes and dividers", spreadsheet: "Paste spreadsheet cells",
       arrangement: "Change arrangement", "area-rows": "Rows of widget areas", gradients: "Gradients and textures",
       position: "Free position and stacking", scrollbar: "Website scrollbar",
-      heroes: "Hero patterns", sections: "Finished sections", kits: "Section kits",
+      heroes: "Hero patterns", sections: "Finished sections", kits: "Section kits", languages: "Translate",
     },
   },
   fr: {
@@ -31,7 +31,7 @@ const copy: Record<"en" | "fr", Words> = {
       tabs: "Onglets", slideshow: "Diaporama", embeds: "Carte, YouTube et Vimeo", shapes: "Formes et séparateurs", spreadsheet: "Coller des cellules de tableur",
       arrangement: "Changer la disposition", "area-rows": "Rangées de zones de widgets", gradients: "Dégradés et textures",
       position: "Position libre et superposition", scrollbar: "Barre de défilement du site",
-      heroes: "Compositions de bannière", sections: "Sections terminées", kits: "Kits de sections",
+      heroes: "Compositions de bannière", sections: "Sections terminées", kits: "Kits de sections", languages: "Traduire",
     },
   },
 };
@@ -47,7 +47,7 @@ export type PaidSubject = PaidThing | { name: string; product: string };
 export default function PaidTip({ thing, anchor, onSeePlans, onClose }: { thing: PaidSubject; anchor?: PaidAnchor; onSeePlans: () => void; onClose: () => void }) {
   const { locale } = useText(), say = copy[locale];
   const name = typeof thing === "string" ? say.names[thing] : thing.name;
-  const product = typeof thing !== "string" ? thing.product : isDesign(thing) ? designProduct : toolsPermission;
+  const product = typeof thing !== "string" ? thing.product : isDesign(thing) ? designProduct : thing === "languages" ? languagesProduct : toolsPermission;
   const note = useRef<HTMLDivElement>(null);
   const [onSale, setOnSale] = useState<boolean | null>(null);
   const [ended, setEnded] = useState(false);

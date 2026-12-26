@@ -14,8 +14,13 @@ export type PaidTool = "site-css" | "site-js" | "element-code" | "mega-menu" | "
 const designs = ["heroes", "sections", "kits"] as const;
 /** The finished designs, an add-on of their own. */
 export type PaidDesign = typeof designs[number];
-export type PaidThing = PaidTool | PaidDesign;
+/** What the Translate add-on opens: more languages, and joining page copies. */
+export type PaidLanguages = "languages";
+export type PaidThing = PaidTool | PaidDesign | PaidLanguages;
 export const isDesign = (thing: PaidThing): thing is PaidDesign => (designs as readonly string[]).includes(thing);
+
+/** The product the shop sells it as, in plans or on its own. */
+export const languagesProduct = "translator";
 
 /** Open to use, locked, or not to be seen. A click on something locked shows a
  * small note beside it, with the way to the plans. */
