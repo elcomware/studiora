@@ -153,6 +153,64 @@ function Open-Studiora($App) {
   return $root
 }
 
+function Wait-WindowState($Root, [string] $State) {
+  $null = Wait-Until "a window that is $State" {
+    $Root.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Current.WindowVisualState -eq $State
+  } 10
+}
+
+function Mouse-Button([int] $Flag) {
+  [Studiora.Keys]::mouse_event($Flag, 0, 0, 0, [UIntPtr]::Zero)
+  Start-Sleep -Milliseconds 60
+}
+
+# Studiora draws the window bar itself: its buttons, a double-click and a drag
+# must do what the Windows title bar did.
+function Test-WindowBar($App, $Root) {
+  Add-Type -AssemblyName System.Windows.Forms
+  $null = $keyboard.AppActivate($App.Id)
+  $pattern = $Root.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern)
+  # A window larger than the screen starts maximised. Real clicks, because a
+  # title-bar area laid over a button would swallow them.
+  if ($pattern.Current.WindowVisualState -eq 'Maximized') {
+    Click-Field (Find-Control $Root 'Restore window' 'Button')
+    Wait-WindowState $Root 'Normal'
+    Start-Sleep -Milliseconds 800
+  }
+  $screen = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+  $box = $Root.Current.BoundingRectangle
+  if ($box.Y -lt $screen.Y - 8) { throw "The window bar starts above the screen: $box in $screen" }
+  Click-Field (Find-Control $Root 'Maximise window' 'Button')
+  Wait-WindowState $Root 'Maximized'
+  Start-Sleep -Milliseconds 800
+  Save-Screen 'windows-maximised'
+  Click-Field (Find-Control $Root 'Restore window' 'Button')
+  Wait-WindowState $Root 'Normal'
+  Start-Sleep -Milliseconds 800
+
+  $before = $Root.Current.BoundingRectangle
+  $x = [int]($before.X + $before.Width / 2); $y = [int]($before.Y + 20)
+  $null = [Studiora.Keys]::SetCursorPos($x, $y); Start-Sleep -Milliseconds 300
+  Mouse-Button 2
+  foreach ($step in 1..8) { $null = [Studiora.Keys]::SetCursorPos($x + 5 * $step, $y + 3 * $step); Start-Sleep -Milliseconds 60 }
+  Mouse-Button 4
+  try {
+    $null = Wait-Until 'a window that follows a drag of its bar' {
+      $now = $Root.Current.BoundingRectangle
+      ([Math]::Abs($now.X - $before.X - 40) -le 8) -and ([Math]::Abs($now.Y - $before.Y - 24) -le 8) -and ($now.Width -eq $before.Width)
+    } 10
+  } catch { throw "$_ From $x,$y in $before the window went to $($Root.Current.BoundingRectangle); screen $screen; in front: $(Foreground-Process)" }
+
+  foreach ($state in 'Maximized', 'Normal') {
+    Start-Sleep -Milliseconds 1200
+    $box = $Root.Current.BoundingRectangle
+    $null = [Studiora.Keys]::SetCursorPos([int]($box.X + $box.Width / 2), [int]($box.Y + 24)); Start-Sleep -Milliseconds 200
+    foreach ($flag in 2, 4, 2, 4) { Mouse-Button $flag }
+    Wait-WindowState $Root $state
+  }
+  Write-Output 'The window bar maximised, restored and moved the real window, by button, drag and double-click.'
+}
+
 function Close-Studiora($App) {
   if (!$App.CloseMainWindow() -or !$App.WaitForExit(25000)) {
     throw 'Normal installed Windows close did not finish'
@@ -166,6 +224,7 @@ $app = $null
 try {
   $app = Start-Process -FilePath $absolute -PassThru
   $root = Open-Studiora $app
+  Test-WindowBar $app $root
   Enter-Text $app (Find-Control $root 'Find an element' 'Edit') 'What we do'
   Invoke-Control (Find-Control $root 'Heading: What we do' 'Button')
   $editor = Find-Control $root 'Text' 'Edit'
@@ -195,7 +254,10 @@ try {
   $null = Wait-Until 'the exact saved edit reopened in the installed WebView2 Inspector' {
     (Read-Text $editor) -eq $proof
   }
-  Close-Studiora $app
+  # The second time, close with Studiora's own button.
+  Click-Field (Find-Control $root 'Close window' 'Button')
+  if (!$app.WaitForExit(25000)) { throw 'The window bar did not close the window' }
+  if ($app.ExitCode -ne 0) { throw "Window bar close exit code: $($app.ExitCode)" }
   Write-Output 'Installed Windows Studiora saved the complete real WebView2 keyboard edit, closed normally, and reopened the same heading.'
 } catch {
   Save-Screen 'windows-failure'

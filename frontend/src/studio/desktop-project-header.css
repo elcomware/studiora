@@ -23,7 +23,6 @@
 .studio-project-bar .project-identity strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .studio-project-bar .project-save-state { justify-content: flex-end; gap: .45rem; }
 .studio-project-bar .save-slot .save { justify-content: flex-end; }
-.studio-project-bar .project-target { flex: none; white-space: nowrap; }
 .studio-project-bar .project-recovery-save {
   display: inline-flex;
   align-items: center;
@@ -36,6 +35,3 @@
   font-weight: 600;
 }
 .studio-project-bar .project-recovery-save:hover:not(:disabled) { background: var(--pressed); }
-@media (max-width: 900px) {
-  .studio-project-bar .project-target { display: none; }
-}
