@@ -19,3 +19,4 @@
 | [0015](0015-posts-in-the-design.md) | Posts are designed with template nodes; their content stays in the CMS | Proposed |
 | [0016](0016-tool-led-ribbon.md) | The ribbon follows tools, and the selection brings its own tab | Accepted |
 | [0017](0017-drawn-theme-picture.md) | A theme's preview picture is drawn from the design, in Go | Accepted |
+| [0019](0019-agpl-licence.md) | The app is licensed under the AGPL, version 3; exports belong to their makers | Accepted |

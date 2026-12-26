@@ -12,7 +12,7 @@ maintainer: "Elcomware Inc. <173470607+elcomware@users.noreply.github.com>"
 description: "Studiora visual website and CMS theme builder"
 vendor: "Elcomware Inc."
 homepage: "https://github.com/elcomware/studiora"
-license: "MIT"
+license: "AGPL-3.0-only"
 release: "1"
 
 contents:
@@ -43,6 +43,8 @@ contents:
   # running window.
   - src: "./build/linux/desktop"
     dst: "/usr/share/applications/com.elcomware.studiora.desktop"
+  - src: "./LICENSE"
+    dst: "/usr/share/doc/studiora/LICENSE"
 
 depends:
   - libc6 (>= 2.35)

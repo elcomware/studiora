@@ -54,3 +54,21 @@ wails3 task verify:fresh   # prove WordPress exports install on a stock WordPres
 Read [AGENTS.md](AGENTS.md) before changing anything. See the
 [release-readiness report](docs/RELEASE-READINESS.md) for editor behavior,
 verification and supported environments.
+
+## Licence
+
+Copyright (C) 2026 Elcomware.
+
+Studiora is free software under the [GNU Affero General Public License,
+version 3](LICENSE) (`AGPL-3.0-only`). You may use, study, change and share
+it. If you share a changed version, or let people use one over a network, you
+must offer them its source code under the same licence.
+
+**What you make with Studiora is yours.** As an additional permission under
+section 7 of that licence, code that Studiora copies into a website, theme or
+plugin you export may be used, changed and shared on any terms you choose.
+Exported files with their own licence notice keep it: WordPress plugin code,
+for example, is GPL-2.0-or-later.
+
+Icons, photographs and other third-party material keep their own licences,
+listed in [docs/THIRD-PARTY.md](docs/THIRD-PARTY.md).
