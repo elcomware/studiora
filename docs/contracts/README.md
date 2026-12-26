@@ -808,6 +808,16 @@ laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
 starters, which they cannot replace. A project made from one is an ordinary
 project: it opens and exports without the add-on.
 
+The hook `showcase`, alone in a manifest, shows starters that can be bought. Such
+a pack runs without a licence and holds no designs: only `designs/<id>/` with a
+`starter.json` that names its `product`, the two covers and `view-1.webp` and up
+(1280x720) of other pages. The gallery lists them with `product` set until
+another pack brings the same starter, and they cannot be opened. When someone
+opens Studiora, it asks the licence service at most once a day for a newer one
+(`GET /v1/showcase`, then `/v1/showcase/<file>`) and sends nothing about the
+computer or its user. It does not ask in a build without a licence service, or
+when the preference to show paid tools is off.
+
 The hook `panel` adds a screen to the Studio and needs no `addon.wasm`. The pack
 holds `ui.js`, a JavaScript module, and `ui.css` if it wants one, served from
 memory at `/add-on/<id>/<version>/`. The manifest's `place` says where the

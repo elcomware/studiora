@@ -135,7 +135,7 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock, AddOns: packs,
 		Library: filepath.Join(p.Config, "library")}
 	catalog := starters.New(embedded.Designs, embedded.Plugins)
-	catalog.Added = packs.Starters
+	catalog.Added, catalog.Showcase = packs.Starters, packs.Showcase
 	projectSvc := &projects.Service{
 		Store:    store,
 		Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},

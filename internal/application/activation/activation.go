@@ -21,6 +21,8 @@ const (
 	// refreshEvery is how old a licence gets before the app asks for news. The
 	// service lets it count for about a month, so many tries fit in between.
 	refreshEvery = 3 * 24 * time.Hour
+	// showcaseEvery is how often the app looks for new starters on sale.
+	showcaseEvery = 24 * time.Hour
 	// remindEnd and remindCheck are how many days ahead the app says that a
 	// licence ends, or that it must go online.
 	remindEnd   = 14
@@ -55,7 +57,8 @@ type Service struct {
 	Trusted bool
 	Clock   ports.Clock
 
-	mu sync.Mutex // one change at a time
+	mu            sync.Mutex // one change at a time
+	showcaseAsked time.Time
 }
 
 // AddOn is one pack in use.
@@ -264,17 +267,52 @@ func (s *Service) download(ctx context.Context, licence []byte) error {
 		}
 		data, fetchErr := s.Shop.Pack(ctx, licence, p.File)
 		if fetchErr == nil {
-			if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != p.SHA256 {
-				fetchErr = addon.ErrDamaged
-			} else {
-				_, fetchErr = s.Store.SavePack(data)
-			}
+			fetchErr = s.savePack(data, p)
 		}
 		if fetchErr != nil {
 			err = packsFailed{fetchErr}
 		}
 	}
 	return err
+}
+
+func (s *Service) savePack(data []byte, offered ports.OfferedPack) error {
+	if sum := sha256.Sum256(data); hex.EncodeToString(sum[:]) != offered.SHA256 {
+		return addon.ErrDamaged
+	}
+	_, err := s.Store.SavePack(data)
+	return err
+}
+
+// Showcase fetches the pictures of the starters on sale when there are newer
+// ones, and reports whether it did. It asks at most once a day, and no answer
+// changes nothing.
+func (s *Service) Showcase(ctx context.Context) bool {
+	now := s.Clock.Now()
+	s.mu.Lock()
+	wait := s.ready() != nil || now.Sub(s.showcaseAsked).Abs() < showcaseEvery
+	if !wait {
+		s.showcaseAsked = now
+	}
+	s.mu.Unlock()
+	if wait {
+		return false
+	}
+	// The Add-ons screen stays usable during a slow download.
+	offered, err := s.Shop.Showcase(ctx)
+	if err != nil {
+		return false
+	}
+	if have := s.Store.Installed().Showcase; have != nil && have.Released >= offered.Released {
+		return false
+	}
+	data, err := s.Shop.ShowcasePack(ctx, offered.File)
+	if err != nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.savePack(data, offered) == nil
 }
 
 // Refresh asks for renewed licences and new versions. No answer changes

@@ -398,6 +398,14 @@ export function Targets(): $CancellablePromise<ports$0.TargetInfo[] | null> {
 }
 
 /**
+ * UpdateShowcase looks for newer pictures of the starters on sale, and tells
+ * whether Starters now lists others.
+ */
+export function UpdateShowcase(): $CancellablePromise<boolean> {
+    return $Call.ByID(2534480276);
+}
+
+/**
  * Versions lists the named design versions kept in .studiora/history, newest first.
  */
 export function Versions(dir: string): $CancellablePromise<studio$0.Version[] | null> {

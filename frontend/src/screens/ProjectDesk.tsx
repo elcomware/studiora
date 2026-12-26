@@ -1,9 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Desktop, type AddOnsState, type RecentEntry } from "../api";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Desktop, type AddOnOffer, type AddOnsState, type RecentEntry } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
 import { interfaceLocales, isInterfaceLocale } from "../i18n/messages";
-import { setPrefs } from "../prefs";
+import { setPrefs, usePrefs } from "../prefs";
+import type { PaidAnchor, PaidSubject } from "../studio/PaidTip";
+import { PaidStartersContext, type PaidStarters } from "./paidStarters";
 import { ProjectCover } from "./ProjectCover";
 import brandLogo from "../assets/studiora-logo.png";
 import "./launcher-welcome.css";
@@ -14,6 +16,7 @@ const NewProject = lazy(() => import("./NewProject"));
 const ProjectPanel = lazy(() => import("./ProjectPanel"));
 const PrefsDialog = lazy(() => import("../PrefsDialog"));
 const AddOnsDialog = lazy(() => import("../AddOnsDialog"));
+const PaidTip = lazy(() => import("../studio/PaidTip"));
 const AddOnsNotice = lazy(() => import("../AddOnsNotice"));
 
 export type DeskView = { kind: "home" } | { kind: "projects" } | { kind: "starters" } | { kind: "new"; starter?: string } |
@@ -34,6 +37,22 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
   const [addOnsOpen, setAddOnsOpen] = useState(false);
   // Add-ons can bring starters, so a change of add-ons lists them again.
   const packs = (addOns?.addOns ?? []).map((item) => `${item.id} ${item.version}`).join();
+  // What can be bought shows among the other starters. Someone who hides paid
+  // things asks the shop nothing.
+  const { showPaid } = usePrefs();
+  const [showcase, setShowcase] = useState(0);
+  const [offer, setOffer] = useState<AddOnOffer>();
+  const [paid, setPaid] = useState<{ thing: PaidSubject; anchor: PaidAnchor } | null>(null);
+  const online = !!addOns?.online;
+  useEffect(() => {
+    if (!online || !showPaid) return;
+    void Desktop.UpdateShowcase().then((newer) => { if (newer) setShowcase((value) => value + 1); }, () => undefined);
+    void Desktop.AddOnOffer().then(setOffer, () => undefined);
+  }, [online, showPaid]);
+  const starters = useMemo<PaidStarters>(() => ({ version: `${packs}|${showcase}`, offer,
+    show: ({ name, product }, element) => setPaid({ thing: { name, product: product ?? "" }, anchor: { element, box: element.getBoundingClientRect() } }),
+  }), [packs, showcase, offer]);
+  const closePaid = useCallback(() => setPaid(null), []);
   // Without an answer the button stays away; the rest works as before.
   useEffect(() => { void Desktop.AddOns().then(setAddOns, () => undefined); }, []);
   const focusDetailsOnMobile = useRef(false);
@@ -92,14 +111,14 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
       <main className="content">
         {error && <div className="banner error" role="alert">{error}</div>}
         {addOns?.licences?.some((licence) => licence.notice) && <Suspense fallback={null}><AddOnsNotice state={addOns} onOpen={() => setAddOnsOpen(true)} /></Suspense>}
-        <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
-          {view.kind === "home" && <Welcome key={packs}
+        <PaidStartersContext.Provider value={starters}><Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
+          {view.kind === "home" && <Welcome
             recent={recent}
             onStart={(starter) => setView({ kind: "new", starter })}
             onStarters={() => setView({ kind: "starters" })}
             onResume={onResume}
           />}
-          {view.kind === "starters" && <Starters key={packs} onStart={(starter) => setView({ kind: "new", starter })} />}
+          {view.kind === "starters" && <Starters onStart={(starter) => setView({ kind: "new", starter })} />}
           {view.kind === "new" && <NewProject
             startingStarter={view.starter}
             recent={recent}
@@ -139,9 +158,10 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
               </div>}
             </div>
           </section>}
-        </Suspense>
+        </Suspense></PaidStartersContext.Provider>
       </main>
       {prefsOpen && <Suspense fallback={null}><PrefsDialog onClose={() => setPrefsOpen(false)} /></Suspense>}
+      {paid && <Suspense fallback={null}><PaidTip {...paid} onSeePlans={() => { setPaid(null); setAddOnsOpen(true); }} onClose={closePaid} /></Suspense>}
       {addOnsOpen && addOns && <Suspense fallback={null}><AddOnsDialog state={addOns} onState={setAddOns} onClose={() => setAddOnsOpen(false)} /></Suspense>}
     </div>
   );

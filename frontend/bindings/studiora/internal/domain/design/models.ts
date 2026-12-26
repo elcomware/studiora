@@ -84,6 +84,14 @@ export interface ContentLocale {
      * Hidden is a language still being prepared: exports leave it out.
      */
     "hidden"?: boolean;
+
+    /**
+     * Font is the tokens.fonts slug that every text in this language uses, for
+     * letters the site's own fonts lack. HeadingLineHeight goes with it, for
+     * letters that need more room (schema 29).
+     */
+    "font"?: string;
+    "headingLineHeight"?: string;
 }
 
 /**

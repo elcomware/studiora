@@ -57,6 +57,7 @@ type Set struct {
 	lastDay  string // the first day on which a licence in use shuts, or ""
 	licences []addon.Licence
 	packs    []*pack
+	showcase *pack // what can be bought, or nil
 	problems []ports.AddOnProblem
 }
 
@@ -65,7 +66,7 @@ var _ ports.AddOns = (*Set)(nil)
 type pack struct {
 	addon.Manifest
 	code []byte
-	// files is the checked pack, kept only when it brings starters.
+	// files is the checked pack, kept only when it brings or shows starters.
 	files fs.FS
 	// panel holds the checked files of the pack's screen, if it has one.
 	panel map[string][]byte
@@ -130,6 +131,16 @@ func (s *Set) Starters() []fs.FS {
 	return out
 }
 
+// Showcase returns the pack that tells which starters can be bought, laid out
+// like the app's own designs but without them, if there is one.
+func (s *Set) Showcase() []fs.FS {
+	defer s.hold()()
+	if s.showcase == nil {
+		return nil
+	}
+	return []fs.FS{s.showcase.files}
+}
+
 // Installed lists what is in use and what was left out.
 func (s *Set) Installed() ports.InstalledAddOns {
 	defer s.hold()()
@@ -137,12 +148,15 @@ func (s *Set) Installed() ports.InstalledAddOns {
 	for _, p := range s.packs {
 		out.Packs = append(out.Packs, p.Manifest)
 	}
+	if s.showcase != nil {
+		out.Showcase = &s.showcase.Manifest
+	}
 	return out
 }
 
 // read needs mu for writing.
 func (s *Set) read() {
-	s.loaded, s.licences, s.packs, s.problems, s.lastDay = true, nil, nil, nil, ""
+	s.loaded, s.licences, s.packs, s.showcase, s.problems, s.lastDay = true, nil, nil, nil, nil, ""
 	now := s.now()
 	fail := func(file string, err error) {
 		s.problems = append(s.problems, ports.AddOnProblem{File: filepath.Base(file), Err: err})
@@ -158,25 +172,29 @@ func (s *Set) read() {
 		}
 	}
 	s.readLicences(fail)
-	if len(s.licences) == 0 {
-		if len(files) > 0 && len(s.problems) == 0 {
-			fail(s.Licences, ports.ErrNoLicence)
-		}
-		return
-	}
 	for _, l := range s.licences {
 		if day := l.LastDay(); l.Open(now) == nil && (s.lastDay == "" || day < s.lastDay) {
 			s.lastDay = day
 		}
 	}
-	newest := map[string]*pack{}
+	newest, unlicensed := map[string]*pack{}, false
 	for _, file := range files {
 		contents, archive, err := readPack(file)
-		if err != nil {
-			fail(file, err)
+		var m addon.Manifest
+		if err == nil {
+			m, err = addon.VerifyFiles(contents, s.Keys)
+		}
+		if err == nil && m.Free() {
+			if s.showcase == nil || s.showcase.Released < m.Released {
+				s.showcase = &pack{Manifest: m, files: archive}
+			}
 			continue
 		}
-		m, err := addon.VerifyFiles(contents, s.Keys)
+		// Without any licence, one line says it for all packs.
+		if len(s.licences) == 0 {
+			unlicensed = true
+			continue
+		}
 		if err != nil {
 			fail(file, err)
 			continue
@@ -194,6 +212,9 @@ func (s *Set) read() {
 			p.panel = panelFiles(m, contents)
 			newest[m.ID] = p
 		}
+	}
+	if unlicensed && len(s.problems) == 0 {
+		fail(s.Licences, ports.ErrNoLicence)
 	}
 	for _, p := range newest {
 		s.packs = append(s.packs, p)
@@ -249,7 +270,7 @@ func (s *Set) Close(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.free(ctx)
-	s.closed, s.packs, s.problems = true, nil, nil
+	s.closed, s.packs, s.showcase, s.problems = true, nil, nil, nil
 }
 
 func (s *Set) free(ctx context.Context) {

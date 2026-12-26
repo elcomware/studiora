@@ -215,6 +215,8 @@ type InstalledAddOns struct {
 	Licences []addon.Licence // the valid ones, by id
 	Packs    []addon.Manifest
 	Problems []AddOnProblem
+	// Showcase is the pack that shows what can be bought, if there is one.
+	Showcase *addon.Manifest
 }
 
 // AddOnProblem is a pack or licence that cannot be used, and why.
@@ -253,6 +255,10 @@ type LicenceService interface {
 	Deactivate(ctx context.Context, place LicencePlace, computer string) error
 	Packs(ctx context.Context, licence []byte) ([]OfferedPack, error)
 	Pack(ctx context.Context, licence []byte, file string) ([]byte, error)
+	// Showcase is the pack that shows the starters on sale. Everyone may have
+	// it, so these two calls send nothing about this computer or its user.
+	Showcase(ctx context.Context) (OfferedPack, error)
+	ShowcasePack(ctx context.Context, file string) ([]byte, error)
 	// Offer is what the shop sells now, with its own prices and words.
 	Offer(ctx context.Context) (AddOnOffer, error)
 }
@@ -575,6 +581,11 @@ type StarterInfo struct {
 	Bare bool `json:"bare,omitempty"`
 	// AddOn marks a starter that an add-on brought.
 	AddOn bool `json:"addOn,omitempty"`
+	// Product is set for a starter that is only shown, because it has yet to
+	// be bought: what a plan must hold to open it.
+	Product string `json:"product,omitempty"`
+	// Views is how many pictures of its other pages it comes with.
+	Views int `json:"views,omitempty"`
 	// Translations holds the catalogue text by interface language.
 	Translations map[string]StarterText `json:"translations,omitempty"`
 }
@@ -617,9 +628,10 @@ type Starter struct {
 type Starters interface {
 	List() []StarterInfo
 	Open(id string) (Starter, error)
-	// Picture returns the gallery picture an add-on's starter came with. The
-	// interface has the pictures of the built-in ones itself.
-	Picture(id string, large bool) ([]byte, error)
+	// Picture returns a picture an add-on's starter came with: cover.webp,
+	// cover-large.webp or view-1.webp and up. The interface has the pictures
+	// of the built-in ones itself.
+	Picture(id, name string) ([]byte, error)
 }
 
 // Clock and IDs are injected so tests are deterministic.

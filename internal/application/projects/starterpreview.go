@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 
 	"studiora/internal/domain/project"
@@ -14,17 +15,20 @@ import (
 // Studio canvas, so the gallery shows what a project will start as.
 const StarterPreviewTarget = "html"
 
+// starterPicture matches the pictures an add-on brings with a starter.
+var starterPicture = regexp.MustCompile(`^(cover|cover-large|view-[1-9])\.webp$`)
+
 // ErrNoStarterPreview means the starter or file has no preview (plugin
 // starters have none).
 var ErrNoStarterPreview = errors.New("no preview")
 
 // StarterPreviewFile returns one file of a design starter rendered as the
 // canvas would show it (R14 gallery thumbnails). A built-in
-// starter never changes, so it is rendered once. The gallery picture of an
-// add-on's starter is served beside its pages.
+// starter never changes, so it is rendered once. The pictures of an add-on's
+// starter are served beside its pages.
 func (s *Service) StarterPreviewFile(_ context.Context, id, name string) ([]byte, error) {
-	if name == "cover.webp" || name == "cover-large.webp" {
-		data, err := s.Starters.Picture(id, name == "cover-large.webp")
+	if starterPicture.MatchString(name) {
+		data, err := s.Starters.Picture(id, name)
 		if err != nil {
 			return nil, fmt.Errorf("%w: %s", ErrNoStarterPreview, name)
 		}
