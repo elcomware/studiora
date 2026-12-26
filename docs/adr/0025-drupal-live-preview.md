@@ -14,8 +14,11 @@ as before. The Drupal kit is `targets/drupal/preview`.
   calls itself a command line tool, for which Drupal has no sessions. While
   unpacking, these uses are pointed at small stand-ins. This copy is only ever
   used for the preview; exports are tested on an untouched Drupal.
-- One worker answers all requests. With several, SQLite's file was damaged
-  within a few page views.
+- One worker answers all requests, and SQLite runs without file locks. With
+  several workers its file was damaged within a few page views, and on Windows
+  the engine's file locks hung a preview that was started a second time. Until
+  Drupal is prepared, requests get a "starting" answer, so nothing else ever
+  uses the database at the same time.
 - A private module takes in each new build with the exported importer, so the
   preview also exercises the export. The design wins over changes made in the
   preview. The site opens as visitors see it, and `/admin` opens signed in.

@@ -7,6 +7,14 @@
 
 require_once '/studiora/stand-ins.php';
 
+// The server answers while boot.php still prepares Drupal, and nothing else
+// may use the database then. A tab of an earlier preview could ask for a page.
+if (!defined('STUDIORA_BOOT') && !file_exists(__DIR__ . '/open')) {
+  http_response_code(503);
+  header('Retry-After: 2');
+  exit('The preview is starting. Load this page again in a moment.');
+}
+
 $databases['default']['default'] = [
   'driver' => 'sqlite',
   'namespace' => 'Drupal\\sqlite\\Driver\\Database\\sqlite',

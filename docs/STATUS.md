@@ -38,7 +38,10 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
   pages.
 - The same test opens the dashboard button's address, and finds the theme's
   picture under Appearance, the module's author under Extend and its Help page.
-- Not run: the Docker engine with Drupal, Windows, and the native window.
+- It also passed on GitHub's macOS 15 and Windows Server 2025 machines, where
+  each pull request that changes the preview engine runs it again.
+- Not run: the Docker engine with Drupal, a person's own Windows computer, and
+  the native window.
 
 ## One page in several languages (25 December 2026)
 

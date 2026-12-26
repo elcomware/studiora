@@ -11,6 +11,9 @@ declare(strict_types=1);
 use Drupal\Core\DrupalKernel;
 use Symfony\Component\HttpFoundation\Request;
 
+// See settings.php.
+const STUDIORA_BOOT = TRUE;
+
 ini_set('memory_limit', '512M');
 set_time_limit(0);
 chdir('/wordpress');
@@ -62,6 +65,7 @@ if ($new) {
 }
 if ($sync->mustStartAgain()) {
   $sync->startAgain();
+  touch('/wordpress/sites/default/open');
   exit;
 }
 try {
@@ -72,3 +76,4 @@ catch (\Throwable $error) {
   $sync->startAgain();
   throw $error;
 }
+touch('/wordpress/sites/default/open');
