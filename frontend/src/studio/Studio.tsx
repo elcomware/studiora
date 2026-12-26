@@ -1238,7 +1238,7 @@ export function Studio(props: StudioProps) {
         run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
         run: () => { if (canvasFocus) { setCanvasFocus(false); showProperties(); } else if (showInspector) setShowInspector(false); else showProperties(); } },
-      { id: "view-reset-workspace", label: previousPanels ? "Undo workspace reset" : "Reset workspace panels", icon: "sidebar", small: true,
+      { id: "view-reset-workspace", label: previousPanels ? "Undo workspace reset" : "Reset workspace panels", short: previousPanels ? "Undo reset" : "Reset panels", icon: "sidebar", small: true,
         run: () => {
           const previous = previousPanels;
           const defaults = !narrowWorkspace.current;
@@ -1252,9 +1252,9 @@ export function Studio(props: StudioProps) {
     { label: "Canvas aids", commands: [
       { id: "view-rulers", label: "Rulers", icon: "width", small: true, tip: "studio.rulersTip", pressed: view.rulers, run: () => toggleCanvasView("rulers") },
       { id: "view-guides", label: "Guides", icon: "columns", small: true, pressed: view.guidesOn, run: () => toggleCanvasView("guidesOn") },
-      { id: "view-add-vertical-guide", label: "Add vertical guide", icon: "columns", small: true,
+      { id: "view-add-vertical-guide", label: "Add vertical guide", short: "Vertical guide", icon: "columns", small: true,
         disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("x") },
-      { id: "view-add-horizontal-guide", label: "Add horizontal guide", icon: "width", small: true,
+      { id: "view-add-horizontal-guide", label: "Add horizontal guide", short: "Horizontal guide", icon: "width", small: true,
         disabled: page ? undefined : text("studio.addPageFirst"), run: () => placeGuide.current?.("y") },
       { id: "view-grid", label: "Grid", icon: "table", small: true, pressed: view.gridOn, run: () => toggleCanvasView("gridOn") },
       { id: "view-layout-columns", label: "Layout columns", icon: "columns", small: true,

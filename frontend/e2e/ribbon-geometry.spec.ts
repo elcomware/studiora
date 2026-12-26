@@ -82,3 +82,16 @@ test("plugin projects still open their own workspace and export screen", async (
   await page.getByRole("button", { name: "Export as…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Export as…", exact: true })).toBeVisible();
 });
+
+test("the Components tab stays compact and its shortened buttons keep their whole names", async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Compact components");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  const paste = page.getByRole("button", { name: "Paste spreadsheet cells", exact: true });
+  await expect(paste).toHaveText("Paste cells");
+  await expect(paste).toHaveAttribute("data-ribbon-tip", "Paste spreadsheet cells");
+  expect((await page.locator('.ribbon-group[aria-label="Table"]').boundingBox())!.width).toBeLessThan(140);
+  // Every group fits as it is: none folds into a drop-down.
+  await expect(page.locator(".ribbon-groups .ribbon-group-trigger")).toHaveCount(0);
+});
