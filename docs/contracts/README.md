@@ -790,8 +790,10 @@ memory at `/add-on/<id>/<version>/`. The manifest's `place` says where the
 Studio offers it; `languages`, beside the language bar, is the only place so
 far, and an unknown place is not shown. The module's default export receives a
 host object with `contract`, `React`, `Icon`, `WordEditor`,
-`saveFile(title, name, text)` and `words` (reading and writing translations), and returns a React component. That component
-receives `doc`, `page`, `language`, `locale`, `edit(change)` and
+`saveFile(title, name, text)` and `words` (reading and writing translations),
+and returns a React component. `writeWord` takes an optional `from`, the
+original the words were written for; an empty one says that they are not
+finished, so they wait under "Check again". That component receives `doc`, `page`, `language`, `locale`, `edit(change)` and
 `open(page, language, word)`. It imports nothing from the app
 (`frontend/src/studio/AddOnPanel.tsx`). A screen that fails is closed off and
 the Studio goes on.

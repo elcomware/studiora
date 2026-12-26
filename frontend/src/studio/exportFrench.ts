@@ -45,6 +45,8 @@ const patterns: [RegExp, string][] = [
     "$1 est encore en préparation : les visiteurs ne la voient pas. Activez-la dans la barre des langues quand elle est prête."],
   [/^(.+): texts not translated yet: (\d+)\. Visitors see the original words there\.$/,
     "Textes à traduire ($1) : $2. Les visiteurs y voient les mots d’origine."],
+  [/^(.+): translations to check again: (\d+)\. Their original changed, or they are not finished\.$/,
+    "Traductions à revoir ($1) : $2. Leur original a changé, ou elles ne sont pas terminées : les visiteurs les voient telles quelles."],
 ];
 
 export function exportInFrench(message: string): string {
