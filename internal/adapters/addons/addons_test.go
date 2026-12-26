@@ -1,0 +1,212 @@
+package addons
+
+import (
+	"archive/zip"
+	"context"
+	"crypto/ed25519"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"studiora/internal/domain/addon"
+	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
+	"studiora/internal/domain/project"
+	"studiora/internal/ports"
+)
+
+func key(seed string) ed25519.PrivateKey {
+	return ed25519.NewKeyFromSeed([]byte(strings.Repeat(seed, ed25519.SeedSize)))
+}
+
+var (
+	packKey, licenceKey = key("a"), key("b")
+	trusted             = addon.Keys{Packs: []ed25519.PublicKey{packKey.Public().(ed25519.PublicKey)},
+		Licences: []ed25519.PublicKey{licenceKey.Public().(ed25519.PublicKey)}}
+)
+
+// code is the test add-on, compiled the way a real one is.
+var code = sync.OnceValues(func() ([]byte, error) {
+	dir, err := os.MkdirTemp("", "studiora-addon-*")
+	if err != nil {
+		return nil, err
+	}
+	defer os.RemoveAll(dir)
+	out := filepath.Join(dir, "addon.wasm")
+	build := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-o", out, "./testdata/pack")
+	build.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm", "CGO_ENABLED=0", "GOFLAGS=")
+	if message, err := build.CombinedOutput(); err != nil {
+		return nil, &exec.Error{Name: string(message), Err: err}
+	}
+	return os.ReadFile(out)
+})
+
+func newSet(t *testing.T) *Set {
+	t.Helper()
+	dir := t.TempDir()
+	s := &Set{Dir: filepath.Join(dir, "add-ons [1]"), Licence: filepath.Join(dir, "licence.json"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
+	t.Cleanup(func() { s.Close(context.Background()) })
+	if err := os.Mkdir(s.Dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, s.Computer, []byte("c_1\n"))
+	licence, err := addon.SignLicence(addon.Licence{V: 1, Products: []string{"notes"}, UpdatesUntil: "2026-12-25", Computers: []string{"c_1"}}, licenceKey)
+	if err != nil {
+		t.Fatal(err)
+	}
+	write(t, s.Licence, licence)
+	return s
+}
+
+func write(t *testing.T, name string, data []byte) {
+	t.Helper()
+	if err := os.WriteFile(name, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func addPack(t *testing.T, s *Set, version, released string, sign ed25519.PrivateKey) string {
+	t.Helper()
+	wasm, err := code()
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := addon.SignFiles(map[string][]byte{addon.CodeFile: wasm, addon.ManifestFile: []byte(`{"contract":1,"id":"site-notes",
+		"name":{"en":"Site notes"},"version":"` + version + `","released":"` + released + `","product":"notes",
+		"hooks":["bundles"],"targets":["wordpress"],"kinds":["site"]}`)}, sign)
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(s.Dir, "site-notes-"+version+Ext)
+	out, err := os.Create(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := zip.NewWriter(out)
+	for file, data := range files {
+		w, err := archive.Create(file)
+		if err == nil {
+			_, err = w.Write(data)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := archive.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return name
+}
+
+func ask(s *Set, title, target string, kind project.Kind) ([]export.Bundle, []design.Issue) {
+	src := ports.Source{Kind: kind, Name: "Acme", Slug: "acme", Design: &design.Document{Meta: design.Meta{Name: title}}}
+	return s.Bundles(context.Background(), target, src, []export.Bundle{{Kind: export.KindTheme, Root: "acme"}})
+}
+
+func TestPackAddsItsPluginAndSeesNothingElse(t *testing.T) {
+	s := newSet(t)
+	addPack(t, s, "1.0.0", "2026-12-25", packKey)
+	s.Load(context.Background())
+	if problems := s.Problems(); len(problems) != 0 {
+		t.Fatal(problems)
+	}
+	bundles, issues := ask(s, "Acme Ltd", "wordpress", project.KindSite)
+	if len(issues) != 0 || len(bundles) != 1 {
+		t.Fatalf("%d bundles, %v", len(bundles), issues)
+	}
+	b := bundles[0]
+	if b.Kind != export.KindPlugin || b.Root != "site-notes" || b.Name != "site-notes" || b.Version != "1.0.0" {
+		t.Errorf("unexpected %+v", b)
+	}
+	want := "<?php // Acme Ltd for wordpress, contract 1, BUNDLES\n// files false, folder false, network false, environment 0\n"
+	if got := string(b.Files["site-notes/site-notes.php"]); got != want {
+		t.Errorf("got %q", got)
+	}
+	for _, other := range []struct {
+		target string
+		kind   project.Kind
+	}{{"html", project.KindSite}, {"wordpress", project.KindTheme}} {
+		if bundles, issues := ask(s, "Acme", other.target, other.kind); len(bundles)+len(issues) != 0 {
+			t.Errorf("the pack also runs for %v", other)
+		}
+	}
+}
+
+func TestBrokenAnswersLeaveTheExportWithoutTheAddOn(t *testing.T) {
+	s := newSet(t)
+	addPack(t, s, "1.0.0", "2026-12-25", packKey)
+	for _, title := range []string{"crash", "memory", "nonsense", "outside", "other folder", "taken", "theme", "version", "endless"} {
+		if title == "endless" {
+			usual := callTime
+			callTime = time.Second
+			defer func() { callTime = usual }()
+		}
+		bundles, issues := ask(s, title, "wordpress", project.KindSite)
+		if len(bundles) != 0 || len(issues) != 1 || issues[0].Blocking || !strings.Contains(issues[0].Message, "Site notes") {
+			t.Errorf("%s: %d bundles, %v", title, len(bundles), issues)
+		}
+	}
+	// One bad answer does not spoil the next.
+	callTime = time.Minute
+	if bundles, issues := ask(s, "Acme", "wordpress", project.KindSite); len(bundles) != 1 || len(issues) != 0 {
+		t.Errorf("after the failures: %d bundles, %v", len(bundles), issues)
+	}
+}
+
+func TestOnlyCoveredSignedPacksLoad(t *testing.T) {
+	for name, test := range map[string]struct {
+		change func(t *testing.T, s *Set)
+		packs  int
+	}{
+		"no pack":             {func(t *testing.T, s *Set) {}, 0},
+		"good pack":           {func(t *testing.T, s *Set) { addPack(t, s, "1.0.0", "2026-12-25", packKey) }, 1},
+		"signed by a licence": {func(t *testing.T, s *Set) { addPack(t, s, "1.0.0", "2026-12-25", licenceKey) }, 0},
+		"no keys": {func(t *testing.T, s *Set) {
+			addPack(t, s, "1.0.0", "2026-12-25", packKey)
+			s.Keys = addon.Keys{}
+		}, 0},
+		"no licence": {func(t *testing.T, s *Set) {
+			addPack(t, s, "1.0.0", "2026-12-25", packKey)
+			_ = os.Remove(s.Licence)
+		}, 0},
+		"another computer": {func(t *testing.T, s *Set) {
+			addPack(t, s, "1.0.0", "2026-12-25", packKey)
+			write(t, s.Computer, []byte("c_2"))
+		}, 0},
+		"cut off": {func(t *testing.T, s *Set) {
+			file := addPack(t, s, "1.0.0", "2026-12-25", packKey)
+			data, _ := os.ReadFile(file)
+			write(t, file, data[:len(data)/2])
+		}, 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newSet(t)
+			test.change(t, s)
+			if s.Problems(); len(s.packs) != test.packs {
+				t.Errorf("%d packs, %v", len(s.packs), s.problems)
+			}
+			if name != "no pack" && test.packs == 0 && len(s.problems) != 1 {
+				t.Errorf("want one reason, got %v", s.problems)
+			}
+		})
+	}
+}
+
+// When the updates have ended, the last version covered keeps working.
+func TestLastCoveredVersionStaysInUse(t *testing.T) {
+	s := newSet(t)
+	addPack(t, s, "1.0.0", "2026-01-01", packKey)
+	addPack(t, s, "1.1.0", "2026-12-25", packKey)
+	addPack(t, s, "2.0.0", "2026-12-26", packKey)
+	s.Problems()
+	if len(s.packs) != 1 || s.packs[0].Version != "1.1.0" {
+		t.Fatalf("%d packs, %v", len(s.packs), s.problems)
+	}
+}

@@ -8,7 +8,7 @@
     !define INFO_PROJECTNAME "studiora"
 !endif
 !ifndef INFO_COMPANYNAME
-    !define INFO_COMPANYNAME "Elcomware Inc."
+    !define INFO_COMPANYNAME "Elcomware"
 !endif
 !ifndef INFO_PRODUCTNAME
     !define INFO_PRODUCTNAME "My Product"
@@ -17,7 +17,7 @@
     !define INFO_PRODUCTVERSION "0.1.1"
 !endif
 !ifndef INFO_COPYRIGHT
-    !define INFO_COPYRIGHT "© 2026, Elcomware Inc."
+    !define INFO_COPYRIGHT "© 2026, Elcomware"
 !endif
 !ifndef PRODUCT_EXECUTABLE
     !define PRODUCT_EXECUTABLE "${INFO_PROJECTNAME}.exe"

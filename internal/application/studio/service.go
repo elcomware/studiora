@@ -34,6 +34,8 @@ type Service struct {
 	Targets  ports.Targets
 	Archiver ports.Archiver
 	Clock    ports.Clock
+	// AddOns extend exports; nil when there are none.
+	AddOns ports.AddOns
 	// Library is the folder of sections saved for every project (R23),
 	// in the user's app folder; "" when there is none.
 	Library string
@@ -420,6 +422,11 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	if err != nil {
 		return res, err
 	}
+	if s.AddOns != nil {
+		// An add-on that fails is reported and never stops the export.
+		extra, issues := s.AddOns.Bundles(ctx, targetID, src, bundles)
+		bundles, res.Issues = append(bundles, extra...), append(res.Issues, issues...)
+	}
 	inExports := out == layout.Exports()
 	for _, b := range bundles {
 		b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
@@ -433,7 +440,7 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 			res.Artifacts = append(res.Artifacts, export.Artifact{Target: targetID, Kind: b.Kind, Path: dest, Bytes: n})
 			continue
 		}
-		dest := filepath.Join(out, export.FileName(m.Slug, targetID, b.Kind, b.Version, s.Clock.Now()))
+		dest := filepath.Join(out, b.FileName(m.Slug, targetID, s.Clock.Now()))
 		zip := s.Archiver.Zip
 		if !inExports {
 			zip = s.Archiver.ZipNew
