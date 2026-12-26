@@ -76,7 +76,7 @@ export function Plans({ offer, owned, busy, onBuy }: { offer: AddOnOffer; owned:
         {alone.map((plan) => <li key={plan.id}>
           {plan.pictures?.[0] && <img src={plan.pictures[0]} alt="" onError={hide} />}
           <div><strong>{plan.title}</strong>{plan.description && <span>{plan.description}</span>}</div>
-          <button type="button" disabled={busy} aria-label={`${say.choose.replace("{plan}", () => plan.title)}, ${say.year.replace("{price}", money(plan.price))}`} onClick={() => onBuy(plan)}>{say.get} · {money(plan.price)}</button>
+          <button type="button" disabled={busy} aria-label={`${say.get} · ${say.year.replace("{price}", money(plan.price))}, ${plan.title}`} onClick={() => onBuy(plan)}>{say.get} · {money(plan.price)}</button>
         </li>)}
       </ul>
     </>}
