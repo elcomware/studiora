@@ -52,9 +52,11 @@ func writeEntranceRules(b *strings.Builder, selector, widthQuery string, props m
 // target calls it once in its generated stylesheet, alongside Rules output.
 func WriteEntranceKeyframes(b *strings.Builder, d *design.Document) {
 	used := map[string]string{}
+	appears := d.Tokens.ScrollToTop
 	add := func(props map[string]string) {
 		for k, v := range props {
 			key, _ := design.SplitProp(k)
+			appears = appears || key == "appears" && v == "scrolled"
 			if start := entranceStart[v]; key == "animation" && start != "" {
 				used[v] = start
 			}
@@ -67,6 +69,9 @@ func WriteEntranceKeyframes(b *strings.Builder, d *design.Document) {
 	for _, rule := range Collect(d) {
 		add(rule.Node.Props)
 	}
+	if appears {
+		b.WriteString("@keyframes studiora-appear { from { visibility: hidden; opacity: 0; } to { visibility: visible; } }\n")
+	}
 	if len(used) == 0 {
 		return
 	}
@@ -75,4 +80,29 @@ func WriteEntranceKeyframes(b *strings.Builder, d *design.Document) {
 		fmt.Fprintf(b, "  @keyframes %s%s { from { %s; } }\n", entrancePrefix, effect, used[effect])
 	}
 	b.WriteString("}\n")
+}
+
+// AppearScrolled is how something that floats over the page stays away until
+// the visitor has scrolled. The scroll position drives it, not a script; a
+// browser that cannot, or a page too short to scroll, shows it at once.
+const AppearScrolled = "animation: studiora-appear 1ms linear both; animation-timeline: scroll(root); animation-range: 420px 500px;"
+
+func (o Options) writeAppearRules(b *strings.Builder, selector, widthQuery string, props map[string]string) {
+	rule := ""
+	switch props["appears"] {
+	case "scrolled":
+		rule = AppearScrolled
+	case "always":
+		rule = "animation: none;"
+	}
+	// The canvas keeps it in sight, so it can be selected.
+	if rule == "" || o.Preview {
+		return
+	}
+	query := "@supports (animation-timeline: scroll())"
+	if widthQuery != "" {
+		query = "@media " + widthQuery + " { " + query
+		rule += " }"
+	}
+	fmt.Fprintf(b, "%s { %s { %s } }\n", query, selector, rule)
 }

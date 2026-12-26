@@ -550,9 +550,9 @@ export default function NodeInspector(props: {
           <SendChoicesField key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         </Suspense>}
         <CardFilterFields key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
-        {["button", "heading", "paragraph"].includes(node.type) && <LabelIconControls
+        {["button", "heading", "paragraph", "details"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
-          gap={node.props?.labelIconGap ?? ""} size={node.props?.labelIconSize ?? ""} button={node.type === "button"}
+          gap={node.props?.labelIconGap ?? ""} size={node.props?.labelIconSize ?? ""} type={node.type}
           edit={(key, value) => {
             const latest = props.latestDoc();
             if (!latest || !sameNode(getNode(latest, path), node)) return;
@@ -754,26 +754,26 @@ function RenderedAppearance({ rendered, typography }: { rendered?: RenderedEleme
   );
 }
 
-function LabelIconControls({ value, position, gap, size, button, edit }: {
+function LabelIconControls({ value, position, gap, size, type, edit }: {
   value: string;
   position: string;
   gap: string;
   size: string;
-  button: boolean;
+  type: string;
   edit: (key: "labelIcon" | "labelIconPosition" | "labelIconGap" | "labelIconSize", value: string) => void;
 }) {
   const { text } = useText();
   return <div className="field compact">
     <IconField value={value} onChange={name => edit("labelIcon", name)} />
     {value && <>
-      <label>
+      {type !== "details" && <label>
         {text("inspector.labelIconPosition")}
         <select value={position} onChange={event => edit("labelIconPosition", event.target.value)}>
           <option value="">{text("inspector.labelIconBefore")}</option>
           <option value="end">{text("inspector.labelIconAfter")}</option>
-          {button && <option value="edge">{text("inspector.labelIconEdge")}</option>}
+          {type === "button" && <option value="edge">{text("inspector.labelIconEdge")}</option>}
         </select>
-      </label>
+      </label>}
       <label htmlFor="f-labelIconGap">{text("inspector.labelIconGap")}</label>
       <MeasurementInput id="f-labelIconGap" label={text("inspector.labelIconGap")} kind="length" value={gap}
         place="0.42em" onChange={value => edit("labelIconGap", value)} />

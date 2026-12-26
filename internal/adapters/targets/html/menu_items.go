@@ -210,6 +210,9 @@ var megaSelectors = stylecss.MegaSelectors{
 // menuPanelCSS adds the rules for the menu content a design really uses.
 func menuPanelCSS(d *design.Document) string {
 	css := ""
+	if d.UsesMenuRows() {
+		css += stylecss.MenuRowsCSS(stylecss.MenuRowsSelectors{List: ".menu-bar > ul", Item: "li", Link: "a", Icon: " > .menu-item-icon"})
+	}
 	if d.UsesMenuDescriptions() {
 		css += stylecss.MenuDescriptionCSS(megaSelectors)
 	}

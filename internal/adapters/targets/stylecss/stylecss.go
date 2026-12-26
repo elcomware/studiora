@@ -430,8 +430,10 @@ func (o Options) Rules(b *strings.Builder, t design.Tokens, nt design.NodeType, 
 		o.chosenBackground(sel, background, func(selector string, declarations []string) { write("", selector, declarations) })
 	}
 	writeEntranceRules(b, sel, "", byDev[""])
+	o.writeAppearRules(b, sel, "", byDev[""])
 	writeOverride := func(query string, over, backdrop map[string]string) {
 		writeEntranceRules(b, sel, query, over)
+		o.writeAppearRules(b, sel, query, over)
 		ordinary, images := tier(over, backdrop)
 		constrained := over["layout"] == "constrained"
 		layered := chosen && changesBackground(over)

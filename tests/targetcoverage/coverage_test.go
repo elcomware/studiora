@@ -131,6 +131,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"rotate":                   {"-17", "rotate: -17deg"},
 		"animation":                {"rise", "animation-name: studiora-enter-rise"},
 		"animationDelay":           {"600", "animation-delay: 600ms"},
+		"appears":                  {"scrolled", "animation-timeline: scroll(root)"},
 	}
 	for _, target := range registeredTargets(t) {
 		t.Run(target.Info().ID, func(t *testing.T) {
@@ -184,7 +185,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
-					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || field == "textWrap" || design.SlideshowStyleProp(field) ||
+					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || field == "textWrap" || field == "appears" || design.SlideshowStyleProp(field) ||
 						field == "backgroundWidth" || field == "backgroundRepeat" || field == "backgroundInset" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
 						*src.Design = src.Design.ForWrite()
 					}

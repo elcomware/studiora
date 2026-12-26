@@ -128,7 +128,10 @@ var StyleProps = map[string]StyleProp{
 	"position":  {Kind: KindEnum, Values: []string{"static", "relative", "absolute", "sticky", "fixed"}},
 	"offsetTop": {Kind: KindOffset}, "offsetRight": {Kind: KindOffset},
 	"offsetBottom": {Kind: KindOffset}, "offsetLeft": {Kind: KindOffset},
-	"zIndex":      {Kind: KindStack},
+	"zIndex": {Kind: KindStack},
+	// Schema 28: "scrolled" keeps an element away until the visitor has
+	// scrolled down a little, for things that float over the page.
+	"appears":     {Kind: KindEnum, Values: []string{"always", "scrolled"}},
 	"advancedCss": {Kind: KindDeclarations},
 	// Image framing (schema 28, image_frame.go): how a photo fills its box.
 	"imageFit": {Kind: KindEnum, Values: []string{"cover", "contain", "fill"}},

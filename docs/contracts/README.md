@@ -85,6 +85,12 @@ older builds then reject the project rather than drop the setting.
   between top-level items.
 - *Language switcher.* `languageNames: "code"` shows each language's code (EN,
   FR) instead of its name, which stays the link's accessible name.
+- *Shortcuts.* `menuDisplay: "rows"` draws a menu as ruled rows and `"tiles"`
+  as icons above their words, each at least 44px high; `activeColor` also
+  colours their icons. A `details` may have a `labelIcon` before its summary.
+- *Floating things.* `appears: "scrolled"` keeps an element away until the
+  visitor has scrolled 500px, driven by CSS alone; browsers without scroll
+  timelines show it at once. The back-to-top button does the same.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
   `cardHeights: "equal"` makes the only element of each column as tall as the
   row.

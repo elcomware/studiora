@@ -9,7 +9,7 @@ import "strings"
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
 	return value != "" && (ImageFrameProp(base) || SlideshowStyleProp(base) || base == "backgroundWidth" || base == "backgroundInset" || base == "backgroundRepeat" ||
-		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || base == "textWrap" || needsGradientControls(base, value))
+		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || base == "textWrap" || base == "appears" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {
@@ -34,7 +34,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeTabs, NodeTab, NodeChoice, NodeChoiceOption, NodeForm, NodeFormField:
 		return true
 	case NodeDetails:
-		return n.Prop("toggleStyle") != "" || n.Prop("toggleMark") != "" || n.Prop("toggleColor") != ""
+		return n.Prop("toggleStyle") != "" || n.Prop("toggleMark") != "" || n.Prop("toggleColor") != "" || n.Prop("labelIcon") != ""
 	case NodeDownloadList:
 		return n.Prop("downloadLabels") != "" || n.Prop("downloadSize") != "" || n.Prop("downloadDate") != ""
 	case NodeColumns:
@@ -42,7 +42,7 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeGroup:
 		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != "" || n.usesBackgroundChoice()
 	case NodeMenu:
-		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
+		return n.MarksActiveItem() || n.MenuInRows() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeLanguageSwitcher:
 		return n.Prop("languageNames") != ""
 	case NodeSlideshow:

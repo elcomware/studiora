@@ -277,6 +277,7 @@ const valueWords: Record<string, [string, string]> = {
   "top bottom": ["Top and bottom", "Haut et bas"],
   "top left": ["Top left", "En haut à gauche"], "top right": ["Top right", "En haut à droite"],
   "bottom left": ["Bottom left", "En bas à gauche"], "bottom right": ["Bottom right", "En bas à droite"],
+  always: ["Always", "Toujours"], scrolled: ["After scrolling down", "Après un défilement vers le bas"],
   "slide-left": ["Slide left", "Glisser vers la gauche"], "slide-right": ["Slide right", "Glisser vers la droite"],
 };
 
