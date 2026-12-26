@@ -150,6 +150,8 @@ older builds then reject the project rather than drop the setting.
   the look at rest. In a `paragraph` with `filterCount: "true"` the first
   number shows how many labelled elements are visible. The nearest place
   around that holds two filtered groups belongs to neither.
+  What a filter leaves keeps the space the whole group had between neighbours
+  and above each line.
 - *Photos that open.* `photoViewer` on a `group` (a Gallery section too) is
   `panel`, `wide`, `toolbar` or `simple`: a click on one of its photos opens
   it large, and the visitor goes on with arrows, arrow keys or a swipe,

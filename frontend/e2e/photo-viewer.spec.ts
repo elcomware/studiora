@@ -67,6 +67,23 @@ test("the author's buttons filter the photos the viewer walks through", async ({
   await expect(dialog.getByRole("heading")).toHaveText("Lake");
 });
 
+test("what a filter leaves keeps the group's spacing", async ({ page }) => {
+  const runtime = await (await page.request.get("/__e2e__/card-filter.js")).text(), style = await (await page.request.get("/__e2e__/card-filter.css")).text();
+  const hex = (text: string) => Buffer.from(text).toString("hex");
+  const labels = ["A", "B", "A", "A", "B", "A"];
+  await page.setContent(`<style>${style} main { display: flex; flex-wrap: wrap; justify-content: space-between; width: 90vw } main > div { width: 32%; height: 40px } main > div:nth-child(n+5) { margin-top: 20px }</style>
+    <main class="studiora-filter">${labels.map((label, index) => `<div class="studiora-filter-label-${hex(label)}">${index}</div>`).join("")}</main>`);
+  await page.addScriptTag({ content: runtime });
+  const places = () => page.locator("main > [class*=label]:visible").evaluateAll((cards: HTMLElement[]) => cards.map(card => [Math.round(card.offsetLeft / innerWidth * 12), card.offsetTop - card.parentElement!.offsetTop]));
+  const before = await places();
+  await page.getByRole("button", { name: "A", exact: true }).click();
+  expect(await places()).toEqual(before.slice(0, 4));
+  await page.setViewportSize({ width: 700, height: 600 });
+  await expect.poll(places).toEqual(before.slice(0, 4));
+  await page.getByRole("button", { name: "All" }).click();
+  expect(await places()).toEqual(before);
+});
+
 test("reads right to left, and a swipe goes on", async ({ page }) => {
   const dialog = await gallery(page, { dir: "rtl", lang: "ar", group: "studiora-viewer studiora-viewer-wide" });
   await page.getByRole("button", { name: "فتح الصورة: River" }).click();

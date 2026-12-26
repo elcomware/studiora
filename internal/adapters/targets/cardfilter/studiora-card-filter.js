@@ -27,9 +27,41 @@
       return [];
     };
     const counters = near(".studiora-filter-count");
+    // What stays moves together as the whole group was laid out: the same space
+    // between neighbours, and the space above that its new line had.
+    const cards = items.filter(({ labels }) => labels.length).map(({ element }) => element);
+    const above = (element) => parseFloat(getComputedStyle(element).marginTop) || 0;
+    const line = (element) => Math.round(element.getBoundingClientRect().top - above(element));
+    const settle = () => {
+      const hidden = cards.filter((element) => element.hasAttribute("data-studiora-filtered"));
+      hidden.forEach((element) => element.removeAttribute("data-studiora-filtered"));
+      cards.forEach((element) => element.style.removeProperty("margin-top"));
+      group.style.removeProperty("justify-content");
+      group.style.removeProperty("column-gap");
+      if (!hidden.length) return;
+      const first = above(cards[0]), later = above(cards[cards.length - 1]);
+      const spread = getComputedStyle(group), row = spread.display.endsWith("flex") && spread.flexDirection === "row" && spread.justifyContent.startsWith("space-");
+      const spaces = row ? cards.slice(1).flatMap((element, index) => {
+        const one = cards[index].getBoundingClientRect(), two = element.getBoundingClientRect();
+        return line(cards[index]) === line(element) ? [Math.max(two.left - one.right, one.left - two.right)] : [];
+      }) : [];
+      hidden.forEach((element) => element.setAttribute("data-studiora-filtered", ""));
+      if (spaces.length) {
+        group.style.setProperty("justify-content", "flex-start", "important");
+        group.style.setProperty("column-gap", Math.max(0, Math.floor(Math.min(...spaces) * 10 - 1) / 10) + "px", "important");
+      }
+      const left = cards.filter((element) => !hidden.includes(element)), lines = left.map(line);
+      left.forEach((element, index) => element.style.setProperty("margin-top", (lines[index] === lines[0] ? first : later) + "px", "important"));
+    };
+    let width = 0;
+    if (typeof ResizeObserver === "function") new ResizeObserver(([entry]) => {
+      if (width && width !== entry.contentRect.width && cards.some((element) => element.hasAttribute("data-studiora-filtered"))) settle();
+      width = entry.contentRect.width;
+    }).observe(group);
     const filter = (chosen) => {
       // What carries no label, such as a heading, always stays.
       for (const { element, labels } of items) element.toggleAttribute("data-studiora-filtered", !!chosen && labels.length > 0 && !labels.includes(chosen));
+      settle();
       const left = items.filter(({ element, labels }) => labels.length && !element.hasAttribute("data-studiora-filtered")).length;
       for (const counter of counters) {
         // Only the number changes, in the text that holds it.
