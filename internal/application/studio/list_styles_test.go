@@ -45,7 +45,7 @@ func TestSavedListStylesStayInPrivateProjectAndHistoryOnly(t *testing.T) {
 	if err != nil || len(history.ListStyles) != 1 || history.ListStyles[0].Name != secret {
 		t.Fatalf("history lost catalog: %v", err)
 	}
-	active, err := e.studio.source(ctx, w.Manifest, dir, false, false)
+	active, err := e.studio.source(ctx, w.Manifest, dir, "wordpress", false, false)
 	if err != nil || active.Design == nil || len(active.Design.ListStyles) != 0 || active.Design.Schema != design.SchemaVersion {
 		t.Fatalf("target source leaked private metadata or horizon: %v", err)
 	}

@@ -29,7 +29,7 @@ func TestLiveBuildReadsOnlyNewAndChangedMedia(t *testing.T) {
 	output := filepath.Join(layout.Build("wordpress"), w.Manifest.Slug, "assets", "photo.png")
 	build := func() {
 		t.Helper()
-		if _, err := e.studio.build(ctx, w.Manifest, dir, nil); err != nil {
+		if _, err := e.studio.build(ctx, w.Manifest, dir, false, nil); err != nil {
 			t.Fatal(err)
 		}
 	}

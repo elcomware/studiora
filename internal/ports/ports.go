@@ -106,6 +106,9 @@ type Source struct {
 	// the menu and front page work there). Exports never set it; content
 	// export is its own feature.
 	Live bool
+	// LanguagesInside says that an add-on's plugin shows the other languages
+	// of these pages, so the design holds only the original words.
+	LanguagesInside bool
 	// TargetVersion is the known destination version used for compatibility.
 	// It is not the version number of the exported design package.
 	TargetVersion string
@@ -147,6 +150,10 @@ type PluginTarget interface {
 // missing, not covered or broken never makes a call fail: the result is what
 // the app does without it, plus an issue the user can read.
 type AddOns interface {
+	// Languages returns the bundles that show the languages of src's pages
+	// in a target, asked before it compiles and with the pages still whole.
+	// Without any, each page becomes a page for each language.
+	Languages(ctx context.Context, target string, src Source) ([]export.Bundle, []design.Issue)
 	// Bundles returns what add-ons add to an export or a live preview, after the bundles the
 	// target compiled itself.
 	Bundles(ctx context.Context, target string, src Source, own []export.Bundle) ([]export.Bundle, []design.Issue)

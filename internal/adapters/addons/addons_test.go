@@ -82,7 +82,7 @@ func addPack(t *testing.T, s *Set, version, released string, sign ed25519.Privat
 	}
 	return addFile(t, s, "site-notes-"+version, map[string][]byte{addon.CodeFile: wasm, addon.ManifestFile: []byte(`{"contract":1,"id":"site-notes",
 		"name":{"en":"Site notes"},"version":"` + version + `","released":"` + released + `","product":"notes",
-		"hooks":["bundles"],"targets":["wordpress"],"kinds":["site"]}`)}, sign)
+		"hooks":["bundles","languages"],"targets":["wordpress"],"kinds":["site"]}`)}, sign)
 }
 
 func addFile(t *testing.T, s *Set, base string, contents map[string][]byte, sign ed25519.PrivateKey) string {
@@ -138,6 +138,10 @@ func TestPackAddsItsPluginAndSeesNothingElse(t *testing.T) {
 	want := "<?php // Acme Ltd for wordpress, contract 1, BUNDLES\n// files false, folder false, network false, environment 0\n"
 	if got := string(b.Files["site-notes/site-notes.php"]); got != want {
 		t.Errorf("got %q", got)
+	}
+	inside, issues := s.Languages(context.Background(), "wordpress", ports.Source{Kind: project.KindSite, Design: &design.Document{}})
+	if len(issues) != 0 || len(inside) != 1 || !strings.Contains(string(inside[0].Files["site-notes/site-notes.php"]), "LANGUAGES") {
+		t.Errorf("asked about languages it answers %+v, %v", inside, issues)
 	}
 	for _, other := range []struct {
 		target string

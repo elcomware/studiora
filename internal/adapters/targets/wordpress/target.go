@@ -185,7 +185,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback",
 						Message: "Monthly and yearly prices remain editable native Table rows. The theme adds visitor billing choices when both uniquely labelled rows survive editing; otherwise both remain visible."})
 				}
-				if n.Type == design.NodeLanguageSwitcher {
+				if n.Type == design.NodeLanguageSwitcher && !src.LanguagesInside {
 					out = append(out, design.Issue{Path: np, Message: "The language-switcher renders on the live site once Polylang has linked published translations."})
 				}
 				if n.Type == design.NodeContactForm {
