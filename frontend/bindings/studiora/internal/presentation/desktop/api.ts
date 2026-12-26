@@ -67,7 +67,7 @@ export function AddOnRequest(): $CancellablePromise<string> {
 }
 
 /**
- * AddOns describes the licence and the add-ons on this computer.
+ * AddOns describes the licences and the add-ons on this computer.
  */
 export function AddOns(): $CancellablePromise<activation$0.State> {
     return $Call.ByID(2433714775);
@@ -271,17 +271,17 @@ export function Recent(): $CancellablePromise<ports$0.RecentEntry[] | null> {
 }
 
 /**
- * RefreshAddOns asks for a renewed licence and new versions.
+ * RefreshAddOns asks for renewed licences and new versions.
  */
 export function RefreshAddOns(): $CancellablePromise<activation$0.State> {
     return $Call.ByID(2806022796);
 }
 
 /**
- * RemoveAddOnLicence takes the licence off this computer.
+ * RemoveAddOnLicence takes one licence off this computer.
  */
-export function RemoveAddOnLicence(): $CancellablePromise<activation$0.State> {
-    return $Call.ByID(3598140345);
+export function RemoveAddOnLicence(id: string): $CancellablePromise<activation$0.State> {
+    return $Call.ByID(3598140345, id);
 }
 
 /**

@@ -121,7 +121,7 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 	store := &fsstore.Store{}
 	clock := systemClock{}
 	packs := &addons.Set{Dir: envOr("STUDIORA_ADDONS_DIR", filepath.Join(p.Config, "addons")),
-		Licence:  envOr("STUDIORA_LICENCE_FILE", filepath.Join(p.Config, "licence.json")),
+		Licences: envOr("STUDIORA_LICENCES_DIR", filepath.Join(p.Config, "licences")),
 		Computer: filepath.Join(p.Config, "computer"), Keys: trustedKeys()}
 	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock, AddOns: packs,
 		Library: filepath.Join(p.Config, "library")}

@@ -23,9 +23,9 @@ func TestComputerCodeIsMadeOnceAndKept(t *testing.T) {
 	}
 }
 
-func licenceFor(t *testing.T, computer, until string) []byte {
+func licenceFor(t *testing.T, id, product, computer, until string) []byte {
 	t.Helper()
-	data, err := addon.SignLicence(addon.Licence{V: 1, Products: []string{"notes"}, UpdatesUntil: until, Computers: []string{computer}}, licenceKey)
+	data, err := addon.SignLicence(addon.Licence{V: 1, ID: id, Products: []string{product}, UpdatesUntil: until, Computers: []string{computer}}, licenceKey)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,7 +39,7 @@ func TestAddedFilesAreUsedAtOnce(t *testing.T) {
 	pack, _ := os.ReadFile(file)
 
 	dir := t.TempDir()
-	s := &Set{Dir: filepath.Join(dir, "addons"), Licence: filepath.Join(dir, "licence.json"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
+	s := &Set{Dir: filepath.Join(dir, "addons"), Licences: filepath.Join(dir, "licences"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
 	t.Cleanup(func() { s.Close(context.Background()) })
 	computer, _ := s.ComputerCode()
 
@@ -49,48 +49,82 @@ func TestAddedFilesAreUsedAtOnce(t *testing.T) {
 	if got := s.Installed(); len(got.Packs) != 0 || len(got.Problems) != 1 || !errors.Is(got.Problems[0].Err, ports.ErrNoLicence) {
 		t.Fatalf("without a licence: %+v", got)
 	}
-	if _, err := s.SaveLicence(licenceFor(t, computer, "2026-12-25")); err != nil {
+	if _, err := s.SaveLicence(licenceFor(t, "lic_1", "notes", computer, "2026-12-25"), &ports.LicencePlace{Key: "k", Install: "1"}); err != nil {
 		t.Fatal(err)
 	}
 	if bundles, issues := ask(s, "Acme", "wordpress", project.KindSite); len(bundles) != 1 || len(issues) != 0 {
 		t.Fatalf("%d bundles, %v", len(bundles), issues)
 	}
-	if err := s.SavePlace(ports.LicencePlace{Key: "k", Install: "1"}); err != nil {
+	// The same licence from a file keeps its key.
+	if _, err := s.SaveLicence(licenceFor(t, "lic_1", "notes", computer, "2027-12-25"), nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.RemoveLicence(); err != nil {
+	if place, ok := s.Place("lic_1"); !ok || place.Key != "k" {
+		t.Fatal("the key is lost", place)
+	}
+	if err := s.RemoveLicence("lic_1"); err != nil {
 		t.Fatal(err)
 	}
 	if bundles, _ := ask(s, "Acme", "wordpress", project.KindSite); len(bundles) != 0 {
 		t.Fatal("the pack still runs without its licence")
 	}
-	if _, ok := s.Place(); ok {
+	if _, ok := s.Place("lic_1"); ok {
 		t.Fatal("the place on the key is still there")
 	}
 }
 
 func TestWrongFilesChangeNothing(t *testing.T) {
 	s := newSet(t)
-	before, _ := os.ReadFile(s.Licence)
+	kept := s.licenceFile("lic_1", licenceExt)
+	before, _ := os.ReadFile(kept)
 	write(t, s.Computer, []byte("0123456789abcdef0123456789abcdef"))
 	foreign, _ := os.ReadFile(addPack(t, newSet(t), "1.0.0", "2026-12-25", licenceKey))
 	strange, _ := os.ReadFile(addPack(t, newSet(t), "..", "2026-12-25", packKey))
 
-	_, other := s.SaveLicence(licenceFor(t, "another", "2026-12-25"))
-	_, unsigned := s.SaveLicence([]byte(`{"payload":"e30=","signature":""}`))
+	_, other := s.SaveLicence(licenceFor(t, "lic_1", "notes", "another", "2026-12-25"), nil)
+	_, unsigned := s.SaveLicence([]byte(`{"payload":"e30=","signature":""}`), nil)
+	_, outside := s.SaveLicence(licenceFor(t, "../lic", "notes", "0123456789abcdef0123456789abcdef", "2026-12-25"), nil)
 	_, text := s.SavePack([]byte("not a pack"))
 	_, signature := s.SavePack(foreign)
 	_, name := s.SavePack(strange)
 	for _, test := range []struct{ got, want error }{
-		{other, addon.ErrComputer}, {unsigned, addon.ErrSignature}, {text, addon.ErrDamaged}, {signature, addon.ErrSignature}, {name, addon.ErrDamaged},
+		{other, addon.ErrComputer}, {unsigned, addon.ErrSignature}, {outside, addon.ErrDamaged}, {text, addon.ErrDamaged}, {signature, addon.ErrSignature}, {name, addon.ErrDamaged},
 	} {
 		if !errors.Is(test.got, test.want) {
 			t.Errorf("got %v, want %v", test.got, test.want)
 		}
 	}
-	after, _ := os.ReadFile(s.Licence)
+	after, _ := os.ReadFile(kept)
 	packs, _ := os.ReadDir(s.Dir)
-	if string(after) != string(before) || len(packs) != 0 {
+	licences, _ := os.ReadDir(s.Licences)
+	if string(after) != string(before) || len(packs) != 0 || len(licences) != 1 {
 		t.Fatalf("something was saved: %v", packs)
+	}
+}
+
+// A plan and an add-on bought alone work side by side.
+func TestSeveralLicencesWorkTogether(t *testing.T) {
+	s := newSet(t)
+	computer := "0123456789abcdef0123456789abcdef"
+	write(t, s.Computer, []byte(computer))
+	addPack(t, s, "1.0.0", "2026-12-25", packKey)
+	for id, product := range map[string]string{"lic_1": "other", "lic_2": "notes"} {
+		if _, err := s.SaveLicence(licenceFor(t, id, product, computer, "2026-12-25"), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got := s.Installed(); len(got.Licences) != 2 || len(got.Packs) != 1 || len(got.Problems) != 0 {
+		t.Fatalf("%+v", got)
+	}
+	write(t, s.licenceFile("lic_3", licenceExt), []byte("{}"))
+	if err := s.RemoveLicence("lic_1"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Installed(); len(got.Licences) != 1 || len(got.Packs) != 1 || len(got.Problems) != 1 {
+		t.Fatalf("a broken licence stops the good one: %+v", got)
+	}
+	_ = s.RemoveLicence("lic_2")
+	if got := s.Installed(); len(got.Packs) != 0 {
+		t.Fatalf("%+v", got)
 	}
 }

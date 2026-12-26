@@ -50,17 +50,20 @@ var code = sync.OnceValues(func() ([]byte, error) {
 func newSet(t *testing.T) *Set {
 	t.Helper()
 	dir := t.TempDir()
-	s := &Set{Dir: filepath.Join(dir, "add-ons [1]"), Licence: filepath.Join(dir, "licence.json"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
+	s := &Set{Dir: filepath.Join(dir, "add-ons [1]"), Licences: filepath.Join(dir, "licences"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
 	t.Cleanup(func() { s.Close(context.Background()) })
 	if err := os.Mkdir(s.Dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	write(t, s.Computer, []byte("c_1\n"))
-	licence, err := addon.SignLicence(addon.Licence{V: 1, Products: []string{"notes"}, UpdatesUntil: "2026-12-25", Computers: []string{"c_1"}}, licenceKey)
+	licence, err := addon.SignLicence(addon.Licence{V: 1, ID: "lic_1", Products: []string{"notes"}, UpdatesUntil: "2026-12-25", Computers: []string{"c_1"}}, licenceKey)
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, s.Licence, licence)
+	if err := os.Mkdir(s.Licences, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	write(t, s.licenceFile("lic_1", licenceExt), licence)
 	return s
 }
 
@@ -181,7 +184,7 @@ func TestOnlyCoveredSignedPacksLoad(t *testing.T) {
 		}, 0},
 		"no licence": {func(t *testing.T, s *Set) {
 			addPack(t, s, "1.0.0", "2026-12-25", packKey)
-			_ = os.Remove(s.Licence)
+			_ = os.Remove(s.licenceFile("lic_1", licenceExt))
 		}, 0},
 		"another computer": {func(t *testing.T, s *Set) {
 			addPack(t, s, "1.0.0", "2026-12-25", packKey)
@@ -252,7 +255,7 @@ func TestStarterPackJoinsTheGallery(t *testing.T) {
 	if _, err := catalog.Picture("sample", false); err == nil {
 		t.Error("a missing picture is no error")
 	}
-	if err := s.RemoveLicence(); err != nil {
+	if err := s.RemoveLicence("lic_1"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := catalog.Open("sample"); err == nil || len(catalog.List()) != usual {

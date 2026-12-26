@@ -19,6 +19,28 @@ export interface LeftOut {
 }
 
 /**
+ * Licence is one purchase in use on this computer.
+ */
+export interface Licence {
+    "id": string;
+
+    /**
+     * KeyEnd is the last four characters of the key, "" without one.
+     */
+    "keyEnd": string;
+
+    /**
+     * UpdatesUntil is the last release day covered, YYYY-MM-DD.
+     */
+    "updatesUntil": string;
+
+    /**
+     * AddOns are the ids of the packs in use that it covers.
+     */
+    "addOns": string[] | null;
+}
+
+/**
  * State is everything the Add-ons screen shows.
  */
 export interface State {
@@ -27,22 +49,12 @@ export interface State {
      */
     "available": boolean;
     "online": boolean;
-    "active": boolean;
 
     /**
      * Page is the address a request file is taken to, "" when there is none.
      */
     "page": string;
-
-    /**
-     * UpdatesUntil is the last release day covered, YYYY-MM-DD.
-     */
-    "updatesUntil": string;
-
-    /**
-     * KeyEnd is the last four characters of the key, "" without one.
-     */
-    "keyEnd": string;
+    "licences": Licence[] | null;
     "addOns": AddOn[] | null;
     "leftOut": LeftOut[] | null;
 

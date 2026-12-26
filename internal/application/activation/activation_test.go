@@ -1,6 +1,7 @@
 package activation
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -14,70 +15,77 @@ import (
 	"studiora/internal/ports"
 )
 
-// store keeps everything in memory. A licence is its updatesUntil date and a
-// pack its version.
+// store keeps everything in memory. A licence file is its id and a pack its
+// version.
 type store struct {
-	licence string
-	issued  string
-	packs   map[string]string // id to version
-	place   *ports.LicencePlace
+	licences map[string]*ports.LicencePlace // by id
+	issued   string
+	packs    map[string]string // id to version
 }
 
 func (s *store) ComputerCode() (string, error) { return "computer", nil }
-func (s *store) SaveLicence(data []byte) (addon.Licence, error) {
+func (s *store) SaveLicence(data []byte, place *ports.LicencePlace) (addon.Licence, error) {
 	if string(data) == `{"bad"}` {
 		return addon.Licence{}, addon.ErrSignature
 	}
-	s.licence = string(data)
+	s.licences[string(data)] = place
 	return addon.Licence{}, nil
 }
-func (s *store) RemoveLicence() error { s.licence, s.place = "", nil; return nil }
+func (s *store) RemoveLicence(id string) error { delete(s.licences, id); return nil }
 func (s *store) SavePack(data []byte) (addon.Manifest, error) {
 	s.packs["notes"] = string(data)
 	return addon.Manifest{}, nil
 }
-func (s *store) Place() (ports.LicencePlace, bool) {
-	if s.place == nil {
+func (s *store) Place(id string) (ports.LicencePlace, bool) {
+	if s.licences[id] == nil {
 		return ports.LicencePlace{}, false
 	}
-	return *s.place, true
+	return *s.licences[id], true
 }
-func (s *store) SavePlace(p ports.LicencePlace) error { s.place = &p; return nil }
 func (s *store) Installed() (out ports.InstalledAddOns) {
-	if s.licence != "" {
-		out.Licence = &addon.Licence{UpdatesUntil: s.licence, Issued: s.issued}
+	for _, id := range slices.Sorted(maps.Keys(s.licences)) {
+		out.Licences = append(out.Licences, addon.Licence{ID: id, Products: []string{"notes"}, UpdatesUntil: "2027-12-25", Issued: s.issued})
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.packs)) {
-		out.Packs = append(out.Packs, addon.Manifest{ID: id, Version: s.packs[id]})
+		out.Packs = append(out.Packs, addon.Manifest{ID: id, Version: s.packs[id], Product: "notes", Released: released[s.packs[id]]})
 	}
 	return out
 }
 
-// shop answers with err, or with what it has.
+var released = map[string]string{"1.0.0": "2026-01-01", "1.9.0": "2026-05-01", "1.10.0": "2026-06-01"}
+
+// shop answers with err, or with what it has. A key's licence has the key as
+// its id, unless licence says otherwise.
 type shop struct {
 	err, packErr error
 	licence      string
+	withdrawn    string // a key
 	asked        []string
 }
 
+func (s *shop) file(key string) []byte { return []byte(cmp.Or(s.licence, key)) }
+
 func (s *shop) Activate(_ context.Context, key, _ string) (string, []byte, error) {
 	s.asked = append(s.asked, "activate "+key)
-	return "place of " + key, []byte(s.licence), s.err
+	return "place of " + key, s.file(key), s.err
 }
 func (s *shop) Refresh(_ context.Context, p ports.LicencePlace, _ string) ([]byte, error) {
 	s.asked = append(s.asked, "refresh "+p.Key)
-	return []byte(s.licence), s.err
+	if p.Key == s.withdrawn {
+		return nil, ports.LicenceWithdrawn
+	}
+	return s.file(p.Key), s.err
 }
 func (s *shop) Deactivate(_ context.Context, p ports.LicencePlace, _ string) error {
 	s.asked = append(s.asked, "free "+p.Install)
 	return s.err
 }
 func (s *shop) Packs(context.Context, []byte) ([]ports.OfferedPack, error) {
-	offer := func(version, released string) ports.OfferedPack {
+	offer := func(version string) ports.OfferedPack {
 		sum := sha256.Sum256([]byte(version))
-		return ports.OfferedPack{ID: "notes", Version: version, Released: released, File: version, SHA256: hex.EncodeToString(sum[:])}
+		return ports.OfferedPack{ID: "notes", Version: version, Released: released[version], File: version, SHA256: hex.EncodeToString(sum[:])}
 	}
-	return []ports.OfferedPack{offer("1.0.0", "2026-01-01"), offer("1.10.0", "2026-06-01"), offer("1.9.0", "2026-05-01")}, nil
+	return []ports.OfferedPack{offer("1.0.0"), offer("1.10.0"), offer("1.9.0")}, nil
 }
 func (s *shop) Pack(_ context.Context, _ []byte, file string) ([]byte, error) {
 	s.asked = append(s.asked, "pack "+file)
@@ -89,7 +97,7 @@ type clock string
 func (c clock) Now() time.Time { t, _ := time.Parse(time.DateOnly, string(c)); return t }
 
 func newService() (*Service, *store, *shop) {
-	st, sh := &store{packs: map[string]string{}}, &shop{licence: "2027-12-25"}
+	st, sh := &store{licences: map[string]*ports.LicencePlace{}, packs: map[string]string{}}, &shop{}
 	return &Service{Store: st, Shop: sh, Trusted: true, Clock: clock("2026-12-26")}, st, sh
 }
 
@@ -101,20 +109,42 @@ func want(t *testing.T, got, expected []string) {
 }
 
 func TestAKeyBringsTheLicenceAndTheNewestPacks(t *testing.T) {
-	s, st, sh := newService()
+	s, _, sh := newService()
 	state := s.Activate(context.Background(), "  key-1234 \n")
-	if state.Problem != "" || !state.Active || state.KeyEnd != "1234" || len(state.AddOns) != 1 || state.AddOns[0].Version != "1.10.0" {
+	if state.Problem != "" || len(state.Licences) != 1 || state.Licences[0].KeyEnd != "1234" || !slices.Equal(state.Licences[0].AddOns, []string{"notes"}) || len(state.AddOns) != 1 || state.AddOns[0].Version != "1.10.0" {
 		t.Fatalf("%+v", state)
 	}
 	// The same key again is a refresh and takes no second place, and packs
 	// that are here already are not fetched again.
 	s.Activate(context.Background(), "key-1234")
 	want(t, sh.asked, []string{"activate key-1234", "pack 1.10.0", "refresh key-1234"})
-	// Another key gives the first one its place back.
-	s.Activate(context.Background(), "key-5678")
-	want(t, sh.asked[3:], []string{"activate key-5678", "free place of key-1234"})
-	if st.place.Key != "key-5678" {
-		t.Fatal(st.place)
+}
+
+func TestEachKeyStandsByItself(t *testing.T) {
+	ctx := context.Background()
+	s, st, sh := newService()
+	s.Activate(ctx, "key-1234")
+	if state := s.Activate(ctx, "key-5678"); state.Problem != "" || len(state.Licences) != 2 {
+		t.Fatalf("%+v", state)
+	}
+	want(t, sh.asked[2:], []string{"activate key-5678"})
+	// A withdrawn licence goes, and the other one still gets its news.
+	sh.withdrawn, sh.asked = "key-1234", nil
+	if state := s.Refresh(ctx); state.Problem != "withdrawn" || len(state.Licences) != 1 || state.Licences[0].ID != "key-5678" {
+		t.Fatalf("%+v", state)
+	}
+	want(t, sh.asked, []string{"refresh key-1234", "refresh key-5678"})
+	// A licence from a file has no place to refresh or free.
+	st.licences["file"], sh.asked = nil, nil
+	if state := s.Remove(ctx, "file"); state.Problem != "" || len(state.Licences) != 1 || len(sh.asked) != 0 {
+		t.Fatalf("%+v, %v", state, sh.asked)
+	}
+	if state := s.Remove(ctx, "key-5678"); len(state.Licences) != 0 {
+		t.Fatalf("%+v", state)
+	}
+	want(t, sh.asked, []string{"free place of key-5678"})
+	if state := s.Refresh(ctx); state.Problem != ProblemNoLicence {
+		t.Fatalf("%+v", state)
 	}
 }
 
@@ -131,15 +161,15 @@ func TestWhatGoesWrongIsSaidAndLosesNothing(t *testing.T) {
 		"refresh offline":     {down, func(s *Service) State { return s.Refresh(ctx) }, ProblemOffline, true},
 		"refresh refused":     {ports.LicenceRefusal("no_place"), func(s *Service) State { return s.Refresh(ctx) }, "no_place", true},
 		"refunded":            {ports.LicenceWithdrawn, func(s *Service) State { return s.Refresh(ctx) }, "withdrawn", false},
-		"remove offline":      {down, func(s *Service) State { return s.Remove(ctx) }, ProblemOffline, true},
-		"remove a lost place": {ports.LicenceRefusal("no_place"), func(s *Service) State { return s.Remove(ctx) }, "", false},
-		"remove":              {nil, func(s *Service) State { return s.Remove(ctx) }, "", false},
+		"remove offline":      {down, func(s *Service) State { return s.Remove(ctx, "key-1234") }, ProblemOffline, true},
+		"remove a lost place": {ports.LicenceRefusal("no_place"), func(s *Service) State { return s.Remove(ctx, "key-1234") }, "", false},
+		"remove":              {nil, func(s *Service) State { return s.Remove(ctx, "key-1234") }, "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, _, sh := newService()
 			s.Activate(ctx, "key-1234")
 			sh.err = test.err
-			if state := test.do(s); state.Problem != test.problem || state.Active != test.active || (state.KeyEnd != "") != test.active {
+			if state := test.do(s); state.Problem != test.problem || (len(state.Licences) == 1 && state.Licences[0].KeyEnd == "1234") != test.active || len(state.Licences) > 1 {
 				t.Fatalf("%+v", state)
 			}
 		})
@@ -149,7 +179,7 @@ func TestWhatGoesWrongIsSaidAndLosesNothing(t *testing.T) {
 func TestAFailedDownloadKeepsTheLicence(t *testing.T) {
 	s, _, sh := newService()
 	sh.packErr = errors.New("cut off")
-	if state := s.Activate(context.Background(), "key-1234"); state.Problem != ProblemPacks || !state.Active {
+	if state := s.Activate(context.Background(), "key-1234"); state.Problem != ProblemPacks || len(state.Licences) != 1 {
 		t.Fatalf("%+v", state)
 	}
 	sh.packErr = nil
@@ -161,7 +191,7 @@ func TestAFailedDownloadKeepsTheLicence(t *testing.T) {
 func TestAnUnreadableLicenceGivesItsPlaceBack(t *testing.T) {
 	s, _, sh := newService()
 	sh.licence = `{"bad"}`
-	if state := s.Activate(context.Background(), "key-1234"); state.Problem != ProblemSignature || state.Active {
+	if state := s.Activate(context.Background(), "key-1234"); state.Problem != ProblemSignature || len(state.Licences) != 0 {
 		t.Fatalf("%+v", state)
 	}
 	want(t, sh.asked, []string{"activate key-1234", "free place of key-1234"})
@@ -184,11 +214,11 @@ func TestABuildThatTrustsNoKeyDoesNothing(t *testing.T) {
 	s.Trusted = false
 	s.RefreshWhenOld(context.Background())
 	for _, state := range []State{s.State(), s.Activate(context.Background(), "key-1234"), s.AddFile([]byte("{}")), s.AddFile([]byte("PK"))} {
-		if state.Available || state.Online || state.Active {
+		if state.Available || state.Online || len(state.Licences) > 0 {
 			t.Fatalf("%+v", state)
 		}
 	}
-	if len(sh.asked) > 0 || st.licence != "" || len(st.packs) > 0 {
+	if len(sh.asked) > 0 || len(st.licences) > 0 || len(st.packs) > 0 {
 		t.Fatal("something was asked or saved")
 	}
 }

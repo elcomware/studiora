@@ -16,7 +16,7 @@ const base64 = (file: File) => new Promise<string>((resolve, reject) => {
   reader.readAsDataURL(file);
 });
 
-// Paid add-ons: the licence key, what is in use, and the way for a computer
+// Paid add-ons: the licence keys, what is in use, and the way for a computer
 // without internet. Only builds that accept add-ons offer this screen.
 export default function AddOnsDialog(props: { state: AddOnsState; onState: (state: AddOnsState) => void; onClose: () => void }) {
   const { state } = props;
@@ -50,13 +50,14 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
 
   const activate = () => run(async () => {
     const next = await Desktop.ActivateAddOns(key);
-    if (next.active) setKey("");
+    // With packs_failed the key is in use all the same.
+    if (!next.problem || next.problem === "packs_failed") setKey("");
     return finish(next, t("activated"));
   });
   const refresh = () => run(async () => finish(await Desktop.RefreshAddOns(), t("upToDate")));
-  const remove = async () => {
+  const remove = async (licence: string) => {
     if (await askConfirm(t("removeAsk"), { ok: t("remove"), danger: true })) {
-      await run(async () => finish(await Desktop.RemoveAddOnLicence(), t("removed")));
+      await run(async () => finish(await Desktop.RemoveAddOnLicence(licence), t("removed")));
     }
   };
   const addFiles = (chosen: File[]) => run(async () => {
@@ -87,32 +88,41 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
   });
 
   const [inUse, leftOut] = [state.addOns ?? [], state.leftOut ?? []];
-  const until = state.updatesUntil >= "9999" ? t("always") : state.updatesUntil && date.format(new Date(`${state.updatesUntil}T12:00:00`));
+  const licences = state.licences ?? [];
+  const until = (day: string) => day >= "9999" ? t("always") : date.format(new Date(`${day}T12:00:00`));
+  const covered = (ids: string[] | null) => inUse.filter((item) => ids?.includes(item.id)).map((item) => item.name?.[locale] ?? item.name?.en ?? item.id);
   return (
     <ToolDialog title={locale === "fr" ? "Extensions" : "Add-ons"} hint={t("hint")} icon="star" size="compact"
-      focusId={!state.active && state.online ? `${id}-key` : undefined} closeDisabled={busy} done onClose={() => { if (!busy) props.onClose(); }}>
+      focusId={!licences.length && state.online ? `${id}-key` : undefined} closeDisabled={busy} done onClose={() => { if (!busy) props.onClose(); }}>
       <div className="settings-groups" aria-busy={busy}>
-        {!state.active && state.online && <form className="settings-group" onSubmit={(event) => { event.preventDefault(); void activate(); }}>
+        {state.online && <form className="settings-group" onSubmit={(event) => { event.preventDefault(); void activate(); }}>
           <div className="settings-row addons-key">
-            <label htmlFor={`${id}-key`}>{t("key")}</label>
+            <label htmlFor={`${id}-key`}>{t(licences.length ? "otherKey" : "key")}</label>
             <input id={`${id}-key`} value={key} autoComplete="off" spellCheck={false} disabled={busy}
               aria-describedby={`${id}-key-help`} onChange={(event) => setKey(event.target.value)} />
             <button type="submit" className="primary" disabled={busy || !key.trim()}>{busy ? t("working") : t("activate")}</button>
             <small id={`${id}-key-help`} className="muted">{t("keyHelp")}</small>
           </div>
         </form>}
-        {state.active && <fieldset>
+        {licences.length > 0 && <fieldset>
           <legend>{t("licence")}</legend>
-          <div className="settings-group">
-            <div className="settings-row"><span>{state.keyEnd ? t("keyEnding", { end: state.keyEnd }) : t("fromFile")}</span></div>
-            <div className="settings-row"><span>{t("updates")}</span><strong>{until}</strong><small className="muted">{t("updatesHelp")}</small></div>
-            <div className="settings-row addons-actions">
-              {state.online && state.keyEnd && <button type="button" disabled={busy} onClick={() => void refresh()}>{busy ? t("working") : t("refresh")}</button>}
-              <button type="button" className="danger" disabled={busy} onClick={() => void remove()}>{t("remove")}</button>
-            </div>
-          </div>
+          <ul className="settings-group addons-list">
+            {licences.map((licence) => {
+              const name = licence.keyEnd ? t("keyEnding", { end: licence.keyEnd }) : t("fromFile");
+              const names = covered(licence.addOns);
+              return <li className="settings-row" key={licence.id}>
+                <strong>{name}</strong>
+                <button type="button" className="danger" disabled={busy} aria-label={`${t("remove")}: ${name}`} onClick={() => void remove(licence.id)}>{t("remove")}</button>
+                {names.length > 0 && <small>{t("covers", { names: names.join(", ") })}</small>}
+                <small className="muted">{t("updates")} {until(licence.updatesUntil)}</small>
+              </li>;
+            })}
+          </ul>
+          <p className="muted small">{t("updatesHelp")}</p>
+          {state.online && licences.some((licence) => licence.keyEnd) &&
+            <button type="button" disabled={busy} onClick={() => void refresh()}>{busy ? t("working") : t("refresh")}</button>}
         </fieldset>}
-        {(state.active || inUse.length > 0) && <fieldset>
+        {(licences.length > 0 || inUse.length > 0) && <fieldset>
           <legend>{t("installed")}</legend>
           {inUse.length ? <ul className="settings-group addons-list">
             {inUse.map((item) => <li className="settings-row" key={item.id}><span>{item.name?.[locale] ?? item.name?.en}</span><span className="muted">{item.version}</span></li>)}

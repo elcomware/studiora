@@ -14,7 +14,7 @@ import (
 
 // ---- Add-ons ------------------------------------------------------------------
 
-// AddOns describes the licence and the add-ons on this computer.
+// AddOns describes the licences and the add-ons on this computer.
 func (a *API) AddOns() activation.State { return a.Activation.State() }
 
 // ActivateAddOns uses a licence key on this computer.
@@ -22,12 +22,12 @@ func (a *API) ActivateAddOns(ctx context.Context, key string) activation.State {
 	return a.Activation.Activate(ctx, key)
 }
 
-// RefreshAddOns asks for a renewed licence and new versions.
+// RefreshAddOns asks for renewed licences and new versions.
 func (a *API) RefreshAddOns(ctx context.Context) activation.State { return a.Activation.Refresh(ctx) }
 
-// RemoveAddOnLicence takes the licence off this computer.
-func (a *API) RemoveAddOnLicence(ctx context.Context) activation.State {
-	return a.Activation.Remove(ctx)
+// RemoveAddOnLicence takes one licence off this computer.
+func (a *API) RemoveAddOnLicence(ctx context.Context, id string) activation.State {
+	return a.Activation.Remove(ctx, id)
 }
 
 // AddAddOnFile takes a licence or an add-on brought here as a file.

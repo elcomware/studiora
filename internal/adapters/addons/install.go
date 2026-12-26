@@ -38,8 +38,20 @@ func (s *Set) ComputerCode() (string, error) {
 	return code, replaceFile(s.Computer, []byte(code+"\n"))
 }
 
+// A licence is kept as <id>.licence.json, and its place on a key beside it as
+// <id>.key.json.
+const (
+	licenceExt = ".licence.json"
+	placeExt   = ".key.json"
+)
+
+// licenceID is the form of licence ids, which name files here.
+var licenceID = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,63}$`)
+
+func (s *Set) licenceFile(id, ext string) string { return filepath.Join(s.Licences, id+ext) }
+
 // SaveLicence implements ports.AddOnStore.
-func (s *Set) SaveLicence(data []byte) (addon.Licence, error) {
+func (s *Set) SaveLicence(data []byte, place *ports.LicencePlace) (addon.Licence, error) {
 	computer, err := s.ComputerCode()
 	if err != nil {
 		return addon.Licence{}, err
@@ -48,14 +60,32 @@ func (s *Set) SaveLicence(data []byte) (addon.Licence, error) {
 	if err != nil {
 		return addon.Licence{}, err
 	}
-	return licence, s.change(func() error { return replaceFile(s.Licence, data) })
+	if !licenceID.MatchString(licence.ID) {
+		return addon.Licence{}, fmt.Errorf("%w: licence %q", addon.ErrDamaged, licence.ID)
+	}
+	return licence, s.change(func() error {
+		// The place goes first: a licence without it could never be given back.
+		if place != nil {
+			key, err := json.Marshal(place)
+			if err == nil {
+				err = replaceFile(s.licenceFile(licence.ID, placeExt), key)
+			}
+			if err != nil {
+				return err
+			}
+		}
+		return replaceFile(s.licenceFile(licence.ID, licenceExt), data)
+	})
 }
 
 // RemoveLicence implements ports.AddOnStore. The packs stay, unused.
-func (s *Set) RemoveLicence() error {
+func (s *Set) RemoveLicence(id string) error {
+	if !licenceID.MatchString(id) {
+		return ports.ErrNoLicence
+	}
 	return s.change(func() error {
-		for _, file := range []string{s.Licence, s.place()} {
-			if err := os.Remove(file); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		for _, ext := range []string{licenceExt, placeExt} {
+			if err := os.Remove(s.licenceFile(id, ext)); err != nil && !errors.Is(err, fs.ErrNotExist) {
 				return err
 			}
 		}
@@ -63,8 +93,8 @@ func (s *Set) RemoveLicence() error {
 	})
 }
 
-// SavePack implements ports.AddOnStore. A pack the licence does not cover is
-// kept too: a renewed licence may.
+// SavePack implements ports.AddOnStore. A pack no licence covers is kept
+// too: a renewed or added licence may.
 func (s *Set) SavePack(data []byte) (addon.Manifest, error) {
 	files, _, err := openPack(data)
 	if err != nil {
@@ -94,25 +124,17 @@ func (s *Set) change(write func() error) error {
 	return nil
 }
 
-func (s *Set) place() string { return filepath.Join(filepath.Dir(s.Computer), "activation.json") }
-
 // Place implements ports.AddOnStore.
-func (s *Set) Place() (ports.LicencePlace, bool) {
+func (s *Set) Place(licence string) (ports.LicencePlace, bool) {
 	var place ports.LicencePlace
-	data, err := os.ReadFile(s.place())
+	if !licenceID.MatchString(licence) {
+		return place, false
+	}
+	data, err := os.ReadFile(s.licenceFile(licence, placeExt))
 	if err != nil || json.Unmarshal(data, &place) != nil {
 		return ports.LicencePlace{}, false
 	}
 	return place, place.Key != "" && place.Install != ""
-}
-
-// SavePlace implements ports.AddOnStore.
-func (s *Set) SavePlace(place ports.LicencePlace) error {
-	data, err := json.Marshal(place)
-	if err != nil {
-		return err
-	}
-	return replaceFile(s.place(), data)
 }
 
 // replaceFile writes a file only its owner can read, whole or not at all.
