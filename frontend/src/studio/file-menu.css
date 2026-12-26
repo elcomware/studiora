@@ -99,7 +99,7 @@ dialog.file-backstage {
 .file-card dl + p { margin-block-start: 14px; padding-block-start: 14px; border-block-start: 1px solid var(--line); font-size: 12.5px; }
 .file-card code { background: var(--field); }
 
-.file-targets li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; padding-block: 9px; border-block-start: 1px solid var(--line); }
+.file-targets li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding-block: 9px; border-block-start: 1px solid var(--line); }
 .file-targets strong { font-weight: 600; }
 .file-targets li:not([data-usable]) strong { color: var(--muted); font-weight: 400; }
 .file-targets small { flex: 1; color: var(--muted); font-size: 12.5px; text-align: end; }

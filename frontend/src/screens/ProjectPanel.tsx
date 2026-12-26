@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Desktop, errorMessage, type StarterInfo, type Workspace } from "../api";
+import { CmsLogo } from "../studio/CmsLogo";
 import { SettingHelp } from "../studio/SettingHelp";
 import { ProjectCover } from "./ProjectCover";
 import { starterCopy } from "./starterCopy";
@@ -65,12 +66,13 @@ export default function ProjectPanel(props: { dir: string; onForget: () => void;
           <dd>{m.kind ? text(`project.kind.${m.kind}`) : "—"}</dd>
           <dt>{text("project.homeCMS")}</dt>
           <dd>
-            {home?.name ?? m.target}
-            {pins && <span className="muted"> · {pins}</span>}
+            <span className="cms-name"><CmsLogo id={m.target} size={22} />{home?.name ?? m.target}</span>
+            {pins && <small className="muted project-pins">{pins}</small>}
           </dd>
           <dt>{text("project.otherCMS")}</dt>
           <dd>
-            {others.length ? others.map((t) => t.name).join(", ") : <span className="muted">{text("project.onlyHome")}</span>}
+            {others.length ? <span className="project-cms">{others.map((t) =>
+              <span className="cms-name" key={t.id}><CmsLogo id={t.id} size={22} />{t.name}</span>)}</span> : <span className="muted">{text("project.onlyHome")}</span>}
           </dd>
           <dt>{text("project.slug")}</dt>
           <dd>{m.slug}</dd>
