@@ -1,6 +1,7 @@
 package wordpress
 
 import (
+	_ "embed"
 	"strings"
 
 	"studiora/internal/adapters/targets/stylecss"
@@ -109,6 +110,8 @@ var megaSelectors = stylecss.MegaSelectors{
 	Content:     ".wp-block-navigation-item__content",
 	Title:       ".wp-block-navigation-item__label",
 	Description: ".wp-block-navigation-item__description",
+	WithIcon:    `[class*="studiora-menu-icon-"] > .wp-block-navigation-item__content`,
+	Icon:        "::before",
 }
 
 // menuPanelCSS adds the rules for the menu content a design really uses.
@@ -120,11 +123,19 @@ func menuPanelCSS(d *design.Document) string {
 	if d.UsesMenuSections() {
 		css += megaSelectors.Panel + " " + megaSelectors.Content + " { padding: 0; }\n" +
 			stylecss.MegaSectionsCSS(megaSelectors) +
+			megaSelectors.Panel + " > ." + stylecss.MegaFeature + " .wp-block-navigation-item__label { display: block; margin: .75rem .75rem 0; font-weight: 700; }\n" +
 			megaSelectors.Panel + "::after { grid-column: auto !important; aspect-ratio: 4 / 3 !important; }\n" +
 			"@media (min-width: 600px) {\n  :root " + megaBarList + " > .has-child." + stylecss.MegaSections + " > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container { inset-inline: max(1rem, calc((100% - var(--wp--style--global--wide-size, 1200px)) / 2)); padding: 1.5rem; }\n}\n"
 	}
 	if d.PlacesPanelsUnderHeader() {
+		css += styleOpts.MenuEdgeCSS(d)
 		css += "@media (min-width: 600px) {\n" + stylecss.MegaPlaceCSS(megaBarList+" > .has-child", " > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container", "var(--wp--style--global--wide-size, 1200px)") + "}\n"
+	}
+	if usesNode(d, opensMenuDialog) {
+		css += menuDialogCSS
+		if foldsMenus(d) {
+			css += megaDialogCSS
+		}
 	}
 	if d.DimsBehindPanels() {
 		css += "@media (min-width: 600px) {\n" + stylecss.MegaDimCSS(megaSelectors) + "}\n"
@@ -135,7 +146,43 @@ func menuPanelCSS(d *design.Document) string {
 	return css
 }
 
+func opensMenuDialog(n design.Node) bool {
+	return n.Type == design.NodeMenu && !n.ResourceMenu() && n.Prop("overlay") != "never"
+}
+
+// foldsMenus reports a phone dialog whose Mega sections fold.
+func foldsMenus(d *design.Document) bool {
+	return usesNode(d, func(n design.Node) bool { return opensMenuDialog(n) && n.Prop("submenu") == "mega" })
+}
+
+const menuScript = "studiora-menu.js"
+
+//go:embed studiora-menu.js
+var menuJS []byte
+
 const (
+	menuDialog = ":root .wp-block-navigation__responsive-container.is-menu-open"
+	menuRows   = menuDialog + " .wp-block-navigation__container"
+	// Core takes the dialog's padding from the theme's root padding, which
+	// these themes do not have, and leaves its links loose on the page.
+	menuDialogCSS = menuDialog + ` { padding: 1rem 1.25rem 2rem; }
+` + menuDialog + ` .wp-block-navigation__responsive-container-content { align-items: stretch; padding-block-start: 3.5rem; }
+` + menuRows + ` { align-items: stretch; gap: 0; inline-size: 100%; }
+` + menuRows + ` > .wp-block-navigation-item { align-items: stretch; border-block-end: 1px solid color-mix(in srgb, currentColor 18%, transparent); }
+` + menuRows + ` > .wp-block-navigation-item > .wp-block-navigation-item__content { padding-block: .8rem; }
+` + menuRows + `:not(.studiora-mega-menu) .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container { align-items: stretch; gap: .9rem; padding: .25rem 0 1rem 1rem; }
+` + menuDialog + ` .wp-block-navigation__responsive-container-close { padding: .5rem; }
+`
+	// Core opens every submenu in the dialog and hides their buttons. The
+	// theme's script folds them again; without it everything stays open.
+	megaRows      = menuDialog + " .wp-block-navigation__container.studiora-mega-menu > .has-child"
+	megaDialogCSS = megaRows + ` { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+` + megaRows + `:is(.studiora-folds *) > .wp-block-navigation__submenu-icon { display: grid; place-items: center; inline-size: 3rem; block-size: 3rem; margin: 0; }
+` + megaRows + ` > .wp-block-navigation__submenu-icon > svg { inline-size: .8rem; block-size: .8rem; margin: 0; }
+` + megaRows + ` > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container { grid-column: 1 / -1; align-items: stretch; gap: 1.5rem; padding: .5rem 0 1.5rem; }
+.is-menu-open .` + stylecss.MegaFeature + ` > .wp-block-navigation-item__content { inline-size: 100%; }
+` + megaRows + `:is(.studiora-folds *):not(.is-unfolded) > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container { display: none; }
+`
 	// A copy of a link to a page that counts as current in another section.
 	menuElsewhereClass = "studiora-menu-elsewhere"
 	menuTabletClass    = "studiora-menu-tablet"

@@ -36,6 +36,9 @@ func TestLocalizedHTMLPathsAndReciprocalLinks(t *testing.T) {
 	src := ports.Source{Design: d}
 	out := compile(t, src)
 	home := string(out.Files["site/index.html"])
+	src.Design.Schema = design.AuthoringControlsSchemaVersion
+	src.Design.Parts[0].Nodes[len(d.Parts[0].Nodes)-1].Props["languageNames"] = "code"
+	codes := string(compile(t, src).Files["site/index.html"])
 	fr := string(out.Files["site/fr-ca/index.html"])
 	about := string(out.Files["site/fr-ca/a-propos/index.html"])
 	ar := string(out.Files["site/ar/index.html"])
@@ -51,6 +54,9 @@ func TestLocalizedHTMLPathsAndReciprocalLinks(t *testing.T) {
 		{fr, `aria-label="Site languages"`},
 		{fr, `lang="fr-CA" aria-current="page"`},
 		{fr, "Français &amp; canadien"},
+		{home, `aria-current="page" dir="auto">English</a>`},
+		{codes, `class="studiora-language-switcher is-codes"`},
+		{codes, `lang="fr-CA" aria-label="Français &amp; canadien" dir="auto">FR-CA</a>`},
 		{about, `href="../../fr-ca/"`},
 		{ar, `<html lang="ar" dir="rtl">`},
 		{ar, `aria-label="Site languages"`},

@@ -104,21 +104,24 @@ func (r *renderer) languageSwitcher(n design.Node, attrs, style string) {
 	if label == "" {
 		label = "Language versions"
 	}
-	r.w(`<nav%s%s aria-label="%s"><ul>`, classAttr("studiora-language-switcher", style), attrs, esc(label))
+	codes := ""
+	if n.Prop("languageNames") == "code" {
+		codes = "is-codes"
+	}
+	r.w(`<nav%s%s aria-label="%s"><ul>`, classAttr("studiora-language-switcher", codes, style), attrs, esc(label))
 	for _, p := range options {
 		lang := r.doc.PageLanguage(p)
-		name := lang
-		for _, l := range r.doc.Site.Locales {
-			if strings.EqualFold(l.Tag, lang) {
-				name = l.Label
-				break
-			}
+		name := r.doc.LanguageName(lang)
+		// A code stays readable to those who hear the page: its name is the link's.
+		text, named := name, ""
+		if codes != "" {
+			text, named = strings.ToUpper(lang), ` aria-label="`+esc(name)+`"`
 		}
 		current := ""
 		if p.ID == r.pageCur.ID {
 			current = ` aria-current="page"`
 		}
-		r.w(`<li><a href="%s" lang="%s"%s dir="auto">%s</a></li>`, esc(r.exactPageHref(p)), esc(lang), current, esc(name))
+		r.w(`<li><a href="%s" lang="%s"%s%s dir="auto">%s</a></li>`, esc(r.exactPageHref(p)), esc(lang), current, named, esc(text))
 	}
 	r.w("</ul></nav>")
 }

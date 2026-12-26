@@ -203,6 +203,8 @@ var megaSelectors = stylecss.MegaSelectors{
 	Content:     ":is(a, .studiora-mega-title)",
 	Title:       ".studiora-mega-title",
 	Description: ".menu-item-description",
+	WithIcon:    " > a:has(> .menu-item-icon)",
+	Icon:        " > .menu-item-icon",
 }
 
 // menuPanelCSS adds the rules for the menu content a design really uses.
@@ -214,7 +216,7 @@ func menuPanelCSS(d *design.Document) string {
 	if d.UsesMenuSections() {
 		css += stylecss.MegaSectionsCSS(megaSelectors) +
 			megaSelectors.Panel + " { padding: 1.5rem; }\n" +
-			".menu .studiora-mega-caption { display: block; margin-block-start: .5rem; }\n"
+			".menu .studiora-mega-caption { display: block; margin: .75rem .75rem 0; font-weight: 700; }\n"
 	}
 	if d.MarksActiveMenuItems() {
 		// On the canvas a panel opens right under its item, so leave room for the
@@ -224,7 +226,7 @@ func menuPanelCSS(d *design.Document) string {
 			".menu-active-line:not(.is-vertical) .menu-bar > ul > li:not(.has-studiora-mega):has(> ul) { padding-block-end: .4rem; margin-block-end: -.4rem; }\n"
 	}
 	if d.PlacesPanelsUnderHeader() {
-		css += stylecss.MegaPlaceCSS(".menu-bar > ul > .has-studiora-mega", " .studiora-mega-panel.studiora-mega-panel.studiora-mega-panel", "var(--wide-width)")
+		css += styleOptions(false).MenuEdgeCSS(d) + stylecss.MegaPlaceCSS(".menu-bar > ul > .has-studiora-mega", " .studiora-mega-panel.studiora-mega-panel.studiora-mega-panel", "var(--wide-width)")
 	}
 	if d.DimsBehindPanels() {
 		css += stylecss.MegaDimCSS(megaSelectors)

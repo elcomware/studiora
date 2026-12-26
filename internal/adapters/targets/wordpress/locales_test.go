@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 )
@@ -55,6 +56,29 @@ func TestPortableLocalePlanPreservesIdentitiesAndDrafts(t *testing.T) {
 	src.ProjectID = "different-project"
 	if localeIdentity(src, "accueil") == french.Identity {
 		t.Fatal("page identity must be isolated across projects")
+	}
+}
+
+// The switcher keeps its own look and can show codes instead of names.
+func TestLanguageSwitcherLookAndCodes(t *testing.T) {
+	src := liveSource(t, project.KindSite, false)
+	n := design.Node{Type: design.NodeLanguageSwitcher, Props: map[string]string{"languageNames": "code", "fontSize": "0.75rem"}}
+	src.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français"}}}
+	src.Design.Schema = design.AuthoringControlsSchemaVersion
+	src.Design.Parts[0].Nodes = append(src.Design.Parts[0].Nodes, n)
+	out, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	class := stylecss.Class(n)
+	if header := string(out[0].Files["acme/parts/header.html"]); class == "" || !strings.Contains(header, `[studiora_language_switcher names="code" class="`+class+`"]`) {
+		t.Errorf("switcher lost its look or its codes: %s", header)
+	}
+	if css := string(out[0].Files["acme/theme.json"]); !strings.Contains(css, "."+class) || !strings.Contains(css, ".studiora-language-switcher.is-codes") {
+		t.Error("the theme has no rules for the switcher")
+	}
+	if wxr := string(out[1].Files["acme-content/content.xml"]); !strings.Contains(wxr, "English") {
+		t.Error("the main language has no name")
 	}
 }
 

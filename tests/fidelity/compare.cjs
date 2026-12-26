@@ -48,12 +48,7 @@ const containers = new Set(["body", "content width", "content child width", "gro
 
 // A difference here has to identify the exact before/after values and scope.
 // Navigation links are compared in the active menu on each target.
-const knownDifferences = [
-  {
-    component: "browser chrome", key: "admin toolbar visible", canvas: false, wordpress: true,
-    reason: "Playground starts with administrator auto-login, so WordPress displays its editing toolbar above the site.",
-  },
-];
+const knownDifferences = [];
 
 function sample(elements, { properties, text = true, measureWidth = false }) {
   return elements.map(element => {

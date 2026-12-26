@@ -27,6 +27,10 @@ define( 'STUDIORA_CONTRACT', 2 );
 require_once STUDIORA_DIR . 'includes/class-studiora-rest.php';
 require_once STUDIORA_DIR . 'includes/class-studiora-content.php';
 
+// Show the site as its visitors will see it. WordPress's toolbar would push
+// the page down; Studio has its own button for the dashboard.
+add_filter( 'show_admin_bar', '__return_false' );
+
 add_action(
 	'plugins_loaded',
 	static function () {

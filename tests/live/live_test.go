@@ -123,6 +123,9 @@ func TestLivePreview(t *testing.T) {
 	if !strings.Contains(home, "Live Check") || !strings.Contains(home, "wp-block-navigation") {
 		failWithLog(t, sum.Dir, "front page does not show the compiled theme", home)
 	}
+	if strings.Contains(home, `id="wpadminbar"`) {
+		t.Fatal("WordPress's toolbar covers the site in the live preview")
+	}
 	t.Logf("live site %s renders the compiled theme", site.URL)
 
 	w, err := ss.Load(ctx, sum.Dir)

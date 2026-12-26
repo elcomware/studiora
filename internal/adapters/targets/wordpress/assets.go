@@ -194,6 +194,7 @@ type themeFeatures struct {
 	VisitorList    bool
 	CardFilter     bool
 	Tabs           bool
+	FoldedMenus    bool // sections of a phone menu open one at a time
 	Choice         bool
 	Backgrounds    bool // studiora-background.php, chosen group backgrounds
 	PricingBilling bool
@@ -207,7 +208,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.PageLanguages || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.PageLanguages || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.FoldedMenus || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -219,7 +220,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.Tabs || f.Choice {
+	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.Tabs || f.FoldedMenus || f.Choice {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
@@ -241,6 +242,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		}
 		if f.Tabs {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-tabs', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, tabs.Script, version)
+		}
+		if f.FoldedMenus {
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-menu', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, menuScript, version)
 		}
 		if f.PricingBilling {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-pricing-billing', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, pricingBillingStyle, version)

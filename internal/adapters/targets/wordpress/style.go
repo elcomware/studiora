@@ -204,6 +204,10 @@ func customCSS(d *design.Document) string {
 		b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
 .studiora-language-switcher a[aria-current="page"] { font-weight: 700; text-decoration: none; }
+.studiora-language-switcher.is-codes ul { gap: 0; flex-wrap: nowrap; }
+.studiora-language-switcher.is-codes a { text-decoration: none; }
+.studiora-language-switcher.is-codes a:not([aria-current]) { opacity: .75; }
+.studiora-language-switcher.is-codes a:not([aria-current]):is(:hover, :focus-visible) { opacity: 1; text-decoration: underline; }
 `)
 	}
 	if t.ScrollToTop {
