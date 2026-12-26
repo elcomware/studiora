@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { ModalWindowBar } from "../WindowBar";
 import brandLogo from "../assets/studiora-logo.png";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
@@ -124,6 +125,7 @@ export function FileMenu(props: {
         close.current();
       }}
     >
+      <ModalWindowBar />
       <div className="file-menu-body">
         <div className="file-backstage-sidebar">
           <button ref={back} type="button" className="file-backstage-back" onClick={() => close.current()}>

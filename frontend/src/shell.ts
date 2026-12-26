@@ -4,12 +4,12 @@
 // take turns in it (ADR 0010).
 import { Desktop } from "./api";
 
-export type Shell = { browser: boolean };
+export type Shell = { browser: boolean; windowBar: boolean };
 
 let cached: Promise<Shell> | null = null;
 
 export function shell(): Promise<Shell> {
-  cached ??= Desktop.Shell().then((s) => ({ browser: !!s?.browser }), (error) => {
+  cached ??= Desktop.Shell().then((s) => ({ browser: !!s?.browser, windowBar: !!s?.windowBar }), (error) => {
     cached = null;
     throw error;
   });
