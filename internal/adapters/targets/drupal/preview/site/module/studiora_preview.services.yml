@@ -1,0 +1,9 @@
+services:
+  studiora_preview.sync:
+    class: Drupal\studiora_preview\Sync
+    arguments: ['@service_container']
+  studiora_preview.requests:
+    class: Drupal\studiora_preview\Requests
+    arguments: ['@studiora_preview.sync', '@current_user']
+    tags:
+      - { name: event_subscriber }

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"studiora/internal/adapters/fsstore"
 	"studiora/internal/application/projects"
 	"studiora/internal/domain/project"
 )
@@ -94,16 +95,7 @@ func TestDrupalExportsThemeAndContentWithoutChangingProjectCMS(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer svc.Shutdown()
-	for _, info := range svc.API.Targets() {
-		if info.ID == "drupal" {
-			t.Fatal("Drupal was offered as a project home before it has a live preview")
-		}
-	}
-	req := projects.CreateRequest{Kind: project.KindSite, Name: "Drupal transfer", Target: "drupal", StarterID: "simple", ParentDir: root}
-	if _, err := svc.API.Create(ctx, req); err == nil || !strings.Contains(err.Error(), "export target only") {
-		t.Fatalf("expected explicit export-only guard, got %v", err)
-	}
-	req.Target = "wordpress"
+	req := projects.CreateRequest{Kind: project.KindSite, Name: "Drupal transfer", Target: "wordpress", StarterID: "simple", ParentDir: root}
 	sum, err := svc.API.Create(ctx, req)
 	if err != nil {
 		t.Fatal(err)
@@ -127,6 +119,39 @@ func TestDrupalExportsThemeAndContentWithoutChangingProjectCMS(t *testing.T) {
 	_ = info.Close()
 	if current, err := svc.API.LoadWorkspace(ctx, sum.Dir); err != nil || current.Manifest.Target != "wordpress" {
 		t.Fatalf("Drupal export must not change the home CMS: %v", err)
+	}
+}
+
+func TestDrupalIsAProjectHomeWithALivePreview(t *testing.T) {
+	root := t.TempDir()
+	ctx := context.Background()
+	svc, err := Build(Paths{Config: filepath.Join(root, "cfg"), Cache: filepath.Join(root, "cache")}, nopUI{}, nopUI{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Shutdown()
+	offered := false
+	for _, info := range svc.API.Targets() {
+		offered = offered || info.ID == "drupal" && info.Live
+	}
+	if _, ok := svc.Targets.Runtime("drupal"); !offered || !ok {
+		t.Fatalf("offered with a live preview: %v, runtime: %v", offered, ok)
+	}
+	for _, starter := range svc.API.Starters() {
+		if !starter.Serves(project.KindSite, "drupal") {
+			continue
+		}
+		sum, err := svc.API.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Home " + starter.Name, Target: "drupal", StarterID: starter.ID, ParentDir: root})
+		if err != nil {
+			t.Fatalf("%s: %v", starter.ID, err)
+		}
+		m, err := (&fsstore.Store{}).Load(ctx, sum.Dir)
+		if err != nil || m.Target != "drupal" || m.Pins["drupal"] == "" || m.Pins["php"] == "" {
+			t.Fatalf("%s: made %+v (%v)", starter.ID, m, err)
+		}
+		if product, err := svc.API.ExportAs(ctx, sum.Dir, "drupal"); err != nil || len(product.Artifacts) != 2 {
+			t.Fatalf("%s: exported %+v (%v)", starter.ID, product, err)
+		}
 	}
 }
 
