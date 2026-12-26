@@ -26,9 +26,9 @@ test("one page holds, shows and exports its words in two languages", async ({ pa
   const settings = page.getByRole("dialog", { name: "Website settings" });
   await settings.getByLabel("Language tag").fill("fr");
   await expect(settings.getByLabel("Visitor-facing language name")).toHaveValue("Français");
-  await expect(settings.getByLabel("Where its words are", { exact: true })).toHaveValue("page");
   await settings.getByRole("button", { name: "Add language", exact: true }).click();
-  await expect(settings.getByLabel("Where its words are", { exact: true })).toBeDisabled();
+  await expect(settings.getByLabel("Français (fr)")).toBeVisible();
+  await expect(settings.getByLabel("Language tag")).toHaveCount(0);
   await settings.getByRole("button", { name: "Close", exact: true }).click();
 
   const bar = page.getByRole("group", { name: "Page language" });

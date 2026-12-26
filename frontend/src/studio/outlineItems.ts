@@ -27,6 +27,10 @@ export interface OutlineItem {
   status?: "draft" | "publish";
   /** Language tags. A shared header has those of every page that shows it. */
   languages: string[];
+  /** For a page that holds another page's words in a language, that page. */
+  versionOf?: string;
+  /** The languages such pages hold for this one. */
+  apart?: string[];
 }
 
 export const isPageItem = (item: OutlineItem) => item.kind === "page" || item.kind === "shop";
@@ -42,12 +46,17 @@ export function outlineItems(doc: Doc): OutlineItem[] {
     for (const ref of templateRefs.get(template ?? "") ?? [])
       partLanguages.set(ref, (partLanguages.get(ref) ?? new Set()).add(language));
   };
+  const apart = new Map<string, string[]>();
+  for (const page of doc.pages ?? []) if (page.translationOf)
+    apart.set(page.translationOf, [...(apart.get(page.translationOf) ?? []), alternateLanguage(doc, page) || primary]);
+  const known = new Set((doc.pages ?? []).filter((page) => !page.translationOf).map(({ id }) => id));
   const pages = (doc.pages ?? []).map((page): OutlineItem => {
     const language = alternateLanguage(doc, page) || primary;
     const languages = [language, ...languagesOn(doc, page).map(({ tag }) => tag)];
     for (const tag of languages) shows(templateFor(doc, page)?.id, tag);
     return { key: page.id, id: page.id, kind: shop.has(page.id) ? "shop" : "page", title: page.title, slug: page.slug,
-      home: page.home, status: page.status, languages };
+      home: page.home, status: page.status, languages, ...(apart.has(page.id) && { apart: apart.get(page.id) }),
+      ...(page.translationOf && known.has(page.translationOf) && { versionOf: page.translationOf }) };
   });
   // Posts in every language share these layouts, so no language claims them.
   const articles = (["archive", "single"] as const).flatMap((id): OutlineItem[] => {
@@ -63,6 +72,17 @@ export function outlineItems(doc: Doc): OutlineItem[] {
   return [...pages, ...articles, ...byKind("header"), ...byKind("footer"), ...byKind("area")];
 }
 
+/** One row for a page and its versions in other languages. Only a language
+ * filter lists the versions, in place of their page. */
+export function outlineRows(items: OutlineItem[], { kind, language, matches }: {
+  kind: "" | OutlineKind; language: string; matches: (item: OutlineItem) => boolean;
+}): OutlineItem[] {
+  // A page is also found by the name it has in another language.
+  const found = new Set(language ? [] : items.flatMap((item) => item.versionOf && matches(item) ? [item.versionOf] : []));
+  return items.filter((item) => (!kind || item.kind === kind) && (language || !item.versionOf) &&
+    matchesLanguage(item, language) && (matches(item) || found.has(item.key)));
+}
+
 /** A row without a language belongs to the whole site, so it always matches. */
 export const matchesLanguage = (item: OutlineItem, language: string) =>
   !language || !item.languages.length || item.languages.includes(language);
@@ -71,7 +91,7 @@ export function sameOutlineItems(before: OutlineItem[], after: OutlineItem[]): b
   return before === after || before.length === after.length && before.every((a, index) => {
     const b = after[index];
     return a.key === b.key && a.kind === b.kind && a.title === b.title && a.slug === b.slug && a.home === b.home &&
-      a.status === b.status && a.languages.join() === b.languages.join();
+      a.status === b.status && a.languages.join() === b.languages.join() && a.versionOf === b.versionOf && a.apart?.join() === b.apart?.join();
   });
 }
 

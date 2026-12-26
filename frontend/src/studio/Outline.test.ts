@@ -103,6 +103,25 @@ it("names the type and language of every page, article layout and shared part", 
   for (const words of ["Home page", "Shop page", "Single article", "Français", "English"]) expect(markup).toContain(words);
 });
 
+it("shows a page and its versions in other languages as one row", () => {
+  const pages = [home, basket, accueil];
+  const shown = (filter: Partial<typeof noOutlineFilter>, list = pages) =>
+    [...renderPages(list, { kind: "page", ...filter }, site).matchAll(/data-outline-page="([^"]+)"/g)].map((match) => match[1]);
+  expect(shown({})).toEqual(["home"]);
+  expect(renderPages(pages, { kind: "page" }, site)).toContain("Pages (1)");
+  expect(renderPages(pages, { kind: "page" }, site)).toContain("<bdi>English, Français</bdi>");
+  // Its name in the other language finds it, and a filter opens the version itself.
+  expect(shown({ query: "accueil" })).toEqual(["home"]);
+  expect(shown({ language: "fr" })).toEqual(["home-fr"]);
+  expect(shown({ language: "en" })).toEqual(["home"]);
+  // The row stays marked while a version is open, and a version without its page keeps a row.
+  const open = renderToStaticMarkup(h(PageOutline, { items: outlineItems({ pages, ...site } as Doc), languages: outlineLanguages({ pages, ...site } as Doc, "en"),
+    activeKey: "home-fr", filter: noOutlineFilter, onFilter: noop, onOpen: noop, onAdd: noop }));
+  expect(open).toMatch(/aria-current="page"[^>]*data-outline-page="home"/);
+  expect(shown({}, [basket, accueil])).toEqual(["home-fr"]);
+  expect(sameOutlineItems(outlineItems({ pages, ...site } as Doc), outlineItems({ pages: [home, basket, { ...accueil, translationOf: undefined }], ...site } as Doc))).toBe(false);
+});
+
 it("filters by type and language, and ignores a filter that no longer exists", () => {
   const pages = [home, basket, accueil];
   const shown = (filter: Partial<typeof noOutlineFilter>, options = site) =>
@@ -110,6 +129,6 @@ it("filters by type and language, and ignores a filter that no longer exists", (
   expect(shown({ kind: "shop" })).toEqual(["basket"]);
   expect(shown({ language: "fr" })).toEqual(["home-fr", "template:single", "part:header-fr", "part:footer"]);
   expect(shown({ kind: "header", language: "en" })).toEqual(["part:header"]);
-  expect(shown({ kind: "article", language: "de" }, {})).toHaveLength(3);
+  expect(shown({ kind: "article", language: "de" }, {})).toEqual(["home", "basket"]);
   expect(renderPages(pages, { kind: "shop", language: "fr" }, site)).toContain("Clear filters");
 });

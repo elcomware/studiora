@@ -1332,23 +1332,26 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await page.locator('[data-command="menu-language-switcher"]').click();
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.locator(".editor-outline-pages").getByRole("button", { name: "Add page", exact: true }).click();
-  await ask.getByRole("textbox").fill("Accueil");
+  await ask.getByRole("textbox").fill("Prices");
   await ask.getByRole("button", { name: "Add page" }).click();
   await ribbon.getByRole("tab", { name: "Pages", exact: true }).click();
   await page.locator('[data-command="page-settings"]').click();
-  await tool.getByLabel("Page language").selectOption("fr");
-  await tool.getByLabel("Translation of").selectOption("home");
+  await expect(tool.getByLabel("Page language")).toHaveCount(0);
+  await tool.getByRole("group", { name: "Français" }).getByLabel("Title").fill("Tarifs");
+  await tool.getByLabel("Status").selectOption("publish");
   await expect(page.getByText("All changes saved")).toBeVisible();
+  await closeTool();
+  await page.getByRole("group", { name: "Page language" }).getByRole("button", { name: /^Français/ }).click();
   await expect(canvas.locator("html")).toHaveAttribute("lang", "fr");
   const alternate = canvas.getByRole("navigation", { name: "Language versions" });
   await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("aria-current", "page");
   await expect(alternate.getByRole("link", { name: "English", exact: true })).toBeVisible();
-  await tool.getByLabel("Status").selectOption("publish");
+  await page.getByRole("switch", { name: "Visitors see it" }).check();
   await expect(page.getByText("All changes saved")).toBeVisible();
-  await closeTool();
+  await page.getByRole("group", { name: "Page language" }).getByRole("button", { name: "English" }).click();
   await outline.getByRole("button", { name: /^Home/ }).click();
   await expect(canvas.locator("html")).toHaveAttribute("lang", "en");
-  await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("href", "accueil/");
+  await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("href", "home-fr/");
   await expect(page.getByRole("tab", { name: "General" })).toBeVisible();
 
   // Device widths resize the canvas.
@@ -1397,7 +1400,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   // --- Back to the project list, in the same window. An edit made just
   // before leaving is saved first.
   await canvas.getByRole("heading", { name: "Fresh bread, every morning" }).click();
-  await text.fill("Fresh bread, every morning");
+  await inspector.locator("#f-text").fill("Fresh bread, every morning");
   await page.getByRole("button", { name: "← Projects" }).click();
   await expect(page.getByRole("heading", { name: "E2E Bakery" })).toBeVisible();
   await expect(page).not.toHaveURL(/studio=/);

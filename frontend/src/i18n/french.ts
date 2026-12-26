@@ -1161,7 +1161,7 @@ export const french: Record<Message, string> = {
   "websiteSettings.code": "Code",
   "panel.language": "Langue",
   "panel.contentLanguages": "Langues du contenu du site",
-  "panel.contentLanguagesHelp": "Ajoutez les langues des pages que vous rédigez. La comparaison des exports indique si la destination gère les traductions directement ou nécessite une extension.",
+  "panel.contentLanguagesHelp": "Chaque page contient ses textes dans toutes ces langues. La comparaison des exports indique si la destination gère les traductions directement ou nécessite une extension.",
   "panel.languageTag": "Code de langue",
   "panel.languageLabel": "Nom de la langue affiché aux visiteurs",
   "panel.languageTagUnavailable": "Ce code de langue ou son adresse est déjà utilisé.",

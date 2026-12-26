@@ -26,7 +26,9 @@ written in several languages, seen while designing and in previews.
 6. Separate page versions stay, and win over translations for their page.
    They fit pages that must differ by more than their words. Their links to
    a page that holds the language itself lead to it in that language, as do
-   those of layouts, parts and menus only they show.
+   those of layouts, parts and menus only they show. The editor no longer
+   makes them for a new language: it keeps them for older projects, shows a
+   page and its versions as one row, and leads to joining them.
 7. An add-on can bring a plugin that shows the languages on the website
    itself. Then the pages stay whole: a target compiles only the original
    words, and still knows nothing about translations. Without the add-on the

@@ -914,6 +914,7 @@ shop's coupon in it. The app holds no price, plan or coupon.
 | 2026-12-25 | Additive: `data-studiora-text` canvas markers; optional `title` in live content format 1; `meta.name` is the site title on every target. Schemas unchanged. |
 | 2026-12-25 | Design schema 29 (protected): `translations` on nodes, pages and menu items; `onPage` and `hidden` on `site.locales` entries. Additive: `language` in the canvas request and on pages in live content format 1 (`tag`, `name`, `direction`, `group`, `home`); page meta `_studiora_page_group` and `_studiora_page_language_name` in the WordPress import. |
 | 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
+| 2026-12-26 | Additive: an add-on screen may receive `start: "join"`, when the person came to join separate page versions.
 | 2026-12-26 | Additive: a separate page version links to the same language of pages that hold it themselves (`EachLanguage`); add-on screens receive `pages`, and are offered on pages with separate versions too. No schema change. |
 | 2026-12-26 | Design schema 30 (protected): `languages` on the sections of a page. WordPress classes `studiora-only`, `studiora-in-<tag>`. |
 | 2026-12-26 | Additive to schema 28: style property `maxFontSize`. |

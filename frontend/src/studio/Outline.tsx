@@ -1,7 +1,7 @@
 import { memo, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon, type IconName } from "./icons";
-import { matchesLanguage, outlineKindLook, outlineKinds, sameOutlineItems, type OutlineItem, type OutlineKind, type OutlineLanguage } from "./outlineItems";
+import { outlineKindLook, outlineKinds, outlineRows, sameOutlineItems, type OutlineItem, type OutlineKind, type OutlineLanguage } from "./outlineItems";
 import "./editor-panels.css";
 import "./outline.css";
 
@@ -51,7 +51,7 @@ export const noOutlineFilter: OutlineFilter = { query: "", kind: "", language: "
 const PAGE_ROW_HEIGHT = 42;
 const PAGE_OVERSCAN = 4;
 
-export const PageOutline = memo(function PageOutline({ items, languages, activeKey, filter, onFilter, onOpen, onAdd }: {
+export const PageOutline = memo(function PageOutline({ items, languages, activeKey: openKey, filter, onFilter, onOpen, onAdd }: {
   items: OutlineItem[];
   /** The site's languages, its own first. */
   languages: OutlineLanguage[];
@@ -66,17 +66,18 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
   const query = normalizeOutlineSearch(filter.query);
   // A type or language that left the site must not keep hiding rows.
   const kinds = useMemo(() => outlineKinds.flatMap((kind) => {
-    const count = items.filter((item) => item.kind === kind).length;
+    const count = items.filter((item) => item.kind === kind && !item.versionOf).length;
     return count ? [{ kind, count }] : [];
   }), [items]);
   const kind = kinds.some((option) => option.kind === filter.kind) ? filter.kind : "";
   const multilingual = languages.length > 1;
   const language = multilingual && languages.some(({ tag }) => tag === filter.language) ? filter.language : "";
   const names = useMemo(() => new Map(languages.map(({ tag, label }) => [tag, label])), [languages]);
-  const matches = useMemo(() => items.filter((item) =>
-    (!kind || item.kind === kind) && matchesLanguage(item, language) &&
-    (!query || normalizeOutlineSearch(item.slug === undefined ? item.title : `${item.title} / ${item.slug}`).includes(query))),
+  const matches = useMemo(() => outlineRows(items, { kind, language, matches: (item) =>
+    !query || normalizeOutlineSearch(item.slug === undefined ? item.title : `${item.title} / ${item.slug}`).includes(query) }),
   [items, kind, language, query]);
+  // The row of a page stands for its versions too.
+  const activeKey = language ? openKey : items.find((item) => item.key === openKey)?.versionOf ?? openKey;
   const windowed = matches.length > 80;
   const scroller = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
@@ -182,7 +183,8 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
             const look = outlineKindLook[item.kind];
             const type = text(item.home ? "studio.kindHome" : item.kind !== "article" ? look.one :
               item.id === "archive" ? "studio.kindArticleList" : "studio.kindArticleSingle");
-            const spoken = item.languages.map((tag) => names.get(tag) ?? tag).join(", ");
+            const tags = [...item.languages, ...(language ? [] : item.apart ?? [])];
+            const spoken = tags.map((tag) => names.get(tag) ?? tag).join(", ");
             return <li key={item.key} className="outline-row-card"
               aria-posinset={windowed ? index + 1 : undefined} aria-setsize={windowed ? matches.length : undefined}
               style={windowed ? { insetBlockStart: index * PAGE_ROW_HEIGHT, blockSize: PAGE_ROW_HEIGHT } : undefined}>
@@ -201,7 +203,7 @@ export const PageOutline = memo(function PageOutline({ items, languages, activeK
                 <span>{type}</span>
                 {!!item.slug && !item.home && <span className="outline-page-address"><bdi>/{item.slug}</bdi></span>}
                 {item.status && <span data-state={item.status}>{text(item.status === "draft" ? "studio.outlineDraft" : "studio.outlinePublished")}</span>}
-                {multilingual && spoken && <span className="outline-page-language" data-tag={item.languages.map((tag) => tag.split("-")[0]).join(" ")}><bdi>{spoken}</bdi></span>}
+                {multilingual && spoken && <span className="outline-page-language" data-tag={tags.map((tag) => tag.split("-")[0]).join(" ")}><bdi>{spoken}</bdi></span>}
               </small>
             </li>;
           })}

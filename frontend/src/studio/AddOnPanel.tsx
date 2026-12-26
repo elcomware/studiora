@@ -44,14 +44,16 @@ export type PanelProps = {
   doc: Doc; page: Page; language: string; locale: string;
   edit: (change: (doc: Doc) => Doc) => void;
   open: (page: Page, language: string, word?: Word) => void;
+  /** What the person came for, when they did not just open the screen. */
+  start?: "join";
 };
 
 /** A screen an add-on brings, in the app's own frame. */
-export default function AddOnPanel({ panel, doc, page, language, onChange, onOpen, onClose }: {
-  panel: ExtraPanel; doc: Doc; page: Page; language: string;
+export default function AddOnPanel({ panel, doc, page, language, start, onChange, onOpen, onClose }: {
+  panel: ExtraPanel; doc: Doc; page: Page; language: string; start?: PanelProps["start"];
   onChange: PanelProps["edit"]; onOpen: PanelProps["open"]; onClose: () => void;
 }) {
   const { locale } = useText();
   return <AddOnScreen panel={panel} host={host} icon="title" size="workspace" onClose={onClose}
-    props={{ doc, page, language, locale, edit: onChange, open: onOpen } satisfies PanelProps} />;
+    props={{ doc, page, language, locale, start, edit: onChange, open: onOpen } satisfies PanelProps} />;
 }

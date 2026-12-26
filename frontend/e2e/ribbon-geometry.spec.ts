@@ -82,3 +82,23 @@ test("plugin projects still open their own workspace and export screen", async (
   await page.getByRole("button", { name: "Export as…", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Export as…", exact: true })).toBeVisible();
 });
+
+test("the Components tab stays compact and its shortened buttons keep their whole names", async ({ page }) => {
+  await page.setViewportSize({ width: 1700, height: 900 });
+  await page.goto("/");
+  await createProject(page, "Compact components");
+  await page.getByRole("tab", { name: "Components", exact: true }).click();
+  const paste = page.getByRole("button", { name: "Paste cells from a spreadsheet", exact: true });
+  await expect(paste).toHaveText("Paste cells");
+  await expect(paste).toHaveAttribute("data-ribbon-tip", "Paste cells from a spreadsheet");
+  expect((await page.locator('.ribbon-group[aria-label="Table"]').boundingBox())!.width).toBeLessThan(140);
+  // Every group fits as it is: none folds into a drop-down.
+  await expect(page.locator(".ribbon-groups .ribbon-group-trigger")).toHaveCount(0);
+  // Speech control finds a button by the words on it, so its whole name must hold them.
+  for (const tab of ["Elements", "Components", "View"]) {
+    await page.getByRole("tab", { name: tab, exact: true }).click();
+    const named = await page.locator(".ribbon-groups button[data-command][aria-label]").evaluateAll(buttons =>
+      buttons.map(button => [button.getAttribute("aria-label")!.toLowerCase(), button.textContent!.trim().toLowerCase()]));
+    expect(named.filter(([name, words]) => !name.includes(words)), tab).toEqual([]);
+  }
+});
