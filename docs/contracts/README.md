@@ -774,6 +774,13 @@ The hook `bundles` receives `contract`, `hook`, `target`, `kind`, `live`,
 paths under `root` and contents in base64. Only exports call it so far; the
 live preview does not.
 
+The hook `starters` makes no call and needs no `addon.wasm`. Its designs are
+laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
+`starter.json`, `assets/`, `downloads/`, `cover.webp` (640x360) and
+`cover-large.webp` (1280x720). They join the gallery after the built-in
+starters, which they cannot replace. A project made from one is an ordinary
+project: it opens and exports without the add-on.
+
 The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `/v1/activate` (`key`, `computer`), `/v1/refresh` and `/v1/deactivate` (also
 `install`), `/v1/packs` and `/v1/packs/<file>` (`licence`). The first two

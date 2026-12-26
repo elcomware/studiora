@@ -19,9 +19,17 @@ const StarterPreviewTarget = "html"
 var ErrNoStarterPreview = errors.New("no preview")
 
 // StarterPreviewFile returns one file of a design starter rendered as the
-// canvas would show it (R14 gallery thumbnails). Starters are built in and
-// never change, so each is rendered once.
+// canvas would show it (R14 gallery thumbnails). A built-in
+// starter never changes, so it is rendered once. The gallery picture of an
+// add-on's starter is served beside its pages.
 func (s *Service) StarterPreviewFile(_ context.Context, id, name string) ([]byte, error) {
+	if name == "cover.webp" || name == "cover-large.webp" {
+		data, err := s.Starters.Picture(id, name == "cover-large.webp")
+		if err != nil {
+			return nil, fmt.Errorf("%w: %s", ErrNoStarterPreview, name)
+		}
+		return data, nil
+	}
 	s.previewMu.Lock()
 	files, ok := s.previews[id]
 	s.previewMu.Unlock()
@@ -53,12 +61,14 @@ func (s *Service) StarterPreviewFile(_ context.Context, id, name string) ([]byte
 				files[strings.TrimPrefix(p, b.Root+"/")] = data
 			}
 		}
-		s.previewMu.Lock()
-		if s.previews == nil {
-			s.previews = map[string]map[string][]byte{}
+		if !st.Info.AddOn {
+			s.previewMu.Lock()
+			if s.previews == nil {
+				s.previews = map[string]map[string][]byte{}
+			}
+			s.previews[id] = files
+			s.previewMu.Unlock()
 		}
-		s.previews[id] = files
-		s.previewMu.Unlock()
 	}
 	data, ok := files[name]
 	if !ok {

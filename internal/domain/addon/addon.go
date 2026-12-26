@@ -26,6 +26,10 @@ const Contract = 1
 // HookBundles adds export bundles after a target has compiled.
 const HookBundles = "bundles"
 
+// HookStarters adds the pack's designs/ folder to the starter gallery. It is
+// the only hook that needs no code.
+const HookStarters = "starters"
+
 // AllProducts in a licence covers every pack.
 const AllProducts = "pro"
 

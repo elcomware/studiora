@@ -31,6 +31,8 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [addOns, setAddOns] = useState<AddOnsState | null>(null);
   const [addOnsOpen, setAddOnsOpen] = useState(false);
+  // Add-ons can bring starters, so a change of add-ons lists them again.
+  const packs = (addOns?.addOns ?? []).map((item) => `${item.id} ${item.version}`).join();
   // Without an answer the button stays away; the rest works as before.
   useEffect(() => { void Desktop.AddOns().then(setAddOns, () => undefined); }, []);
   const focusDetailsOnMobile = useRef(false);
@@ -89,13 +91,13 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
       <main className="content">
         {error && <div className="banner error" role="alert">{error}</div>}
         <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
-          {view.kind === "home" && <Welcome
+          {view.kind === "home" && <Welcome key={packs}
             recent={recent}
             onStart={(starter) => setView({ kind: "new", starter })}
             onStarters={() => setView({ kind: "starters" })}
             onResume={onResume}
           />}
-          {view.kind === "starters" && <Starters onStart={(starter) => setView({ kind: "new", starter })} />}
+          {view.kind === "starters" && <Starters key={packs} onStart={(starter) => setView({ kind: "new", starter })} />}
           {view.kind === "new" && <NewProject
             startingStarter={view.starter}
             recent={recent}
