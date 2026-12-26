@@ -1,0 +1,7 @@
+/* Always a white tile: the logos are made for one, and may not be recoloured
+   for a dark theme. */
+.cms-logo { flex: none; display: inline-grid; place-items: center; inline-size: var(--logo); block-size: var(--logo); padding: calc(var(--logo) * .13); border-radius: calc(var(--logo) * .25); background: #fff; color: #3c434f; box-shadow: inset 0 0 0 1px rgb(24 28 36 / .14); vertical-align: middle; }
+.cms-logo > * { display: block; inline-size: 100%; block-size: 100%; min-inline-size: 0; min-block-size: 0; object-fit: contain; }
+.cms-name { display: inline-flex; align-items: center; gap: 7px; }
+.project-cms { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.project-pins { display: block; margin-block-start: 2px; }

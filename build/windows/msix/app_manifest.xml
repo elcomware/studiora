@@ -9,13 +9,13 @@
 
   <Identity
     Name="com.elcomware.studiora"
-    Publisher="CN=Elcomware Inc."
+    Publisher="CN=Elcomware"
     Version="0.1.1.0"
     ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>My Product</DisplayName>
-    <PublisherDisplayName>Elcomware Inc.</PublisherDisplayName>
+    <PublisherDisplayName>Elcomware</PublisherDisplayName>
     <Description>A studiora application</Description>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
