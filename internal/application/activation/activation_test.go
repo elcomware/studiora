@@ -88,7 +88,9 @@ func (s *shop) ShowcasePack(_ context.Context, file string) ([]byte, error) {
 	s.asked = append(s.asked, "pack "+file)
 	return []byte(file), s.packErr
 }
-func (s *shop) Offer(context.Context, [][]byte) (ports.AddOnOffer, error) { return ports.AddOnOffer{}, s.err }
+func (s *shop) Offer(context.Context, [][]byte) (ports.AddOnOffer, error) {
+	return ports.AddOnOffer{}, s.err
+}
 func (s *shop) Deactivate(_ context.Context, p ports.LicencePlace, _ string) error {
 	s.asked = append(s.asked, "free "+p.Install)
 	return s.err
