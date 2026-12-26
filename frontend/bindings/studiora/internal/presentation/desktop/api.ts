@@ -12,6 +12,9 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
+import * as activation$0 from "../../application/activation/models.js";
+// eslint-disable-next-line @typescript-eslint/ban-ts-comment
+// @ts-ignore: Unused imports
 import * as projects$0 from "../../application/projects/models.js";
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore: Unused imports
@@ -28,6 +31,20 @@ import * as ports$0 from "../../ports/models.js";
 import * as $models from "./models.js";
 
 /**
+ * ActivateAddOns uses a licence key on this computer.
+ */
+export function ActivateAddOns(key: string): $CancellablePromise<activation$0.State> {
+    return $Call.ByID(3059461782, key);
+}
+
+/**
+ * AddAddOnFile takes a licence or an add-on brought here as a file.
+ */
+export function AddAddOnFile(data: string | null): $CancellablePromise<activation$0.State> {
+    return $Call.ByID(1681110737, data);
+}
+
+/**
  * AddAsset stores an uploaded image; data arrives base64 encoded, as JSON
  * carries bytes. It returns the stored name, which may differ from name.
  */
@@ -40,6 +57,20 @@ export function AddAsset(dir: string, name: string, data: string | null): $Cance
  */
 export function AddDownloadFile(dir: string, name: string, data: string | null): $CancellablePromise<studio$0.DownloadFile> {
     return $Call.ByID(2347731881, dir, name, data);
+}
+
+/**
+ * AddOnRequest returns that file's text, for a browser to download.
+ */
+export function AddOnRequest(): $CancellablePromise<string> {
+    return $Call.ByID(1833895347);
+}
+
+/**
+ * AddOns describes the licence and the add-ons on this computer.
+ */
+export function AddOns(): $CancellablePromise<activation$0.State> {
+    return $Call.ByID(2433714775);
 }
 
 /**
@@ -240,6 +271,20 @@ export function Recent(): $CancellablePromise<ports$0.RecentEntry[] | null> {
 }
 
 /**
+ * RefreshAddOns asks for a renewed licence and new versions.
+ */
+export function RefreshAddOns(): $CancellablePromise<activation$0.State> {
+    return $Call.ByID(2806022796);
+}
+
+/**
+ * RemoveAddOnLicence takes the licence off this computer.
+ */
+export function RemoveAddOnLicence(): $CancellablePromise<activation$0.State> {
+    return $Call.ByID(3598140345);
+}
+
+/**
  * RemoveAsset deletes an image the design no longer uses.
  */
 export function RemoveAsset(dir: string, name: string): $CancellablePromise<void> {
@@ -259,6 +304,14 @@ export function RemoveFromLibrary(id: string): $CancellablePromise<void> {
  */
 export function RestoreVersion(dir: string, id: string): $CancellablePromise<design$0.Document> {
     return $Call.ByID(4166637102, dir, id);
+}
+
+/**
+ * SaveAddOnRequest writes that file to a folder the user chooses, and returns
+ * its path, or "" when the user cancels. It never replaces a file.
+ */
+export function SaveAddOnRequest(title: string): $CancellablePromise<string> {
+    return $Call.ByID(2678551314, title);
 }
 
 export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePromise<$models.SaveOutcome> {

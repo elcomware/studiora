@@ -38,6 +38,8 @@ type Service struct {
 	Store ports.AddOnStore
 	// Shop is nil in a build that does not know a licence service.
 	Shop ports.LicenceService
+	// Page is where a computer without internet is activated.
+	Page string
 	// Trusted is false in a build that accepts no add-ons at all.
 	Trusted bool
 	Clock   ports.Clock
@@ -64,6 +66,8 @@ type State struct {
 	Available bool `json:"available"`
 	Online    bool `json:"online"`
 	Active    bool `json:"active"`
+	// Page is the address a request file is taken to, "" when there is none.
+	Page string `json:"page"`
 	// UpdatesUntil is the last release day covered, YYYY-MM-DD.
 	UpdatesUntil string `json:"updatesUntil"`
 	// KeyEnd is the last four characters of the key, "" without one.
@@ -82,6 +86,7 @@ func (s *Service) state(err error) State {
 	if !s.Trusted {
 		return out
 	}
+	out.Page = s.Page
 	installed := s.Store.Installed()
 	if l := installed.Licence; l != nil {
 		out.Active, out.UpdatesUntil = true, l.UpdatesUntil

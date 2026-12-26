@@ -42,6 +42,14 @@ test("shows each project as its own saved, styled home page", async ({ page }) =
   }
 });
 
+test("offers no Add-ons screen in a build that accepts no add-ons", async ({ page }) => {
+  const answered = page.waitForResponse(async (response) => response.url().includes("/call/") && (await response.text()).includes('"available":false'));
+  await page.goto("/");
+  await answered;
+  await expect(page.getByRole("button", { name: "Preferences", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add-ons", exact: true })).toHaveCount(0);
+});
+
 test("draws only the project pictures near the view", async ({ page }) => {
   await create(page, "Bounded covers", "Agency");
   const recent = await page.evaluate(() => location.search);
