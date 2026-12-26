@@ -421,6 +421,8 @@ in `site_nodes_test.go`. Plan: `docs/STUDIO-RIBBON.md` (R4, R5, R7).
 **Menu node props:** `orientation` (`horizontal` default, `vertical`),
 `overlay` (when the menu collapses behind a toggle button: `mobile`
 default, `always`, `never`), `submenu` (`hover` default, `click`).
+With `click` the label only opens the submenu. The item's own link is then
+its first entry, unless the submenu already leads to that page.
 
 **Part:** `sticky: true` keeps a header part at the top of the window
 while the page scrolls. It is allowed on header parts only.

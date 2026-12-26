@@ -25,6 +25,20 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
 - Looks were not compared on 11.4 and 12.0, nor in other browsers than
   Chromium. Not tried on a hosting provider or a large site.
 
+## Menus that open on a click (26 December 2026)
+
+- The words of a submenu under a dark header take the page's text colour. On
+  the canvas and in the static export they were as light as their background.
+- With `submenu: click`, one submenu is open at a time, and the label's own
+  page stays reachable inside, now in WordPress too. On the canvas these
+  submenus open on hover, because a click selects there.
+- Submenus start at their item in right-to-left pages.
+- A sticky header with Mega panels under it stays in view in the static export
+  again, and a link to a section stops below a sticky header.
+- Seen in Chromium at 1366, 820 and 390 px, left to right and right to left,
+  in the WordPress live preview and the static export. Drupal, a real phone,
+  Safari and Firefox were not tried.
+
 ## Lighter and more reliable live preview (26 December 2026)
 
 Why and how: [ADR 0026](adr/0026-light-live-preview.md). Measured with a

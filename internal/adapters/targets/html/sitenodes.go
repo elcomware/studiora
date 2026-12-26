@@ -146,12 +146,15 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 		r.menuCurrent = r.doc.MenuCurrentSections(menu.Items)
 	}
 	r.w("<nav%s aria-label=\"%s\"%s>", classAttr(classes...), esc(menu.Name), m)
+	r.menuCount++
 	if overlay != "never" {
+		r.menuGroup = fmt.Sprintf("menu-%d-overlay", r.menuCount)
 		r.w("<details class=\"menu-overlay\"><summary aria-label=\"Menu\">%s</summary>", menuGlyph)
 		r.menuLinks(n, menu, "", click, mega)
 		r.w("</details>")
 	}
 	if overlay != "always" {
+		r.menuGroup = fmt.Sprintf("menu-%d", r.menuCount)
 		r.w("<div class=\"menu-bar\">")
 		r.menuLinks(n, menu, n.Prop("itemGap"), click, mega)
 		r.w("</div>")

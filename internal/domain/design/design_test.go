@@ -158,3 +158,14 @@ func TestIssuePathsMatchPreviewPaths(t *testing.T) {
 		t.Fatalf("issues = %v", err)
 	}
 }
+
+func TestMenuItemKnowsWhetherItsSubmenuLeadsToItsPage(t *testing.T) {
+	contact := MenuItem{Label: "Contact", Page: "contact", Items: []MenuItem{{Label: "Write", Page: "contact", Anchor: "write"}}}
+	if !contact.InSubmenu() {
+		t.Error("a link to a section of the page leads to the page")
+	}
+	contact.Items[0].Page = "write"
+	if contact.InSubmenu() {
+		t.Error("another page is not the item's own")
+	}
+}

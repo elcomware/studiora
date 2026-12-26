@@ -458,7 +458,10 @@ final class Fill implements \ArrayAccess {
     $described = $item['description'] === '' ? '' : 'studiora-menu-described';
     $link = '<a href="' . Html::escape($item['href']) . '"' . $this->current($item['page'], $marks) . '>' . $this->label($item) . self::description($item['description']) . '</a>';
     if ($click && $item['items']) {
-      $out = '<li class="has-submenu"><details><summary>' . Html::escape($item['label']) . '</summary><ul><li' . self::classes($described) . '>' . $link . '</li>';
+      $out = '<li class="has-submenu"><details><summary>' . Html::escape($item['label']) . '</summary><ul>';
+      if (!self::inSubmenu($item)) {
+        $out .= '<li' . self::classes($described) . '>' . $link . '</li>';
+      }
       foreach ($item['items'] as $child) {
         $out .= $this->item($child, TRUE, FALSE, $marks);
       }
@@ -473,6 +476,14 @@ final class Fill implements \ArrayAccess {
     return '<li' . self::classes('has-studiora-mega', $sections ? 'studiora-mega-sections' : '', $described) . '>' . $link
       . '<details class="studiora-mega-disclosure"><summary aria-label="' . Html::escape($name) . '"><span aria-hidden="true"></span></summary>'
       . $this->panel($item, $sections, $marks) . '</details></li>';
+  }
+
+  /**
+   * Whether the item's own submenu already leads to its page.
+   */
+  private static function inSubmenu(array $item): bool {
+    $page = static fn (array $link): string => explode('#', $link['href'], 2)[0];
+    return in_array($page($item), array_map($page, $item['items']), TRUE);
   }
 
   /**

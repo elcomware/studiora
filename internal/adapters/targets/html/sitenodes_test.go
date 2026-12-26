@@ -96,7 +96,7 @@ func TestMenuOverlayAndSubmenus(t *testing.T) {
 		t.Error("overlay always: no row")
 	}
 	first := d.Menus[0].Items[0].Label
-	if !strings.Contains(always, `<li class="has-submenu"><details><summary>`+first+`</summary><ul>`) ||
+	if !strings.Contains(always, `<li class="has-submenu"><details name="menu-1-overlay"><summary>`+first+`</summary><ul>`) ||
 		!strings.Contains(always, `>Team</a>`) {
 		t.Errorf("submenu click must open with a details element:\n%s", always)
 	}

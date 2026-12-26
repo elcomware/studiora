@@ -82,7 +82,7 @@ func menuArtworkCSS(src ports.Source) string {
 		if kind == "icon" {
 			const icon = ".wp-block-navigation .%s > .wp-block-navigation-item__content::before"
 			selector := fmt.Sprintf(icon, class)
-			const geometry = " { content: \"\"; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.13em; margin-inline-end: .4em;"
+			const geometry = " { content: \"\"; display: inline-block; inline-size: 1em; block-size: 1em; vertical-align: -.13em; align-self: center; margin-inline-end: .4em;"
 			if svg := design.IconSVG(ref, ""); svg != "" {
 				asset := "data:image/svg+xml," + strings.ReplaceAll(url.QueryEscape(svg), "+", "%20")
 				rules[class] = selector + geometry + fmt.Sprintf(" background-color: currentColor; mask: url(\"%s\") center / contain no-repeat; }\n", asset)

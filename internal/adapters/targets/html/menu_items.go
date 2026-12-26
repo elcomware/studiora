@@ -81,12 +81,33 @@ func (r *renderer) menuItem(at string, it design.MenuItem, click, mega bool) {
 		described = stylecss.MenuDescribed
 	}
 	if click && len(it.Items) > 0 {
-		// The label opens the submenu; the link itself is its first entry.
-		r.w("<li class=\"has-submenu\"><details><summary>%s</summary><ul>", r.menuText(at, "label", esc(it.Label)))
-		r.w("<li%s><a href=\"%s\"%s>%s</a></li>", classAttr(described), esc(href), current, link)
-		for i, sub := range it.Items {
-			r.menuItem(menuAt(at, i), sub, click, false)
+		// The label opens the submenu, so the item's own link moves inside it,
+		// unless the submenu already leads to that page.
+		own := func() {
+			if !it.InSubmenu() {
+				r.w("<li%s><a href=\"%s\"%s>%s</a></li>", classAttr(described), esc(href), current, link)
+			}
 		}
+		if r.src.Preview {
+			// A click selects on the canvas, so there the submenu opens on hover.
+			r.w("<li><a href=\"%s\"%s>%s</a><ul>", esc(href), current, link)
+			own()
+			r.menuBranch(at, it.Items, click)
+			r.w("</ul></li>")
+			return
+		}
+		// A shared name leaves one top-level submenu open at a time. A nested
+		// one goes without, or opening it would close its parent.
+		group := r.menuGroup
+		name := ""
+		if group != "" {
+			name = ` name="` + group + `"`
+		}
+		r.w("<li class=\"has-submenu\"><details%s><summary>%s</summary><ul>", name, r.menuText(at, "label", esc(it.Label)))
+		r.menuGroup = ""
+		own()
+		r.menuBranch(at, it.Items, click)
+		r.menuGroup = group
 		r.w("</ul></details></li>")
 		return
 	}
@@ -116,6 +137,12 @@ func (r *renderer) menuItem(at string, it design.MenuItem, click, mega bool) {
 	r.w(`<details class="studiora-mega-disclosure"><summary aria-label="%s"><span aria-hidden="true"></span></summary>`, esc(name))
 	r.megaPanel(at, it, sections != "")
 	r.w("</details></li>")
+}
+
+func (r *renderer) menuBranch(at string, items []design.MenuItem, click bool) {
+	for i, sub := range items {
+		r.menuItem(menuAt(at, i), sub, click, false)
+	}
 }
 
 func (r *renderer) menuDescription(at, field, text string) string {
