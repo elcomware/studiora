@@ -39,6 +39,14 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
   in the WordPress live preview and the static export. Drupal, a real phone,
   Safari and Firefox were not tried.
 
+## Headings that grow with the window (26 December 2026)
+
+A text size can be a share of the window (`vw`) and now have a largest size
+beside it (`maxFontSize`, "Largest size" in the inspector), so a large heading
+fits beside a picture on a small laptop and stops growing on a wide screen.
+Checked in the static export at 390 to 1920 px in Chromium; the same style
+rules are written for WordPress and Drupal and were not looked at there.
+
 ## Lighter and more reliable live preview (26 December 2026)
 
 Why and how: [ADR 0026](adr/0026-light-live-preview.md). Measured with a

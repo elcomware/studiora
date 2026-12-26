@@ -653,6 +653,7 @@ const captions: Record<string, string> = {
   "Font size": "Taille de police",
   "Font weight": "Graisse de la police",
   "Letter spacing": "Interlettrage",
+  "Largest size": "Taille maximale",
   "Hide on this device": "Masquer sur cet appareil",
   Horizontal: "Horizontal",
   Vertical: "Vertical",

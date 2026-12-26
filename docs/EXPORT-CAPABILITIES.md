@@ -131,6 +131,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.marginTop` | emulated | native | emulated | native |
 | `style.marginX` | emulated | native | emulated | native |
 | `style.marginY` | emulated | native | emulated | native |
+| `style.maxFontSize` | emulated | native | emulated | native |
 | `style.maxHeight` | emulated | native | emulated | native |
 | `style.maxWidth` | emulated | native | emulated | native |
 | `style.minHeight` | emulated | native | emulated | native |
