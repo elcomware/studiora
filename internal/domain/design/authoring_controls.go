@@ -43,6 +43,8 @@ func (n Node) usesAuthoringControls() bool {
 		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != "" || n.usesBackgroundChoice()
 	case NodeMenu:
 		return n.MarksActiveItem() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
+	case NodeLanguageSwitcher:
+		return n.Prop("languageNames") != ""
 	case NodeSlideshow:
 		return n.Prop("indicatorStyle") == "fraction" || n.Prop("indicatorPlacement") != "" ||
 			n.Prop("navigationTone") != "" || n.Prop("arrowBackground") != "" || n.Prop("arrowColor") != "" || n.Prop("loop") != "" ||

@@ -36,6 +36,31 @@ func (d Document) alternateLocale(tag string) (ContentLocale, bool) {
 	return ContentLocale{}, false
 }
 
+// nativeNames are the languages Studiora can name in their own words. A
+// design names its added languages itself, but not its main one.
+var nativeNames = map[string]string{
+	"ar": "العربية", "bn": "বাংলা", "cs": "Čeština", "da": "Dansk", "de": "Deutsch",
+	"ee": "Eʋegbe", "el": "Ελληνικά", "en": "English", "es": "Español", "fa": "فارسی",
+	"fi": "Suomi", "fr": "Français", "ha": "Hausa", "he": "עברית", "hi": "हिन्दी",
+	"hu": "Magyar", "id": "Bahasa Indonesia", "it": "Italiano", "ja": "日本語", "ko": "한국어",
+	"nl": "Nederlands", "no": "Norsk", "pl": "Polski", "pt": "Português", "ro": "Română",
+	"ru": "Русский", "sv": "Svenska", "sw": "Kiswahili", "tr": "Türkçe", "uk": "Українська",
+	"ur": "اردو", "vi": "Tiếng Việt", "yo": "Yorùbá", "zh": "中文",
+}
+
+// LanguageName is what visitors read for one of the design's languages: the
+// name the design gives it, else its own name, else its tag.
+func (d Document) LanguageName(tag string) string {
+	if locale, ok := d.alternateLocale(tag); ok && locale.Label != "" {
+		return locale.Label
+	}
+	primary, _, _ := strings.Cut(strings.ToLower(tag), "-")
+	if name := nativeNames[primary]; name != "" {
+		return name
+	}
+	return tag
+}
+
 func (d Document) PageLanguage(p Page) string {
 	primary := d.DefaultContentLanguage()
 	if p.Language == "" || strings.EqualFold(p.Language, primary) {

@@ -84,3 +84,19 @@ func TestLocaleValidationRejectsBrokenLinksAndRouteCollisions(t *testing.T) {
 		})
 	}
 }
+
+func TestLanguageName(t *testing.T) {
+	d := localizedFixture(t)
+	for tag, want := range map[string]string{"en": "English", "EN-gb": "English", "fr-ca": "Français", "pt-BR": "Português", "tlh": "tlh"} {
+		if got := d.LanguageName(tag); got != want {
+			t.Errorf("%s = %q, want %q", tag, got, want)
+		}
+	}
+}
+
+func TestLanguageCodesNeedAuthoringControls(t *testing.T) {
+	n := Node{Type: NodeLanguageSwitcher, Props: map[string]string{"languageNames": "code"}}
+	if !n.usesAuthoringControls() || (Node{Type: NodeLanguageSwitcher}).usesAuthoringControls() {
+		t.Error("only a switcher that shows codes needs the newer schema")
+	}
+}
