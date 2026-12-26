@@ -6,7 +6,7 @@ import { addPage, alternateLanguage, partRefs, templateFor, unique, updatePage, 
 export function missingLanguages(doc: Doc, page: Page) {
   if (page.translationOf || alternateLanguage(doc, page)) return [];
   const made = new Set((doc.pages ?? []).filter((other) => other.translationOf === page.id).map((other) => alternateLanguage(doc, other)));
-  return (doc.site?.locales ?? []).filter(({ tag }) => !made.has(tag));
+  return (doc.site?.locales ?? []).filter(({ tag, onPage }) => !onPage && !made.has(tag));
 }
 
 /** The layout that versions of pages with this page's layout already use in a language. */
@@ -35,6 +35,9 @@ export function duplicatePage(doc: Doc, id: string, title: string, language = ""
   const source = pages[index];
   if (!source || language && !missingLanguages(doc, source).some(({ tag }) => tag === language)) return null;
   const { home: _home, ...rest } = structuredClone(source);
+  // Every page needs an address of its own, in each language too.
+  for (const said of Object.values(rest.translations ?? {})) delete said.words.slug;
+  if (language) delete rest.translations;
   const suffix = language ? language.toLowerCase() : "copy";
   const name = (taken: string[], base: string) => unique(`${base.slice(0, 40)}-${suffix}`.replace(/-copy(-copy)+$/, "-copy"), new Set(taken));
   const direction = (tag: string) => (doc.site?.locales?.find((locale) => locale.tag === tag) ?? doc.site)?.direction || "ltr";

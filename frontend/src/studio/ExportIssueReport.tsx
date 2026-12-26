@@ -3,7 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { capabilityLabel } from "./CapabilityMatrix";
 import { spec, type Doc } from "./doc";
 import { buildExportReport, type ReportEntry } from "./exportReport";
-import { exportFrench } from "./exportFrench";
+import { exportInFrench } from "./exportFrench";
 import { unfinishedMediaMessage } from "./unfinishedMedia";
 
 export function ExportIssueReport({ doc, target, issues, onJump }: {
@@ -23,7 +23,7 @@ export function ExportIssueReport({ doc, target, issues, onJump }: {
         issue.code && unfinishedMediaMessage[issue.code];
       const visibleLocations = locations.filter(({ path }) => !path.startsWith("target:"));
       return <li key={issue.code || issue.message}>
-        <span>{message ? text(message) : locale === "fr" && exportFrench[issue.message] || issue.message}</span>
+        <span>{message ? text(message) : locale === "fr" ? exportInFrench(issue.message) : issue.message}</span>
         {visibleLocations.length > 0 && <ul className="export-report-locations">
           {visibleLocations.map((location) => <li key={location.path}>
             {location.canJump && onJump

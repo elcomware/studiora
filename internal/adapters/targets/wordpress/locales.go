@@ -18,6 +18,8 @@ const (
 	pageLanguageMeta  = "_studiora_page_language"
 	pageDirectionMeta = "_studiora_page_direction"
 	pageHomeMeta      = "_studiora_page_home"
+	pageGroupMeta     = "_studiora_page_group"
+	pageLabelMeta     = "_studiora_page_language_name"
 )
 
 type portableLocalePage struct {
@@ -71,30 +73,55 @@ func localeIdentity(src ports.Source, pageID string) string {
 	return fmt.Sprintf("%x", digest[:])
 }
 
-func (p *portableLocalePlan) add(src ports.Source, item *wxrItem, page design.Page) {
+// pageVersion is what the theme knows about the language of a page.
+type pageVersion struct {
+	Tag       string `json:"tag"`
+	Name      string `json:"name"`
+	Direction string `json:"direction"`
+	Group     string `json:"group"`          // shared by the versions of one page
+	Home      bool   `json:"home,omitempty"` // shown in the home page's layout
+}
+
+func versionOf(src ports.Source, page design.Page) pageVersion {
+	d := src.Design
 	root := page.ID
 	if page.TranslationOf != "" {
 		root = page.TranslationOf
 	}
+	v := pageVersion{Tag: d.PageLanguage(page), Direction: d.PageDirection(page), Group: localeIdentity(src, root)}
+	if v.Direction == "" {
+		v.Direction = "ltr"
+	}
+	v.Name = v.Tag
+	for _, l := range d.Site.Locales {
+		if strings.EqualFold(l.Tag, v.Tag) && l.Label != "" {
+			v.Name = l.Label
+		}
+	}
+	// A translated home page has the home page's layout, as in Static HTML.
+	primary, ok := d.Page(page.TranslationOf)
+	v.Home = ok && primary.Home && page.Template == ""
+	return v
+}
+
+func (p *portableLocalePlan) add(src ports.Source, item *wxrItem, page design.Page) {
+	version := versionOf(src, page)
 	identity := localeIdentity(src, page.ID)
 	// GUIDs identify content independently of a WordPress site's rewritten
 	// link URLs. If the importer reused a page by title+date alone, its GUID
 	// will be different and the handoff will not edit it.
 	item.GUID = portableOrigin + "/records/localized-page/" + identity
-	direction := src.Design.PageDirection(page)
-	if direction == "" {
-		direction = "ltr"
-	}
 	item.Meta = append(item.Meta, wxrMeta{Key: localeMeta, Value: wxrText{identity}},
-		wxrMeta{Key: pageLanguageMeta, Value: wxrText{src.Design.PageLanguage(page)}},
-		wxrMeta{Key: pageDirectionMeta, Value: wxrText{direction}})
-	// A translated home page has the home page's layout, as in Static HTML.
-	if primary, ok := src.Design.Page(page.TranslationOf); ok && primary.Home && page.Template == "" {
+		wxrMeta{Key: pageLanguageMeta, Value: wxrText{version.Tag}},
+		wxrMeta{Key: pageDirectionMeta, Value: wxrText{version.Direction}},
+		wxrMeta{Key: pageLabelMeta, Value: wxrText{version.Name}},
+		wxrMeta{Key: pageGroupMeta, Value: wxrText{version.Group}})
+	if version.Home {
 		item.Meta = append(item.Meta, wxrMeta{Key: pageHomeMeta, Value: wxrText{"1"}})
 	}
 	p.Pages = append(p.Pages, portableLocalePage{
-		Identity: identity, Language: strings.ToLower(src.Design.PageLanguage(page)),
-		Group: localeIdentity(src, root), Title: page.Title,
+		Identity: identity, Language: strings.ToLower(version.Tag),
+		Group: version.Group, Title: page.Title,
 	})
 }
 
@@ -124,9 +151,9 @@ const portableLocaleInstructions = `
 
 The content import above creates ordinary editable WordPress pages, and the
 exported theme shows each in its own language and reading direction, and a
-translated home page in the layout of the home page. Use
-the language handoff below if you want native multilingual URLs and the
-theme language switcher. Back up an existing site and try this on staging.
+translated home page in the layout of the home page. The language switcher
+links the versions of a page. Use the language handoff below if you want
+native multilingual URLs. Back up an existing site and try this on staging.
 
 1. Configure Polylang on the destination with its normal setup. Use the
    exact language URL codes in page-languages.json. Preserve your current

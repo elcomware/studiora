@@ -33,7 +33,7 @@ func (r *renderer) writableText(field, escaped string) string {
 
 // menuText wraps one text of the menu item at a place such as main/0/1.
 func (r *renderer) menuText(at, field, escaped string) string {
-	return r.writableText("menu:"+at+":"+field, escaped)
+	return r.writableText(r.doc.OriginPath("menu:"+at)+":"+field, escaped)
 }
 
 func menuAt(parent string, index int) string { return fmt.Sprintf("%s/%d", parent, index) }

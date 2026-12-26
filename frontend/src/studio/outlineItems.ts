@@ -1,6 +1,7 @@
 import { alternateLanguage, partRefs, postTemplate, primaryLanguage, templateFor, type Doc, type PostView } from "./doc";
 import type { IconName } from "./icons";
 import type { Message } from "../i18n/messages";
+import { languagesOn } from "./translations";
 
 export const outlineKinds = ["page", "shop", "article", "header", "footer", "area"] as const;
 export type OutlineKind = (typeof outlineKinds)[number];
@@ -43,9 +44,10 @@ export function outlineItems(doc: Doc): OutlineItem[] {
   };
   const pages = (doc.pages ?? []).map((page): OutlineItem => {
     const language = alternateLanguage(doc, page) || primary;
-    shows(templateFor(doc, page)?.id, language);
+    const languages = [language, ...languagesOn(doc, page).map(({ tag }) => tag)];
+    for (const tag of languages) shows(templateFor(doc, page)?.id, tag);
     return { key: page.id, id: page.id, kind: shop.has(page.id) ? "shop" : "page", title: page.title, slug: page.slug,
-      home: page.home, status: page.status, languages: [language] };
+      home: page.home, status: page.status, languages };
   });
   // Posts in every language share these layouts, so no language claims them.
   const articles = (["archive", "single"] as const).flatMap((id): OutlineItem[] => {

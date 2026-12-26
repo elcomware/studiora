@@ -64,6 +64,7 @@ import { Ribbon, type Group } from "./Ribbon";
 import { panelIcons, panelTitles } from "./panelCatalog";
 import type { WriterEdit, WritingValue } from "./TextWriting";
 import { writeCopy, type Words } from "./canvasCopy";
+import { languagesOn } from "./translations";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
 import type { ColumnRemoval } from "./columnRemoval";
@@ -106,6 +107,7 @@ const MoveDialog = lazy(() => import("./MoveDialog"));
 const ImageTextLayout = lazy(() => import("./ImageTextLayout"));
 const ShapePicker = lazy(() => import("./ShapePicker"));
 const Canvas = lazy(() => import("./Canvas"));
+const LanguageBar = lazy(() => import("./LanguageBar"));
 const ContainerPicker = lazy(() => import("./ContainerPicker"));
 const ColumnDistributionDialog = lazy(() => import("./ColumnDistributionDialog"));
 const ColumnRemovalDialog = lazy(() => import("./ColumnRemovalDialog"));
@@ -175,6 +177,8 @@ export function Studio(props: StudioProps) {
   const [issues, setIssues] = useState<Issue[]>([]);
   const [message, setMessage] = useState("");
   const [pageId, setPageId] = useState("");
+  // The language the canvas shows pages in; "" is the site's own.
+  const [language, setLanguage] = useState("");
   const [selected, setSelectedState] = useState("");
   type RangeCapture = NonNullable<ReturnType<typeof import("./blockGrouping").captureGroupingRange>>;
   const [blockRange, setBlockRange] = useState<{ anchor: string; end: string; capture: RangeCapture } | null>(null);
@@ -822,7 +826,7 @@ export function Studio(props: StudioProps) {
 
   const applyCopy = (path: string, field: string, value: Words) => {
     const latest = docRef.current;
-    const next = latest && page && writeCopy(latest, page.id, path, field, value);
+    const next = latest && page && writeCopy(latest, page.id, path, field, value, shownLanguage);
     if (next && next !== latest) edit(next);
   };
   const applyText = (path: string, value: WritingValue, original?: DNode) => {
@@ -1061,6 +1065,7 @@ export function Studio(props: StudioProps) {
   useRovingButtons(outlineRows, "button.outline-page, button[data-outline-path]", "vertical",
     `${!!doc}:${showPages}:${canvasFocus}`);
   const page = doc?.pages?.find((p) => p.id === pageId) ?? doc?.pages?.[0];
+  const shownLanguage = doc && !postView && languagesOn(doc, page).some(({ tag }) => tag === language) ? language : "";
   const activeTemplate = doc && postView ? postTemplate(doc, postView) : undefined;
   const insertionScope = activeTemplate ? `template:${activeTemplate.id}` : page ? `page:${page.id}` : "";
 
@@ -1697,6 +1702,14 @@ export function Studio(props: StudioProps) {
                 </button>
               </div>
             )}
+            {page && !postView && doc.site?.locales?.length ? <Suspense fallback={null}>
+              <LanguageBar doc={doc} page={page} language={shownLanguage} selected={selected}
+                onLanguage={(tag) => { if (finishCanvasWriting.current?.() !== false) setLanguage(tag); }}
+                onOpen={(next) => { if (finishCanvasWriting.current?.() !== false) { setPageId(next.id); setSelected(""); } }}
+                onWord={(word) => word.path ? setSelected(word.path) : setTool({ panel: "page-settings" })}
+                onChange={(change) => { const latest = docRef.current; if (latest) edit(change(latest)); }}
+                onAdd={() => setTool({ panel: "site", focusId: "content-language-tag" })} />
+            </Suspense> : null}
             {page ? (
               <Suspense fallback={<p className="muted canvas-empty" role="status">{text("project.loading")}</p>}>
               <Canvas
@@ -1705,6 +1718,7 @@ export function Studio(props: StudioProps) {
                 design={canvasDesign ?? doc}
                 pageId={page.id}
                 view={postView}
+                language={shownLanguage}
                 selected={selected}
                 issuePaths={issuePaths}
                 width={device}
@@ -1721,7 +1735,7 @@ export function Studio(props: StudioProps) {
                   edit(result.doc, result.path);
                   return result.path;
                 }}
-                onOpenWriting={openExpandedWriter}
+                onOpenWriting={shownLanguage ? undefined : openExpandedWriter}
                 textCommand={canvasText}
                 finishWriting={finishCanvasWriting}
                 onMeasure={onMeasure}
@@ -1879,6 +1893,7 @@ export function Studio(props: StudioProps) {
                 projectDir={props.dir}
                 doc={doc}
                 path={selected}
+                language={shownLanguage}
                 onCanvasText={() => canvasText.current?.(selected)}
                 onSelect={setSelected}
                 onWritingChange={(text, rich) => applyText(selected, { text, rich })}

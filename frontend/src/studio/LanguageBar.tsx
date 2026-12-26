@@ -1,0 +1,88 @@
+import { useMemo } from "react";
+import { useText } from "../i18n/InterfaceLanguage";
+import { alternateLanguage, primaryLanguage, updateSite, type Doc, type Page } from "./doc";
+import { Icon } from "./icons";
+import { canAddLanguage, languagesOn, pageWords, primaryLabel, separateVersion, type Word } from "./translations";
+import "./languages.css";
+
+const copy = {
+  en: {
+    bar: "Page language", add: "Add a language", next: "Next text to translate", done: "Everything on this page is translated",
+    missing: (n: number) => n === 1 ? "1 text to translate" : `${n} texts to translate`,
+    check: (n: number) => n === 1 ? "1 to check again" : `${n} to check again`,
+    visible: "Visitors see it", visibleHelp: "Off while a language is being prepared: you keep seeing it here, and exports leave it out.",
+    left: (language: string, n: number) => `${language}, ${n} to do`,
+  },
+  fr: {
+    bar: "Langue de la page", add: "Ajouter une langue", next: "Texte suivant à traduire", done: "Tout est traduit sur cette page",
+    missing: (n: number) => n === 1 ? "1 texte à traduire" : `${n} textes à traduire`,
+    check: (n: number) => n === 1 ? "1 à revoir" : `${n} à revoir`,
+    visible: "Visible par les visiteurs", visibleHelp: "Désactivé pendant la préparation d’une langue : vous la voyez ici, mais les exports l’ignorent.",
+    left: (language: string, n: number) => `${language}, ${n} à faire`,
+  },
+};
+
+/** The languages of the open page. Choosing one shows the page in it, or
+ * opens the separate page that holds that version. */
+export default function LanguageBar({ doc, page, language, selected, onLanguage, onOpen, onWord, onChange, onAdd }: {
+  doc: Doc; page: Page; language: string; selected: string;
+  onLanguage: (tag: string) => void;
+  onOpen: (page: Page) => void;
+  onWord: (word: Word) => void;
+  onChange: (change: (doc: Doc) => Doc) => void;
+  onAdd: () => void;
+}) {
+  const { locale, number } = useText();
+  const say = copy[locale === "fr" ? "fr" : "en"];
+  const root = doc.pages?.find((item) => item.id === page.translationOf) ?? page;
+  const held = useMemo(() => languagesOn(doc, root).map((item) => ({ ...item, words: pageWords(doc, root, item.tag) })), [doc, root]);
+  const separate = (doc.site?.locales ?? []).flatMap((item) => {
+    const version = separateVersion(doc, root, item.tag);
+    return version ? [{ ...item, version }] : [];
+  });
+  if (!held.length && !separate.length) return null;
+  const own = alternateLanguage(doc, page);
+  const show = (tag: string) => {
+    if (page !== root) onOpen(root);
+    onLanguage(tag);
+  };
+  const tabs = [
+    { tag: primaryLanguage(doc), label: primaryLabel(doc), on: page === root && !language, left: 0, choose: () => show("") },
+    ...(doc.site?.locales ?? []).flatMap(({ tag }) => {
+      const here = held.find((item) => item.tag === tag), apart = separate.find((item) => item.tag === tag);
+      return here ? [{ tag, label: here.label, on: page === root && language === tag,
+        left: here.words.filter((word) => word.state !== "ready").length, choose: () => show(tag) }]
+        : apart ? [{ tag, label: apart.label, on: own === tag, left: 0, choose: () => onOpen(apart.version) }] : [];
+    }),
+  ];
+  const active = page === root ? held.find((item) => item.tag === language) : undefined;
+  const todo = active?.words.filter((word) => word.state !== "ready") ?? [];
+  const missing = todo.filter((word) => word.state === "missing").length, check = todo.length - missing;
+  const next = () => {
+    const words = active!.words, from = words.reduce((last, word, index) => word.path === selected && selected ? index : last, -1);
+    const word = [...words.slice(from + 1), ...words.slice(0, from + 1)].find((item) => item.state !== "ready");
+    if (word) onWord(word);
+  };
+  return <div className="language-bar">
+    <div className="language-tabs" role="group" aria-label={say.bar}>
+      {tabs.map((tab) => <button key={tab.tag} type="button" aria-pressed={tab.on} lang={tab.tag} onClick={tab.choose}
+        aria-label={tab.left ? say.left(tab.label, tab.left) : undefined}>
+        <bdi>{tab.label}</bdi>{tab.left > 0 && <small>{number.format(tab.left)}</small>}
+      </button>)}
+      {canAddLanguage(doc) && <button type="button" className="language-add" aria-label={say.add} title={say.add} onClick={onAdd}><Icon name="new" size={13} /></button>}
+    </div>
+    {active && <>
+      <span className="language-todo" role="status">
+        {todo.length ? [missing && say.missing(missing), check && say.check(check)].filter(Boolean).join(", ") : <><Icon name="tick" size={13} /> {say.done}</>}
+      </span>
+      {todo.length > 0 && <button type="button" className="language-next" onClick={next}>{say.next} <Icon name="forward" size={11} /></button>}
+      <label className="language-visible" title={say.visibleHelp}>
+        <input type="checkbox" role="switch" checked={!active.hidden} onChange={(event) => {
+          const { checked } = event.target;
+          onChange((latest) => updateSite(latest, { locales: latest.site?.locales?.map(({ hidden: _, ...item }) =>
+            item.tag !== active.tag ? { ...item, ...(_ && { hidden: _ }) } : checked ? item : { ...item, hidden: true }) }));
+        }} />{say.visible}
+      </label>
+    </>}
+  </div>;
+}

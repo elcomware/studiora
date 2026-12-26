@@ -9,8 +9,10 @@ with_locale_files() { dc run --rm -T -v "$STUDIORA_FRESH_LOCALES_DIR:/locales:ro
 with_locale_files import /locales/content.xml --authors=skip --rewrite_urls || fail "native content import failed"
 wp plugin deactivate wordpress-importer >/dev/null
 # Without a translation plugin the theme gives each page its own language.
-[[ $(curl -fsSL "http://127.0.0.1:$port/?page_id=$(wp post list --post_type=page --name=accueil --field=ID)") == *'<html lang="fr"'* ]] ||
-  fail "an imported French page does not say it is French before Polylang"
+french=$(curl -fsSL "http://127.0.0.1:$port/?page_id=$(wp post list --post_type=page --name=accueil --field=ID)")
+[[ $french == *'<html lang="fr"'* ]] || fail "an imported French page does not say it is French before Polylang"
+[[ $french == *'<nav class="studiora-language-switcher"'* && $french == *'lang="fr" aria-current="page"'* ]] ||
+  fail "the switcher does not link the versions of a page before Polylang"
 wp plugin install polylang --version=3.9.3 --activate >/dev/null || fail "Polylang Free did not activate"
 wp --user=admin eval '
   foreach (array("en" => "en_US", "fr" => "fr_FR") as $slug => $locale) {
