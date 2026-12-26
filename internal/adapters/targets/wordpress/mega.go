@@ -39,7 +39,7 @@ func writeMegaCSS(b *strings.Builder) {
 	const panel = item + " > .wp-block-navigation__submenu-container"
 	b.WriteString(`@media (min-width: 600px) {
   ` + item + ` { display: block; }
-  ` + item + ` > :is(.wp-block-navigation-item__content, .wp-block-navigation__submenu-icon) { display: inline-flex; vertical-align: middle; }
+  ` + item + ` > .wp-block-navigation-item__content { display: inline-block; }
   ` + panel + ` {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); text-align: start;
     position: fixed; inset-block: auto;

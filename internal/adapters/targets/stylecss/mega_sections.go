@@ -58,7 +58,7 @@ func MegaSectionsCSS(s MegaSelectors) string {
 	b.WriteString(section(MegaGroup+"."+MegaUntitled) + " > " + s.Content + " { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }\n")
 	b.WriteString(section(MegaGroup+"."+MegaUntitled) + " > " + s.List + " { padding-block-start: 0; }\n")
 	links := section(MegaGroup) + " > " + s.List + " > *"
-	b.WriteString(links + " { min-inline-size: 0; border-block-end: " + megaRule + "; }\n")
+	b.WriteString(links + " { min-inline-size: 0; align-items: flex-start; border-block-end: " + megaRule + "; }\n")
 	b.WriteString(links + " > " + s.Content + " { display: block; padding-block: .65rem; }\n")
 	b.WriteString(links + " > " + s.Content + ":hover { background: " + megaTint + "; }\n")
 	icon := links + s.WithIcon

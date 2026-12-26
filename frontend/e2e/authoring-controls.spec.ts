@@ -376,6 +376,27 @@ test("arranges, hides and copies a look from the canvas, and shows the header's 
   await expect(page.getByText("All changes saved")).toBeVisible();
 });
 
+test("content hidden on this screen leaves the canvas as visitors see it until it is selected", async ({ page }) => {
+  const canvas = await startWith(page, "Hidden here", () => [{ type: "group", props: { layout: "row" }, children: [
+    { type: "paragraph", props: { text: "Phone only", "hidden@desktop": "true" } }, { type: "paragraph", props: { text: "Everywhere" } },
+  ] }]);
+  const phone = canvas.getByText("Phone only"), other = canvas.getByText("Everywhere");
+  await expect(other).toBeVisible();
+  await expect(phone).toBeHidden();
+  const start = (await other.boundingBox())!.x;
+  const structure = page.locator("#studio-outline-structure-panel");
+  await other.click();
+  await structure.getByRole("button", { name: /Phone only/ }).first().click();
+  await expect(phone).toBeVisible();
+  await expect(phone).toHaveCSS("opacity", "0.35");
+  await other.click();
+  await expect(phone).toBeHidden();
+  expect((await other.boundingBox())!.x).toBeCloseTo(start, 0);
+  await page.locator(".device-tabs").getByRole("button", { name: "Mobile" }).click();
+  await expect(phone).toBeVisible();
+  await expect(phone).toHaveCSS("opacity", "1");
+});
+
 test("a value that cannot be stored stays in its field, so saving goes on", async ({ page }) => {
   const canvas = await startWith(page, "Refused value", (_, design) => {
     const [from, to] = design.tokens.colors.map(colour => colour.slug);

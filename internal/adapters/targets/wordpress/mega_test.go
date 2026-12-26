@@ -16,7 +16,7 @@ func TestMegaPanelUsesViewportInsetsBelowItsTrigger(t *testing.T) {
 		".studiora-mega-menu > .wp-block-navigation__container",
 		".wp-block-navigation__responsive-container:not(.is-menu-open)",
 		".has-child { display: block; }",
-		"display: inline-flex; vertical-align: middle",
+		" > .wp-block-navigation-item__content { display: inline-block; }",
 		"position: fixed; inset-block: auto;",
 		"inset-inline: max(1rem, calc((100% - 34rem) / 2))",
 		":is(:hover, :focus-within, :has(> .wp-block-navigation-submenu__toggle[aria-expanded=\"true\"]))",
@@ -99,5 +99,24 @@ func TestStickyHeaderKeepsRegionGap(t *testing.T) {
 	src.Design.Tokens.RegionGap = "0px"
 	if css := customCSS(src.Design); !strings.Contains(css, ":has(> header) + *") {
 		t.Error("a sticky header leaves a gap above the page")
+	}
+}
+
+// The arrow and plain submenus look as on the canvas; the dialog keeps core's.
+func TestMenuBarLooksLikeTheCanvas(t *testing.T) {
+	const bar = ":root .wp-block-navigation .wp-block-navigation__container:not(.is-menu-open *)"
+	for _, want := range []string{
+		bar + " > .has-child > .wp-block-navigation__submenu-icon > svg { display: none; }",
+		"border: solid currentColor; border-width: 0 .085em .085em 0;",
+		"box-sizing: border-box; min-inline-size: 12rem; padding: .5rem;",
+	} {
+		if !strings.Contains(menuBarCSS, want) {
+			t.Errorf("menu bar CSS lacks %q", want)
+		}
+	}
+	for _, line := range strings.Split(menuBarCSS, "\n") {
+		if strings.HasPrefix(line, ":root") && !strings.HasPrefix(line, bar) {
+			t.Errorf("a rule reaches the phone dialog: %s", line)
+		}
 	}
 }

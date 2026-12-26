@@ -39,6 +39,19 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
   in the WordPress live preview and the static export. Drupal, a real phone,
   Safari and Firefox were not tried.
 
+## Headers and menus alike in the Studio and in WordPress (26 December 2026)
+
+- The canvas no longer draws content that is hidden at the shown screen size
+  unless it is selected in the Structure panel. Before, a dimmed menu button for
+  phones pushed the desktop header aside.
+- Menu arrows, the room they take, plain submenus, and the rows and pictures of
+  Mega panels are the same on the canvas, in the static export and in WordPress.
+  The button beside a Mega item takes only the arrow's room in the layout.
+- Five websites with 22 submenus were measured at 1280 px in Chromium: every
+  word and panel was within 2 px in all three, except where a site's name had
+  another width. Header heights matched from 390 to 1440 px. Drupal, a real
+  phone, Safari and Firefox were not tried.
+
 ## Headings that grow with the window (26 December 2026)
 
 A text size can be a share of the window (`vw`) and now have a largest size
@@ -829,7 +842,7 @@ distribution, the owner's machine, or other native operating systems.
 | **Menu editor (R5 in part)**: a link added in Menu › Menu items, pointed at a page and nested, shows on the canvas as a submenu link to that page, and goes away when removed; menu edits never nest deeper than three levels and keep the JSON as authored | `task verify:e2e`; `menus.test.ts` | real browser, unit |
 | Page template per page (R6 in part) is stored as chosen and cleared back to automatic | `doc.test.ts`; HTML target and live content tests already cover rendering with it | unit |
 | **Images (R13, Studio side)**: an image uploaded in Elements › Images is stored under a safe unique name, decodes on the canvas once inserted, and can be deleted only when unused; uploads must really be the image type their name says; SVGs with script, event handlers, `javascript:` or `foreignObject` are refused; assets are served on the canvas with the no-script CSP | `task verify:e2e`; `internal/application/studio` asset tests (real store and preview); `TestAssetsThroughAPI`; `TestAssetUses` | real browser, filesystem, HTTP (httptest), unit |
-| **Box styles, spacing scale, element defaults, page background (S1; R1, R2, R3)**: on the canvas, padding set for all sizes and overridden from tablet up shows per device width (Mobile 40px, Desktop 8px); hidden on desktop is dimmed, not removed; a spacing size drives padding and a changed size follows; a heading default (uppercase) reaches the headings; an uploaded image becomes the page background. Both targets compile the same rules mobile first, and hidden never leaks to other devices | `task verify:e2e`; `stylecss`, HTML and WordPress style tests; `doc.test.ts` | real browser, unit |
+| **Box styles, spacing scale, element defaults, page background (S1; R1, R2, R3)**: on the canvas, padding set for all sizes and overridden from tablet up shows per device width (Mobile 40px, Desktop 8px); hidden on desktop is dimmed while selected and otherwise gone; a spacing size drives padding and a changed size follows; a heading default (uppercase) reaches the headings; an uploaded image becomes the page background. Both targets compile the same rules mobile first, and hidden never leaks to other devices | `task verify:e2e`; `stylecss`, HTML and WordPress style tests; `doc.test.ts` | real browser, unit |
 | A styled theme (spacing preset, padding with a tablet override) installs on **stock WordPress 7.2** without the plugin: the block carries its class, and the page serves the spacing preset and both rules from theme.json `styles.css`; templates still parse into core blocks | `task verify:fresh` (theme/simple/styled) | HTTP on real WordPress |
 | **Header, menu and footer (S2; R4, R5, R7)**: in Studio, the sticky header is sticky on the canvas; a tagline written in its panel shows in the header; Social icons adds a profile link; a logo from a web address shows linked home; the menu collapses behind its button on every width, then only on phones again; a copyright line shows this year and the site name | `task verify:e2e`; HTML and WordPress site-node tests; `design` copyright and social-name tests | real browser, unit |
 | A theme with a sticky header, tagline, social links and copyright installs on **stock WordPress 7.2** without the plugin. All four render (`is-position-sticky`, core social links, the year) and the templates still parse | `task verify:fresh` (theme/simple/styled) | HTTP on real WordPress |

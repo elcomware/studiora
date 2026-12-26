@@ -276,10 +276,10 @@ function compareStyleProbe(pair, view, width, target, snapshot, differences) {
     box[`border-${side}-style`] = "solid";
     box[`border-${side}-color`] = accent;
   }
-  // Desktop hides the public page node. The selectable canvas dims it.
+  // Desktop hides the node in both. The canvas dims it once it is selected.
   const desktop = width === 1280;
   const hidden = {
-    display: desktop && target === "WordPress" ? "none" : "block",
+    display: desktop ? "none" : "block",
     opacity: desktop && target === "canvas" ? "0.35" : "1",
     "outline-style": desktop && target === "canvas" ? "dashed" : "none",
   };

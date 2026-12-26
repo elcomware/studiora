@@ -19,7 +19,8 @@ selector a node's style goes on.
   query per breakpoint.
 - **hidden.** It is resolved per device range (`max-width: 599.98px`, and so
   on), so hiding on desktop never hides on a phone. In preview a hidden node
-  is dimmed, not removed, so the canvas can still select it.
+  is drawn, dimmed, only while it or something in it is selected (in the
+  Structure panel), so the canvas otherwise looks like the website.
 - **HTML.** Rules go into `studiora.css`. The built-in look and the element
   defaults sit in the cascade layers `studiora-base` and then
   `studiora-elements`. Node rules are unlayered, so a node's own style

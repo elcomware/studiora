@@ -103,7 +103,7 @@ func menuArtworkCSS(src ports.Source) string {
 			rules[class] = fmt.Sprintf(panel+" { content: \"\"; display: block; inline-size: 100%%; aspect-ratio: 16 / 7; max-block-size: 12rem; grid-column: 1 / -1; background: url(\"assets/%s\") center / cover no-repeat; pointer-events: none; }\n", class, name)
 			// With a caption the picture belongs to the link that names it.
 			const feature = ".studiora-mega-menu .studiora-mega-feature.%s > .wp-block-navigation-item__content::before"
-			rules[class] += fmt.Sprintf(feature+" { content: \"\"; display: block; inline-size: 100%%; aspect-ratio: 4 / 3; margin-block-end: .5rem; background: url(\"assets/%s\") center / cover no-repeat; }\n", class, name)
+			rules[class] += fmt.Sprintf(feature+" { content: \"\"; display: block; inline-size: 100%%; aspect-ratio: 4 / 3; max-block-size: 12rem; margin-block-end: .5rem; background: url(\"assets/%s\") center / cover no-repeat; }\n", class, name)
 		}
 	})
 	var b strings.Builder

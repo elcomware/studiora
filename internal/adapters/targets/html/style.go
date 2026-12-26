@@ -214,6 +214,13 @@ a { color: inherit; text-decoration: underline; }
   list-style: none; cursor: pointer;
 }
 .menu .studiora-mega-disclosure > summary::-webkit-details-marker { display: none; }
+/* In a bar the button takes the room of the arrow alone, as on the canvas. It
+   stays large enough to press. */
+.menu .menu-bar .studiora-mega-disclosure { inline-size: .36em; block-size: .36em; margin-inline-start: .42em; vertical-align: .15em; }
+.menu .menu-bar .studiora-mega-disclosure > summary {
+  display: grid; box-sizing: border-box; inline-size: 24px; block-size: 32px; min-inline-size: 0;
+  margin: calc((.36em - 32px) / 2) calc((.36em - 24px) / 2);
+}
 .menu .studiora-mega-disclosure > summary:is(:hover, :focus-visible) { border-color: currentColor; }
 .menu .menu-overlay .studiora-mega-disclosure:not([open]) > ul { display: none; }
 .menu .menu-overlay .studiora-mega-disclosure[open] { display: contents; }

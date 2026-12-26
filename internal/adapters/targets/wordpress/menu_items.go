@@ -201,4 +201,25 @@ const (
   :root .studiora-menu-tablet .wp-block-navigation__responsive-container:not(.hidden-by-default):not(.is-menu-open) { display: none; }
 }
 `
+
+	menuBar     = ":root .wp-block-navigation .wp-block-navigation__container:not(.is-menu-open *)"
+	menuBarIcon = menuBar + " > .has-child > .wp-block-navigation__submenu-icon"
+	// The arrow and the plain submenus of the canvas and the static site, in
+	// place of core's. Core's own button is as small as its arrow, so the arrow
+	// brings room to press.
+	menuBarCSS = menuBarIcon + ` { position: relative; flex: none; inline-size: .36em; block-size: .36em; margin: 0; margin-inline-start: .42em; vertical-align: .15em; }
+` + menuBarIcon + ` > svg { display: none; }
+` + menuBarIcon + `::before { content: ""; position: absolute; inset: -12px -8px; }
+` + menuBarIcon + `::after {
+  content: ""; position: absolute; inset: 0; box-sizing: border-box; border: solid currentColor; border-width: 0 .085em .085em 0;
+  transform: translateY(-25%) rotate(45deg); transition: transform .15s;
+}
+` + menuBar + ` > .has-child:is(:hover, :focus-within, :has(> [aria-expanded="true"])) > .wp-block-navigation__submenu-icon::after { transform: translateY(25%) rotate(225deg); }
+` + menuBar + ` > .open-on-click > .wp-block-navigation-submenu__toggle { padding-inline-end: .78em; }
+` + menuBar + ` > .open-on-click > .wp-block-navigation__submenu-icon { margin-inline-start: -.36em; }
+@media (prefers-reduced-motion: reduce) { ` + menuBarIcon + `::after { transition: none; } }
+` + menuBar + `:not(.studiora-mega-menu, .studiora-mega-menu *) .wp-block-navigation__submenu-container { gap: .25rem; inset-inline-start: 0; border: 0; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+` + menuBar + `:not(.studiora-mega-menu, .studiora-mega-menu *) .has-child:is(:hover, :focus-within, :has(> [aria-expanded="true"])) > .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container { box-sizing: border-box; min-inline-size: 12rem; padding: .5rem; }
+` + menuBar + `:not(.studiora-mega-menu, .studiora-mega-menu *) .wp-block-navigation__submenu-container.wp-block-navigation__submenu-container > .wp-block-navigation-item > .wp-block-navigation-item__content { padding: 0; }
+`
 )

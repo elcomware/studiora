@@ -447,7 +447,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(freshHeading).toHaveCSS("padding-top", "40px");
   await page.locator(".device-tabs").getByRole("button", { name: "Desktop" }).click();
   await expect(freshHeading).toHaveCSS("padding-top", "8px");
-  // Hidden on desktop: dimmed on the canvas so it stays selectable.
+  // Hidden on desktop: dimmed on the canvas while it is selected.
   await inspector.getByRole("button", { name: "Desktop" }).click();
   await page.locator('[data-command="box-hidden"]').click();
   await page.locator('.inspector [id="st-hidden@desktop"]').uncheck();
