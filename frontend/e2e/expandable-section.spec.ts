@@ -50,6 +50,22 @@ test("edits expandable content in the canvas but preserves the native published 
   await inspector.getByLabel("Position", { exact: true }).selectOption("");
   await canvas.locator("h1").first().click();
   await expect(body).toBeVisible();
+
+  // So does content that floats below a label that stays in its place.
+  await body.click();
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByLabel("Position", { exact: true }).selectOption("absolute");
+  await expect(body).toHaveCSS("position", "absolute");
+  await expect(body).toBeVisible();
+  await canvas.locator("h1").first().click();
+  await expect(body).toBeHidden();
+  await details.locator("summary").click();
+  await expect(body).toBeVisible();
+  await body.click();
+  await inspector.getByRole("tab", { name: "Layout", exact: true }).click();
+  await inspector.getByLabel("Position", { exact: true }).selectOption("");
+  await canvas.locator("h1").first().click();
+  await expect(body).toBeVisible();
   await details.locator("summary").click();
   await inspector.getByRole("tab", { name: "Content", exact: true }).click();
   await inspector.getByRole("combobox", { name: "Default state on the site" }).selectOption("true");

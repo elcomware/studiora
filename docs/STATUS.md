@@ -234,8 +234,9 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
 - On right-to-left pages, icons that point left or right turn round, slideshow
   chevrons point outwards and slideshow words read normally. A page version
   that reads the other way starts with its left and right settings mirrored.
-- While editing, a closed expandable section that floats over the page opens
-  only when it, or something in it, is selected, so it no longer hides a hero.
+- While editing, a closed expandable section that floats over the page, or
+  whose content does, opens only when it, or something in it, is selected, so
+  it no longer hides what is under it.
 - **Borders** can sit on chosen edges only.
 - **Words** inside a text can take another font, size or weight. The Editor tab
   now acts on the words selected on the page, and writing on the page keeps the
