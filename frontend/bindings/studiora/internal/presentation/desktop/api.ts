@@ -67,6 +67,13 @@ export function AddOnExtras(): $CancellablePromise<ports$0.AddOnExtras> {
 }
 
 /**
+ * AddOnOffer lists the plans on sale, with the shop's prices and words.
+ */
+export function AddOnOffer(): $CancellablePromise<ports$0.AddOnOffer> {
+    return $Call.ByID(821008632);
+}
+
+/**
  * AddOnRequest returns that file's text, for a browser to download.
  */
 export function AddOnRequest(): $CancellablePromise<string> {
@@ -85,6 +92,14 @@ export function AddOns(): $CancellablePromise<activation$0.State> {
  */
 export function Assets(dir: string): $CancellablePromise<studio$0.Asset[] | null> {
     return $Call.ByID(1212337977, dir);
+}
+
+/**
+ * BuyAddOnPlan opens the page to pay for a plan in the browser. It takes the
+ * plan's id, because this is not a general "open any link" call.
+ */
+export function BuyAddOnPlan(id: string): $CancellablePromise<void> {
+    return $Call.ByID(207971157, id);
 }
 
 export function CheckLive(dir: string): $CancellablePromise<$models.LiveCheck> {

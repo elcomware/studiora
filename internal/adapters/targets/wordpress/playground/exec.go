@@ -10,9 +10,11 @@ import (
 // execProcess runs the CLI in its own process group so Terminate reaches
 // npx and the node process it spawns, not just npx.
 type execProcess struct {
-	cmd  *exec.Cmd
-	done chan struct{}
-	err  error
+	cmd *exec.Cmd
+	// stdin stays open while the process may run, see lifeline.
+	stdin io.Closer
+	done  chan struct{}
+	err   error
 }
 
 func execLauncher(name string, args []string, dir string, log io.Writer) (Process, error) {
@@ -21,10 +23,14 @@ func execLauncher(name string, args []string, dir string, log io.Writer) (Proces
 	cmd.Stdout = log
 	cmd.Stderr = log
 	setProcessGroup(cmd)
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, err
+	}
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	p := &execProcess{cmd: cmd, done: make(chan struct{})}
+	p := &execProcess{cmd: cmd, stdin: stdin, done: make(chan struct{})}
 	go func() {
 		p.err = cmd.Wait()
 		close(p.done)

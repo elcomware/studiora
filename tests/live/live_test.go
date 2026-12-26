@@ -142,6 +142,10 @@ func TestLivePreview(t *testing.T) {
 		t.Fatal("saved change not visible on the running site")
 	}
 	t.Log("a saved design change shows on the running site")
+	// All previews share WordPress's own files, so none may replace them.
+	if updates := get(t, site.URL+"/wp-admin/update-core.php"); !strings.Contains(updates, "update-core.php") || strings.Contains(updates, "action=do-core-") {
+		t.Fatalf("the preview offers to replace the shared WordPress:\n%.600s", updates)
+	}
 	if err := ss.StopLive(ctx, sum.Dir); err != nil {
 		t.Fatal(err)
 	}

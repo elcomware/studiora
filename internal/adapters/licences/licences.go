@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"studiora/internal/ports"
@@ -36,9 +37,13 @@ func (c Client) post(ctx context.Context, path string, limit int64, wait time.Du
 	if err != nil {
 		return nil, err
 	}
+	return c.ask(ctx, http.MethodPost, path, limit, wait, text)
+}
+
+func (c Client) ask(ctx context.Context, method, path string, limit int64, wait time.Duration, text []byte) ([]byte, error) {
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
-	request, err := http.NewRequestWithContext(ctx, http.MethodPost, c.Base+path, bytes.NewReader(text))
+	request, err := http.NewRequestWithContext(ctx, method, c.Base+path, bytes.NewReader(text))
 	if err != nil {
 		return nil, err
 	}
@@ -128,4 +133,25 @@ func (c Client) Packs(ctx context.Context, licence []byte) ([]ports.OfferedPack,
 // Pack implements ports.LicenceService.
 func (c Client) Pack(ctx context.Context, licence []byte, file string) ([]byte, error) {
 	return c.post(ctx, "/v1/packs/"+url.PathEscape(file), maxPack, packTime, licenceRequest{licence})
+}
+
+// Offer implements ports.LicenceService.
+func (c Client) Offer(ctx context.Context) (ports.AddOnOffer, error) {
+	data, err := c.ask(ctx, http.MethodGet, "/v1/plans", maxAnswer, answerTime, nil)
+	if err != nil {
+		return ports.AddOnOffer{}, err
+	}
+	var offer ports.AddOnOffer
+	if err := json.Unmarshal(data, &offer); err != nil {
+		return ports.AddOnOffer{}, fmt.Errorf("the licence service's answer cannot be read: %w", err)
+	}
+	if len(offer.Currency) != 3 {
+		return ports.AddOnOffer{}, fmt.Errorf("the licence service named no currency")
+	}
+	// The link is opened in the user's browser.
+	offer.Plans = slices.DeleteFunc(offer.Plans, func(p ports.AddOnPlan) bool {
+		link, err := url.Parse(p.Buy)
+		return err != nil || link.Scheme != "https" || link.Host == "" || link.User != nil
+	})
+	return offer, nil
 }

@@ -231,6 +231,34 @@ type LicenceService interface {
 	Deactivate(ctx context.Context, place LicencePlace, computer string) error
 	Packs(ctx context.Context, licence []byte) ([]OfferedPack, error)
 	Pack(ctx context.Context, licence []byte, file string) ([]byte, error)
+	// Offer is what the shop sells now, with its own prices and words.
+	Offer(ctx context.Context) (AddOnOffer, error)
+}
+
+// AddOnOffer is what the shop sells.
+type AddOnOffer struct {
+	// Currency is an ISO 4217 code.
+	Currency string      `json:"currency"`
+	Plans    []AddOnPlan `json:"plans"`
+}
+
+// AddOnPlan is one thing on sale. Its texts come from the shop.
+type AddOnPlan struct {
+	ID          string  `json:"id"`
+	Title       string  `json:"title"`
+	Description string  `json:"description"`
+	Price       float64 `json:"price"` // for one year
+	// Computers is how many may use one key, null without limit.
+	Computers *int               `json:"computers"`
+	Features  []AddOnPlanFeature `json:"features"`
+	// Buy is the page to pay on.
+	Buy string `json:"buy"`
+}
+
+// AddOnPlanFeature is a line about a plan. Value may be "".
+type AddOnPlanFeature struct {
+	Title string `json:"title"`
+	Value string `json:"value"`
 }
 
 // LicenceRefusal is the service's reason for a no, such as "places_full".

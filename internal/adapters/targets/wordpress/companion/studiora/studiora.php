@@ -38,3 +38,18 @@ add_action(
 		( new Studiora_Content() )->register();
 	}
 );
+
+/*
+ * Every preview on this computer runs the same copy of WordPress, in the
+ * version the project names, so WordPress must not replace its own files.
+ * Themes and plugins belong to the project and update as usual.
+ */
+add_filter( 'auto_update_core', '__return_false' );
+add_filter(
+	'map_meta_cap',
+	static function ( $caps, $cap ) {
+		return 'update_core' === $cap ? array( 'do_not_allow' ) : $caps;
+	},
+	10,
+	2
+);

@@ -9,7 +9,10 @@ export {
 
 export type {
     AddOnExtras,
+    AddOnOffer,
     AddOnPanel,
+    AddOnPlan,
+    AddOnPlanFeature,
     CanvasFrame,
     Capability,
     LivePreparation,
