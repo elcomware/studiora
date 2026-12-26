@@ -18,3 +18,14 @@ it("translates the lines about a language on the page", () => {
   }
   expect(exportInFrench("Unknown line")).toBe("Unknown line");
 });
+
+it("translates what the app says about add-ons that were left out", () => {
+  const said = Object.values(import.meta.glob("../../../internal/adapters/addons/{addons,files}.go", { query: "?raw", import: "default", eager: true })).join("\n");
+  const lines = ["The add-on %q could not finish, so the export leaves its files out (%v).",
+    "The add-on %q is locked, so the export leaves its files out. Renew it on the Add-ons screen to have them again.",
+    "This project is set up for the add-on %q, which is not on this computer, so the export leaves its files out."];
+  for (const line of lines) {
+    expect(said).toContain(JSON.stringify(line));
+    expect(exportInFrench(line.replace("%q", '"Site notes"').replace("%v", "why"))).toMatch(/« Site notes ».*ne contient pas ses fichiers/);
+  }
+});

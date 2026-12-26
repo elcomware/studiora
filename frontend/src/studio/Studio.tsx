@@ -6,9 +6,9 @@ import { changeListLevel, nudgeListItem } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
-import { useAddOnExtras } from "./addOnExtras";
-import type { PaidAnchor } from "./PaidTip";
-import { PaidTools, toolsPermission, type PaidThing, type ToolLock } from "./paidTools";
+import { projectPanels, sellingProduct, useAddOnExtras, type ExtraPanel } from "./addOnExtras";
+import type { PaidAnchor, PaidSubject } from "./PaidTip";
+import { PaidTools, toolsPermission, type ToolLock } from "./paidTools";
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
@@ -125,6 +125,7 @@ const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns"));
 const PaidTip = lazy(() => import("./PaidTip"));
+const ProjectPanel = lazy(() => import("./ProjectPanel"));
 const PlansInStudio = lazy(() => import("./PlansInStudio"));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
@@ -658,7 +659,7 @@ export function Studio(props: StudioProps) {
   const { known: extrasKnown, panels: extraPanels, permissions } = useAddOnExtras();
   const designsLocked = extrasKnown && !extraPanels.some((panel) => panel.place === "sections");
   const toolState = !extrasKnown || permissions.includes(toolsPermission) ? "open" : prefs.showPaid ? "locked" : "hidden";
-  const [paid, setPaid] = useState<{ thing: PaidThing; anchor?: PaidAnchor } | null>(null);
+  const [paid, setPaid] = useState<{ thing: PaidSubject; anchor?: PaidAnchor } | null>(null);
   const lastUsed = useRef<PaidAnchor>();
   useEffect(() => {
     const remember = (e: Event) => {
@@ -673,7 +674,8 @@ export function Studio(props: StudioProps) {
   const tools = useMemo<ToolLock>(() => ({ state: toolState, show: (thing) => { const anchor = lastUsed.current; setTimeout(() => setPaid({ thing, anchor })); } }), [toolState]);
   const [plansOpen, setPlansOpen] = useState(false);
   const closePlans = useCallback(() => setPlansOpen(false), []);
-  const seePlans = () => { setPaid(null); setTool(null); setPlansOpen(true); };
+  const [projectPanel, setProjectPanel] = useState<ExtraPanel | null>(null);
+  const seePlans = () => { setPaid(null); setFileOpen(false); setTool(null); setPlansOpen(true); };
   const dismissTool = () => { if (!trayWriting.current) setTool(null); };
 
   const commitSectionTray = async (original: Doc, proposal: SectionWrite) => {
@@ -1462,6 +1464,9 @@ export function Studio(props: StudioProps) {
   const selectedIssues = selected ? issuesAt(issues, selected) : [];
   const issuePaths = issues.map((i) => i.path);
   const containerTarget = tool?.panel === "containers" ? containerPlacement(doc, tool.anchor ?? selected, insertionScope, !!tool.anchor) : null;
+  const ownPanels = projectPanels(extraPanels, ws);
+  const projectOffers = ownPanels.length ? ownPanels.map((panel) => ({ label: panel.name[locale] ?? panel.name.en, run: () => setProjectPanel(panel) }))
+    : extrasKnown && prefs.showPaid ? [{ label: text("file.sell"), locked: true, run: () => setPaid({ thing: { name: text("file.sell"), product: sellingProduct }, anchor: lastUsed.current }) }] : [];
   const activeTab = tabs.some((t) => t.id === tab && !(t.contextRelevant === false && t.empty)) ? tab : "general";
 
   const addNode = (scope: string, type: string) => {
@@ -1579,6 +1584,7 @@ export function Studio(props: StudioProps) {
               onOpenRecent={(dir) => props.onNavigate({ dir })}
               onRestored={load}
               onReadDraft={openRecoveredVersion}
+              offers={projectOffers}
             />
           }
         />
@@ -2047,6 +2053,7 @@ export function Studio(props: StudioProps) {
         )}
 
         {paid && <Suspense fallback={null}><PaidTip {...paid} onSeePlans={seePlans} onClose={() => setPaid(null)} /></Suspense>}
+        {projectPanel && <Suspense fallback={null}><ProjectPanel panel={projectPanel} ws={ws} onClose={() => setProjectPanel(null)} /></Suspense>}
         {plansOpen && <Suspense fallback={null}><PlansInStudio onClose={closePlans} /></Suspense>}
         {tool && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>

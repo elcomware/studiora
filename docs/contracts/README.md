@@ -813,6 +813,16 @@ shows a page for each until its next start, when it can switch the plugin on. Af
 `.studiora/state/languages-inside-<target>` lets the next export say so when
 the plugin is no longer available.
 
+The hook `files` changes the project's own theme or plugin. It is asked only by an
+export, never by a preview, and only when the project holds settings of the
+add-on in `add-ons/<id>.json` (a JSON object of at most 64 KiB that only the add-on
+understands). It receives the fields above, `settings`, and `bundle` with `kind`,
+`root`, `version`, the `paths` of all files, and in `files` those it may change: the
+`.php`, `.css` and `.txt` files directly in the root folder. It answers
+`{"files": {...}}` with changed and new files under `root`. A path outside it, or one
+that would replace a file it did not receive, refuses the whole answer. An export
+without the add-on, or with a locked one, leaves this out and says so.
+
 The hook `starters` makes no call and needs no `addon.wasm`. Its designs are
 laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
 `starter.json`, `assets/`, `downloads/`, `cover.webp` (640x360) and
@@ -845,6 +855,12 @@ finished, so they wait under "Check again". That component receives `doc`, `page
 `open(page, language, word)`. It imports nothing from the app
 (`frontend/src/studio/AddOnPanel.tsx`). A screen that fails is closed off and
 the Studio goes on.
+
+In the place `project`, offered in the File menu and in plugin projects of the
+manifest's `kinds` and `targets`, the default export receives `contract`, `React`
+and `Icon`, and returns a component with `project` (`name`, `slug`, `kind`), `locale`,
+`settings` and `save(settings)`, which keeps an object in the project or, with
+`null`, removes it (`frontend/src/studio/ProjectPanel.tsx`).
 
 In the place `sections`, the add-on brings finished designs instead of a screen.
 Its default export receives `contract`, `heroDestination`,
@@ -903,6 +919,7 @@ shop's coupon in it. The app holds no price, plan or coupon.
 | 2026-12-26 | Design schema 30 (protected): `languages` on the sections of a page. WordPress classes `studiora-only`, `studiora-in-<tag>`. |
 | 2026-12-26 | Additive to schema 28: style property `maxFontSize`. |
 | 2026-12-26 | Additive to schema 29: `font` and `headingLineHeight` on `site.locales` entries. |
+| 2026-12-26 | Additive: add-ons can keep settings in a project (`add-ons/<id>.json`), set up in the place `project`, and change the exported theme or plugin (hook `files`). No schema change. |
 
 ### Box alignment (schema 1, optional)
 

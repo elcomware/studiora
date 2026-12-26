@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"studiora/internal/domain/addon"
+	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
 
@@ -27,7 +28,7 @@ func (s *Set) Extras() ports.AddOnExtras {
 	for _, p := range s.packs {
 		if p.panel != nil {
 			out.Panels = append(out.Panels, ports.AddOnPanel{ID: p.ID, Name: p.Name, Version: p.Version, Place: p.Place,
-				Styled: p.panel[addon.PanelStyle] != nil})
+				Styled: p.panel[addon.PanelStyle] != nil, Targets: slices.Concat([]string{}, p.Targets), Kinds: slices.Concat([]project.Kind{}, p.Kinds)})
 		}
 		for _, permission := range p.Permissions {
 			if !slices.Contains(out.Permissions, permission) {

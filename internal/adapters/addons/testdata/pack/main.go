@@ -5,8 +5,10 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net"
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -21,9 +23,28 @@ func main() {
 		Design    struct {
 			Meta struct{ Name string }
 		}
+		Settings map[string]string
+		Bundle   struct {
+			Kind, Root, Version string
+			Paths               []string
+			Files               file
+		}
 	}
 	if err := json.NewDecoder(os.Stdin).Decode(&request); err != nil {
 		panic(err)
+	}
+	if request.Hook == "files" {
+		b := request.Bundle
+		sent := strings.Join(slices.Sorted(maps.Keys(b.Files)), " ")
+		files := file{b.Root + "/functions.php": append([]byte("<?php // "+request.Settings["say"]+", "+sent+"\n"), b.Files[b.Root+"/functions.php"]...), b.Root + "/kit/start.php": []byte("<?php")}
+		if add := request.Settings["add"]; add != "" {
+			files[add] = []byte("x")
+		}
+		if request.Settings["say"] == "nothing" {
+			files = nil
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"files": files})
+		return
 	}
 	root, name, version, kind := "site-notes", "site-notes/site-notes.php", "1.0.0", "plugin"
 	activate := name

@@ -16,6 +16,7 @@ const DesignFile = "design/site.json"
 //	  design/assets/          images and files the design uses
 //	  design/history/         named design versions (not generated state)
 //	  plugin/                 plugin projects: the extension's code (target-specific)
+//	  add-ons/<id>.json       what an add-on keeps in this project, if any
 //	  exports/                zips handed to the user, per target
 //	  .studiora/
 //	    build/<target>/       compiled output per target (mounted by runtimes)
@@ -30,6 +31,7 @@ func (l Layout) Manifest() string { return filepath.Join(l.Root, ManifestFile) }
 func (l Layout) Design() string   { return filepath.Join(l.Root, filepath.FromSlash(DesignFile)) }
 func (l Layout) Assets() string   { return filepath.Join(l.Root, "design", "assets") }
 func (l Layout) Plugin() string   { return filepath.Join(l.Root, "plugin") }
+func (l Layout) AddOns() string   { return filepath.Join(l.Root, "add-ons") }
 func (l Layout) Exports() string  { return filepath.Join(l.Root, "exports") }
 func (l Layout) Internal() string { return filepath.Join(l.Root, ".studiora") }
 func (l Layout) Preview() string  { return filepath.Join(l.Internal(), "preview") }

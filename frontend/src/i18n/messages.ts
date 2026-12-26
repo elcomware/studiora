@@ -768,6 +768,7 @@ export const english = {
   "window.restore": "Restore window",
   "window.close": "Close window",
   "studio.backTip": "Back to your projects (stops this project's live preview)",
+  "file.sell": "Sell with Freemius",
   "studio.plugin": "Plugin project",
   "studio.pluginBadge": "{cms} plugin",
   "studio.pluginHelp":

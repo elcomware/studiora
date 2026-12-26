@@ -112,7 +112,9 @@ func (s *Set) hold() (release func()) {
 func (s *Set) Load(ctx context.Context) {
 	defer s.hold()()
 	for _, p := range s.packs {
-		if slices.Contains(p.Hooks, addon.HookBundles) || slices.Contains(p.Hooks, addon.HookLanguages) {
+		if slices.ContainsFunc(p.Hooks, func(hook string) bool {
+			return hook == addon.HookBundles || hook == addon.HookLanguages || hook == addon.HookFiles
+		}) {
 			_ = p.prepare(ctx)
 		}
 	}
@@ -341,6 +343,9 @@ type request struct {
 	Slug      string           `json:"slug"`
 	SiteTitle string           `json:"siteTitle"`
 	Design    *design.Document `json:"design"`
+	// Settings and Bundle are only for the hook "files".
+	Settings json.RawMessage `json:"settings,omitempty"`
+	Bundle   *ownBundle      `json:"bundle,omitempty"`
 }
 
 type bundlesAnswer struct {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Desktop } from "../api";
+import { Desktop, type Workspace } from "../api";
 
-type Extras = { panels: { id: string; name: Record<string, string>; version: string; place: string; styled: boolean }[]; permissions: string[] };
+type Extras = { panels: { id: string; name: Record<string, string>; version: string; place: string; styled: boolean; targets?: string[]; kinds?: string[] }[]; permissions: string[] };
 export type ExtraPanel = Extras["panels"][number];
 
 const none: Extras = { panels: [], permissions: [] };
@@ -25,3 +25,11 @@ export function useAddOnExtras(): Extras & { known: boolean } {
   }, []);
   return extras;
 }
+
+/** Selling what a project builds, an add-on of its own (docs/contracts). */
+export const sellingProduct = "freemius";
+
+/** The screens that set an add-on up for this project. */
+export const projectPanels = (panels: ExtraPanel[], { manifest, targets }: Workspace) => panels.filter((panel) => panel.place === "project" &&
+  (!panel.kinds?.length || panel.kinds.includes(manifest.kind)) &&
+  (!panel.targets?.length || !!targets?.some((target) => target.usable && panel.targets!.includes(target.id))));
