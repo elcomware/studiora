@@ -92,6 +92,19 @@ func TestLanguageInPreparationComesOnlyWhenWanted(t *testing.T) {
 	}
 }
 
+func TestReportCountsTranslationsOfAnotherOriginal(t *testing.T) {
+	d := Document{Site: &Site{Locales: []ContentLocale{{Tag: "fr", Label: "Français", OnPage: true}}},
+		Pages: []Page{{ID: "home", Status: PagePublished, Nodes: []Node{
+			{Type: NodeHeading, Props: map[string]string{"text": "Now £9"}, Translations: Translations{"fr": {Words: map[string]string{"text": "Now 10 €"}, From: map[string]string{"text": ""}}}},
+			{Type: NodeHeading, Props: map[string]string{"text": "Open"}, Translations: Translations{"fr": {Words: map[string]string{"text": "Ouvert"}, From: map[string]string{"text": "Open"}}}},
+			{Type: NodeHeading, Props: map[string]string{"text": "Bread"}, Translations: Translations{"fr": {Words: map[string]string{"text": "Pain"}}}},
+		}}}}
+	got := d.UntranslatedIssues()
+	if len(got) != 1 || !strings.Contains(got[0].Message, "to check again: 1.") {
+		t.Fatalf("export report: %+v", got)
+	}
+}
+
 func TestSeparatePageVersionWinsOverTheTranslation(t *testing.T) {
 	d := bilingual(t)
 	d.Pages = append(d.Pages, Page{ID: "propos", Slug: "propos", Title: "Propos", Status: PagePublished, Language: "fr", TranslationOf: "about"})
