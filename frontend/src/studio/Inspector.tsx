@@ -697,7 +697,7 @@ export default function NodeInspector(props: {
               {node.props?.dividerStyleRef && <p className="muted small">{locale === "fr" ?
                 "Modifiez le style partagé dans la galerie des séparateurs." : "Edit the shared rule in the Dividers gallery."}</p>}
               {tools.state !== "hidden" && !node.props?.dividerStyleRef && !["table-row", "table-cell", "social-link"].includes(node.type) &&
-                <button type="button" className="element-css-open" aria-haspopup="dialog"
+                <button type="button" className="element-css-open" aria-haspopup="dialog" title={tools.state === "locked" ? text("ribbon.paid") : undefined}
                   onClick={() => tools.state === "open" ? setAdvancedCSS(true) : tools.show("element-code")}>{text("advancedCss.open")}{tools.state === "locked" && <Icon name="lock" size={13} />}</button>}
               {advancedCSS && <AdvancedCSS
                 value={node.props?.[styleKey("advancedCss", props.view.device)] ?? ""}
@@ -722,7 +722,7 @@ export default function NodeInspector(props: {
         // The list opens at the foot of a long panel: bring it into view.
         <div key={adding} className="palette" role="menu" ref={list => list?.scrollIntoView({ block: "nearest" })}>
           {choices.map((c) => (
-            <button key={c.type} role="menuitem" aria-description={toolBehind(c.type) && text("ribbon.paid")}
+            <button key={c.type} role="menuitem" title={toolBehind(c.type) && text("ribbon.paid")}
               onClick={() => { const tool = toolBehind(c.type); if (tool) tools.show(tool); else add(c.type); }}>
               {caption(c.label)}{toolBehind(c.type) && <Icon name="lock" size={12} />}
             </button>

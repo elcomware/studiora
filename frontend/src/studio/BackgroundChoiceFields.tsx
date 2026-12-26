@@ -61,7 +61,7 @@ export function BackgroundChoiceFields({ path, node, device, latest, onChange }:
     <fieldset>
       <legend>{copy.choose}</legend>
       <div className="background-choice-modes">
-        {backgroundModes.filter((value) => tools.state !== "hidden" || value === mode || !lock?.(value)).map((value) => <label key={value} data-locked={lock?.(value) && value !== mode || undefined} data-checked={mode === value || undefined}>
+        {backgroundModes.filter((value) => tools.state !== "hidden" || value === mode || !lock?.(value)).map((value) => <label key={value} data-locked={lock?.(value) && value !== mode || undefined} title={lock?.(value) && value !== mode ? text("ribbon.paid") : undefined} data-checked={mode === value || undefined}>
           <input type="radio" name={`${id}-mode`} value={value} checked={mode === value} data-style-prop={value === "video" ? "backgroundVideo" : value === "picture" ? "backgroundImage" : undefined}
             aria-description={lock?.(value) && value !== mode ? text("ribbon.paid") : undefined}
             onChange={() => lock?.(value) ? tools.show("moving-backgrounds") : edit((doc) => chooseBackground(doc, path, value))} />

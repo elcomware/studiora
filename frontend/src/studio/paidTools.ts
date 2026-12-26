@@ -11,8 +11,15 @@ export const toolsPermission = "tools";
 export type PaidTool = "site-css" | "site-js" | "element-code" | "mega-menu" | "moving-backgrounds" | "motion" | "filters" |
   "forms" | "tabs" | "slideshow" | "embeds" | "shapes" | "spreadsheet" | "arrangement" | "area-rows" | "gradients" | "position" | "scrollbar";
 
-/** Open to use, locked with the way to the plans, or not to be seen. */
-export type ToolLock = { state: "open" | "locked" | "hidden"; show: (tool: PaidTool) => void };
+const designs = ["heroes", "sections", "kits"] as const;
+/** The finished designs, an add-on of their own. */
+export type PaidDesign = typeof designs[number];
+export type PaidThing = PaidTool | PaidDesign;
+export const isDesign = (thing: PaidThing): thing is PaidDesign => (designs as readonly string[]).includes(thing);
+
+/** Open to use, locked, or not to be seen. A click on something locked shows a
+ * small note beside it, with the way to the plans. */
+export type ToolLock = { state: "open" | "locked" | "hidden"; show: (thing: PaidThing) => void };
 export const PaidTools = createContext<ToolLock>({ state: "open", show: () => {} });
 export const usePaidTools = () => useContext(PaidTools);
 
@@ -38,8 +45,7 @@ export const styleTool = (key: string): PaidTool | undefined =>
   /^(gradient|texture)/.test(key) ? "gradients" : /^background(Attachment|Video)$/.test(key) ? "moving-backgrounds" :
   /^(position$|offset|zIndex$)/.test(key) ? "position" : /^(rotate$|animation)/.test(key) ? "motion" : undefined;
 
-/** The ribbon with its paid tools closed: a click tells what the tool does and
- * which plans hold it. What is already on, such as a Mega menu, can go off. */
+/** The ribbon with its paid tools closed: a click tells which plans hold them. What is already on, such as a Mega menu, can go off. */
 export function lockTools(tabs: Tab[], { state, show }: ToolLock): Tab[] {
   if (state === "open") return tabs;
   const closed = (command: Command): Command[] => {

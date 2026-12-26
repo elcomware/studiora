@@ -53,14 +53,13 @@ function heldTitle(node: DNode): string | undefined {
   }
 }
 
-export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, insertAt, onApply, onClose, onOpenHeroPatterns, onSeePlans, trayBusy, onCommitTray }: {
+export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, insertAt, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
   doc: Doc; previewDoc: Doc; projectId: string; pageId: string;
   existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
   insertAt?: GapInsertion;
   onApply: (plan: (latest: Doc) => { doc: Doc; path?: string } | null) => boolean;
   onClose: () => void;
   onOpenHeroPatterns?: () => void;
-  onSeePlans: () => void;
   trayBusy: boolean;
   onCommitTray: (original: Doc, proposal: SectionWrite) => Promise<SectionWriteStatus>;
 }) {
@@ -167,7 +166,8 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
         <span>{text("sections.category")}</span>
         <select disabled={!!existing} value={category} onChange={(event) => {
           const next = sectionCategories.find(key => key === event.target.value);
-          if (next) setCategory(next);
+          if (next && isPaidSection(next) && designs.state === "locked") tools.show("sections");
+          else if (next) setCategory(next);
         }}>
           {sectionCategories.filter(key => (key !== "footer" || !!onOpenHeroPatterns || !!existing) && (showPaid || !!existing || !isPaidSection(key) || designs.state !== "locked")).map(key => <option key={key} value={key}>{text(`sections.category.${key}`)}{isPaidSection(key) && designs.state === "locked" && !existing && ` (${paidWord[language]})`}</option>)}
         </select>
@@ -286,7 +286,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           </li>)}
         </ul>
       </fieldset>}
-      {missing ? <DesignsNotHere what="sections" state={missing} onSeePlans={onSeePlans} /> : <div ref={disableWhileSaving}>
+      {missing ? <DesignsNotHere what="sections" state={missing} /> : <div ref={disableWhileSaving}>
         <div className="section-library-toolbar">
           <strong>{text(`sections.category.${category}`)}</strong>
           <div className="section-library-preview-controls">

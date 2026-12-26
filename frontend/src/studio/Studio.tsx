@@ -7,7 +7,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { askConfirm } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
 import { useAddOnExtras } from "./addOnExtras";
-import { PaidTools, toolsPermission, type PaidTool, type ToolLock } from "./paidTools";
+import type { PaidAnchor } from "./PaidTip";
+import { PaidTools, toolsPermission, type PaidThing, type ToolLock } from "./paidTools";
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
@@ -123,7 +124,7 @@ const DividerGallery = lazy(() => import("./DividerGallery"));
 const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns"));
-const PaidToolDialog = lazy(() => import("./PaidToolDialog"));
+const PaidTip = lazy(() => import("./PaidTip"));
 const PlansInStudio = lazy(() => import("./PlansInStudio"));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
@@ -657,11 +658,22 @@ export function Studio(props: StudioProps) {
   const { known: extrasKnown, panels: extraPanels, permissions } = useAddOnExtras();
   const designsLocked = extrasKnown && !extraPanels.some((panel) => panel.place === "sections");
   const toolState = !extrasKnown || permissions.includes(toolsPermission) ? "open" : prefs.showPaid ? "locked" : "hidden";
-  const [paidTool, setPaidTool] = useState<PaidTool | null>(null);
-  const tools = useMemo<ToolLock>(() => ({ state: toolState, show: setPaidTool }), [toolState]);
+  const [paid, setPaid] = useState<{ thing: PaidThing; anchor?: PaidAnchor } | null>(null);
+  const lastUsed = useRef<PaidAnchor>();
+  useEffect(() => {
+    const remember = (e: Event) => {
+      const target = e.target instanceof Element ? e.target.closest<HTMLElement>("button, label, select, input, [role=option]") : null;
+      if (target) lastUsed.current = { element: target, box: target.getBoundingClientRect() };
+    };
+    window.addEventListener("click", remember, true);
+    window.addEventListener("keydown", remember, true);
+    return () => { window.removeEventListener("click", remember, true); window.removeEventListener("keydown", remember, true); };
+  }, []);
+  // After the menu or list that held the click has closed.
+  const tools = useMemo<ToolLock>(() => ({ state: toolState, show: (thing) => { const anchor = lastUsed.current; setTimeout(() => setPaid({ thing, anchor })); } }), [toolState]);
   const [plansOpen, setPlansOpen] = useState(false);
   const closePlans = useCallback(() => setPlansOpen(false), []);
-  const seePlans = () => { setPaidTool(null); setTool(null); setPlansOpen(true); };
+  const seePlans = () => { setPaid(null); setTool(null); setPlansOpen(true); };
   const dismissTool = () => { if (!trayWriting.current) setTool(null); };
 
   const commitSectionTray = async (original: Doc, proposal: SectionWrite) => {
@@ -1881,8 +1893,8 @@ export function Studio(props: StudioProps) {
               <div className="inspector-panel-actions">
                 {toolState !== "hidden" && page && selected && getNode(canvasDesign ?? doc, selected) && (
                   <button type="button" className="rail-toggle" data-command="view-element-source"
-                    title={text("source.open")} aria-label={text("source.open")}
-                    onClick={() => toolState === "locked" ? setPaidTool("element-code") : setSource({ design: canvasDesign ?? doc, pageId: page.id, view: postView, path: selected })}>
+                    title={toolState === "locked" ? `${text("source.open")} · ${text("ribbon.paid")}` : text("source.open")} aria-label={text("source.open")}
+                    onClick={() => toolState === "locked" ? tools.show("element-code") : setSource({ design: canvasDesign ?? doc, pageId: page.id, view: postView, path: selected })}>
                     <Icon name="code" size={16} />
                   </button>
                 )}
@@ -2034,7 +2046,7 @@ export function Studio(props: StudioProps) {
           </Suspense>
         )}
 
-        {paidTool && <Suspense fallback={null}><PaidToolDialog tool={paidTool} onSeePlans={seePlans} onClose={() => setPaidTool(null)} /></Suspense>}
+        {paid && <Suspense fallback={null}><PaidTip {...paid} onSeePlans={seePlans} onClose={() => setPaid(null)} /></Suspense>}
         {plansOpen && <Suspense fallback={null}><PlansInStudio onClose={closePlans} /></Suspense>}
         {tool && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
@@ -2098,7 +2110,7 @@ export function Studio(props: StudioProps) {
               }} />
             ) : tool.panel === "hero-patterns" ? (
               tool.pageId && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-              <HeroPatterns doc={doc} pageId={tool.pageId} onSeePlans={seePlans} onChoose={(node) => {
+              <HeroPatterns doc={doc} pageId={tool.pageId} onChoose={(node) => {
                 // Media preparation can outlive a save response. Build on the
                 // current draft and the page bound when the dialog opened.
                 const latest = docRef.current;
@@ -2140,9 +2152,10 @@ export function Studio(props: StudioProps) {
             ) : tool.panel === "section-library" ? (
               tool.pageId && <SectionLibraryTool doc={doc} previewDoc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
                 existing={tool.section} insertAt={tool.insertAt} onClose={dismissTool}
-                trayBusy={trayBusy} onCommitTray={commitSectionTray} onSeePlans={seePlans}
+                trayBusy={trayBusy} onCommitTray={commitSectionTray}
                 onOpenHeroPatterns={tool.insertAt || (designsLocked && !prefs.showPaid) ? undefined : () => {
-                  if (!tool.section && tool.pageId && tool.pageId === page?.id)
+                  if (designsLocked) tools.show("heroes");
+                  else if (!tool.section && tool.pageId && tool.pageId === page?.id)
                     setTool({ panel: "hero-patterns", pageId: tool.pageId, sectionFlow: true });
                 }} onApply={plan => {
                   const latest = docRef.current;
@@ -2157,7 +2170,6 @@ export function Studio(props: StudioProps) {
               <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
                 <TemplateLibraryTool doc={doc} latestDoc={() => docRef.current} projectId={ws.manifest.id}
                   pageId={tool.pageId ?? ""}
-                  onSeePlans={seePlans}
                   onBack={() => setTool({ panel: "structure" })}
                   onApply={(next) => { edit(next, ""); setTool(null); }} />
               </Suspense>

@@ -23,8 +23,11 @@ test("a locked tool says what it does and where to get it, in the ribbon and the
   await page.locator('[data-command="insert-tabs"]').click();
   await expect(card).toHaveAccessibleName("Tabs");
   await expect(card).toContainText("Included in Mini and Ultimate.");
+  const box = (await card.boundingBox())!;
+  expect(box.width).toBeLessThan(300);
+  expect(box.height).toBeLessThan(120);
   await audit(page, "a tool that a plan adds");
-  await card.getByRole("button", { name: "See plans or enter a key" }).click();
+  await card.getByRole("button", { name: "See plans" }).click();
   await expect(card).toHaveAccessibleName("Add-ons");
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-command="insert-details"] .paid-mark')).toHaveCount(0);

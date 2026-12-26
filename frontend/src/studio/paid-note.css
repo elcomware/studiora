@@ -4,3 +4,9 @@
 .paid-note .icon { margin: 0; color: inherit; }
 [dir="rtl"] .paid-note .icon:last-child { transform: scaleX(-1); }
 .paid-lock { margin-inline-start: auto; }
+.paid-tip { position: fixed; z-index: 1000; inline-size: max-content; max-inline-size: 280px; padding: 9px 12px; border: 1px solid #d5daec; border-radius: 8px; background: #fff; color: #1f2937; box-shadow: 0 6px 20px rgb(15 23 42 / .16); font-size: 12px; line-height: 1.45; text-align: start; }
+.paid-tip:focus { outline: none; }
+.paid-tip strong { display: flex; align-items: center; gap: 6px; }
+.paid-tip strong .icon { flex: none; margin: 0; color: var(--accent); }
+.paid-tip p { margin: 2px 0 0; }
+.paid-tip .link { color: var(--accent); }

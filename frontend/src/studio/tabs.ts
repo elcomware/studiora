@@ -2292,7 +2292,7 @@ function openTabs(ctx: TabContext): Tab[] {
       ...(ctx.openHeroPatterns && ctx.designs !== "hidden" ? [{
         id: "hero-patterns", label: "Hero patterns…", icon: "template" as const, paid: ctx.designs === "locked",
         keywords: "hero patterns section banner layout video overlay",
-        opensDialog: true, run: ctx.openHeroPatterns,
+        opensDialog: true, run: ctx.designs === "locked" && ctx.tools ? () => ctx.tools?.show("heroes") : ctx.openHeroPatterns,
       }] : []),
       insertCmd(ctx, "slideshow", "slides"),
     ] },
