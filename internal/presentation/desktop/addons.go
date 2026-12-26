@@ -3,11 +3,6 @@ package desktop
 import (
 	"context"
 	"encoding/json"
-	"errors"
-	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 
 	"studiora/internal/application/activation"
 )
@@ -55,30 +50,5 @@ func (a *API) SaveAddOnRequest(title string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	dir, err := a.Dialogs.ChooseFolder(title)
-	if err != nil || dir == "" {
-		return "", err
-	}
-	for n := 1; ; n++ {
-		name := "studiora-request.json"
-		if n > 1 {
-			name = fmt.Sprintf("studiora-request-%d.json", n)
-		}
-		path := filepath.Join(dir, name)
-		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
-		if errors.Is(err, fs.ErrExist) {
-			// The same request again needs no second file.
-			if old, readErr := os.ReadFile(path); readErr == nil && string(old) == text {
-				return path, nil
-			}
-			if n < 100 {
-				continue
-			}
-		}
-		if err != nil {
-			return "", err
-		}
-		_, err = f.WriteString(text)
-		return path, errors.Join(err, f.Close())
-	}
+	return a.SaveText(title, "studiora-request.json", text)
 }

@@ -26,6 +26,8 @@
 .modal.studio-tool-compact { --tool-width: 480px; }
 .modal.studio-tool-settings { --tool-width: 820px; }
 .modal.studio-tool-gallery { --tool-width: 860px; }
+/* A screen of its own, such as one an add-on brings. */
+.modal.studio-tool-workspace { --tool-width: 1240px; max-block-size: none; block-size: calc(100dvh - 28px - var(--window-bar, 0px)); }
 /* Room to write: the text column stays readable on a wide window. */
 .modal.studio-tool-writing { --tool-width: clamp(680px, 66vw, 940px); }
 .modal.studio-tool-dialog[open] { display: flex; flex-direction: column; }

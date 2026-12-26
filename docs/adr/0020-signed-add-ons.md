@@ -27,6 +27,13 @@ targets instead would hide their optional interfaces.
 - `STUDIORA_ADDONS_DIR` and `STUDIORA_LICENCES_DIR` choose other places, for
   servers.
 
+**Screens.** A pack can bring a screen as a JavaScript module. Unlike its other
+code, it runs with the app's rights, because it draws inside the Studio. That
+is acceptable only because the same signature check comes first and we alone
+hold the key; opening packs to other makers would need another way. The module
+gets what it may use from the app and imports nothing, so the app can change
+underneath.
+
 **Activation.** With a key, the app asks a licence service for the signed
 licence and the packs. It sends the key and a random code for this computer,
 and nothing about projects. About once a month it asks for a renewed licence.

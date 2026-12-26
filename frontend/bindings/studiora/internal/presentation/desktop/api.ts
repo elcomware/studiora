@@ -60,6 +60,13 @@ export function AddDownloadFile(dir: string, name: string, data: string | null):
 }
 
 /**
+ * AddOnExtras lists the screens and permissions of the add-ons in use.
+ */
+export function AddOnExtras(): $CancellablePromise<ports$0.AddOnExtras> {
+    return $Call.ByID(4158329829);
+}
+
+/**
  * AddOnRequest returns that file's text, for a browser to download.
  */
 export function AddOnRequest(): $CancellablePromise<string> {
@@ -324,6 +331,15 @@ export function SaveDesign(dir: string, doc: design$0.Document): $CancellablePro
  */
 export function SaveRecoveryElsewhere(title: string, doc: design$0.Document): $CancellablePromise<string> {
     return $Call.ByID(2595204466, title, doc);
+}
+
+/**
+ * SaveText writes a text to a folder the user chooses, and returns its path,
+ * or "" when the user cancels. It never replaces a file: another one of the
+ * same name gets a number.
+ */
+export function SaveText(title: string, name: string, text: string): $CancellablePromise<string> {
+    return $Call.ByID(1642530662, title, name, text);
 }
 
 /**

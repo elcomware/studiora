@@ -1,9 +1,12 @@
-import { useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { alternateLanguage, primaryLanguage, updateSite, type Doc, type Page } from "./doc";
+import { useAddOnExtras } from "./addOnExtras";
 import { Icon } from "./icons";
 import { canAddLanguage, languagesOn, pageWords, primaryLabel, separateVersion, type Word } from "./translations";
 import "./languages.css";
+
+const AddOnPanel = lazy(() => import("./AddOnPanel"));
 
 const copy = {
   en: {
@@ -34,6 +37,9 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
 }) {
   const { locale, number } = useText();
   const say = copy[locale === "fr" ? "fr" : "en"];
+  const extras = useAddOnExtras(), panels = extras.panels.filter((panel) => panel.place === "languages");
+  const [open, setOpen] = useState("");
+  const opened = panels.find((panel) => panel.id === open);
   const root = doc.pages?.find((item) => item.id === page.translationOf) ?? page;
   const held = useMemo(() => languagesOn(doc, root).map((item) => ({ ...item, words: pageWords(doc, root, item.tag) })), [doc, root]);
   const separate = (doc.site?.locales ?? []).flatMap((item) => {
@@ -63,13 +69,13 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
     const word = [...words.slice(from + 1), ...words.slice(0, from + 1)].find((item) => item.state !== "ready");
     if (word) onWord(word);
   };
-  return <div className="language-bar">
+  return <><div className="language-bar">
     <div className="language-tabs" role="group" aria-label={say.bar}>
       {tabs.map((tab) => <button key={tab.tag} type="button" aria-pressed={tab.on} lang={tab.tag} onClick={tab.choose}
         aria-label={tab.left ? say.left(tab.label, tab.left) : undefined}>
         <bdi>{tab.label}</bdi>{tab.left > 0 && <small>{number.format(tab.left)}</small>}
       </button>)}
-      {canAddLanguage(doc) && <button type="button" className="language-add" aria-label={say.add} title={say.add} onClick={onAdd}><Icon name="new" size={13} /></button>}
+      {canAddLanguage(doc, extras.permissions) && <button type="button" className="language-add" aria-label={say.add} title={say.add} onClick={onAdd}><Icon name="new" size={13} /></button>}
     </div>
     {active && <>
       <span className="language-todo" role="status">
@@ -84,5 +90,12 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
         }} />{say.visible}
       </label>
     </>}
-  </div>;
+    {held.length > 0 && panels.map((panel) => <button key={panel.id} type="button" className="language-next language-panel" onClick={() => setOpen(panel.id)}>
+      <Icon name="title" size={13} /> {panel.name[locale] ?? panel.name.en}</button>)}
+  </div>
+    {opened && <Suspense fallback={null}>
+      <AddOnPanel panel={opened} doc={doc} page={root} language={language} onChange={onChange} onClose={() => setOpen("")}
+        onOpen={(at, tag, word) => { setOpen(""); if (at.id !== page.id) onOpen(at); onLanguage(tag); if (word) onWord(word); }} />
+    </Suspense>}
+  </>;
 }

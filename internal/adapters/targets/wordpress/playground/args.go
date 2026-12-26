@@ -143,9 +143,13 @@ func BlueprintPath(l project.Layout) string {
 // SiteURL is the loopback URL of a site on port.
 func SiteURL(port int) string { return fmt.Sprintf("http://127.0.0.1:%d", port) }
 
-// AdminURL is where the running site is managed. The server signs the browser
-// in on its first visit (--login).
-func AdminURL(port int) string { return SiteURL(port) + "/wp-admin/" }
+// AdminURL is where the running site is managed. It asks for a new sign-in:
+// --login only signs a browser in once, and its cookies are shared by every
+// preview on this computer, so a second start or project would ask for a
+// password nobody was given.
+func AdminURL(port int) string {
+	return SiteURL(port) + "/wp-admin/?playground_force_auto_login_as_user=admin"
+}
 
 type step map[string]any
 
@@ -154,7 +158,10 @@ type step map[string]any
 // companion plugin and the plugin being built runs every boot.
 func Blueprint(spec ports.SiteSpec, firstBoot bool) ([]byte, error) {
 	steps := []step{
-		{"step": "defineWpConfigConsts", "consts": map[string]any{"STUDIORA_DESKTOP": true}},
+		{"step": "defineWpConfigConsts", "consts": map[string]any{
+			"STUDIORA_DESKTOP":                    true,
+			"PLAYGROUND_FORCE_AUTO_LOGIN_ENABLED": true, // for AdminURL
+		}},
 		{"step": "activatePlugin", "pluginPath": CompanionSlug + "/studiora.php"},
 	}
 	landing := "/"

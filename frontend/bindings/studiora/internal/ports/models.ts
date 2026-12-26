@@ -6,6 +6,25 @@
 import * as project$0 from "../domain/project/models.js";
 
 /**
+ * AddOnExtras is what packs add to the Studio itself.
+ */
+export interface AddOnExtras {
+    "panels": AddOnPanel[] | null;
+    "permissions": string[] | null;
+}
+
+/**
+ * AddOnPanel is a screen a pack adds.
+ */
+export interface AddOnPanel {
+    "id": string;
+    "name": { [_ in string]?: string } | null;
+    "version": string;
+    "place": string;
+    "styled": boolean;
+}
+
+/**
  * CanvasFrame carries only the content/style of a read-only canvas document.
  * The editor owns the document's origin, script policy and navigation.
  */
