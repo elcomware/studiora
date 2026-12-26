@@ -5,7 +5,9 @@
 //     the files their design refers to as assets/<name>, and
 //     designs/<id>/starter.json is what the catalogue shows. Its picture
 //     is frontend/src/screens/starter-covers/<id>.webp (640x360) and
-//     large/<id>.webp (1280x720). Nothing else lists the starters.
+//     large/<id>.webp (1280x720), and views/<id>-1.webp and up are
+//     pictures of its other pages (1280x720). Nothing else lists the
+//     starters.
 //   - plugins/<target>/<id>/: plugin starters. Plugins are code written
 //     against one CMS, so each belongs to its target.
 //

@@ -388,7 +388,8 @@ owner's Linux feedback on Welcome, My projects, New project and the gallery.
 - The sidebar has a Starters page with every website starter, its category,
   page count, languages and a search. Adding a starter means adding its files:
   `starters/designs/<id>.json`, `<id>/starter.json`, `<id>/assets/` and two
-  pictures in `frontend/src/screens/starter-covers/`. Home, Starters and New
+  pictures in `frontend/src/screens/starter-covers/`, with pictures of other
+  pages in its `views/`. Home, Starters and New
   project then list it. Checked with made-up starters only.
 - Interface language and Preferences are on the launcher. A first start
   follows a French system language. Starter names and descriptions are
