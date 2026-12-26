@@ -24,7 +24,9 @@ written in several languages, seen while designing and in previews.
    it. A language can stay hidden while it is prepared: previews show it,
    exports leave it out.
 6. Separate page versions stay, and win over translations for their page.
-   They fit pages that must differ by more than their words.
+   They fit pages that must differ by more than their words. Their links to
+   a page that holds the language itself lead to it in that language, as do
+   those of layouts, parts and menus only they show.
 7. An add-on can bring a plugin that shows the languages on the website
    itself. Then the pages stay whole: a target compiles only the original
    words, and still knows nothing about translations. Without the add-on the

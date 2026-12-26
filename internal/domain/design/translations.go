@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strconv"
@@ -185,6 +186,9 @@ func (d Document) OriginPath(path string) string {
 	return path
 }
 
+// pageLinks are the properties that name another page of the design.
+var pageLinks = []string{"page", "privacyPage"}
+
 type languageSplit struct {
 	src     Document
 	out     Document
@@ -261,6 +265,125 @@ func (x *languageSplit) language(locale ContentLocale) {
 		copied.Nodes = x.nodes(page.Nodes)
 		x.out.Pages = append(x.out.Pages, copied)
 	}
+	x.relink(held)
+}
+
+// relink keeps visitors of separate versions in their language: a link to a
+// page that now holds that language itself leads to it there. It reaches the
+// layouts, parts and menus that only pages in this language show.
+func (x *languageSplit) relink(held []Page) {
+	to := make(map[string]string, len(held))
+	for _, page := range held {
+		to[page.ID] = x.pages[page.ID]
+	}
+	only := x.src.shownOnlyIn(x.tag)
+	for i, page := range x.out.Pages[:len(x.src.Pages)] {
+		if page.TranslationOf == "" || !strings.EqualFold(page.Language, x.tag) {
+			continue
+		}
+		if id := to[page.BelongsTo]; id != "" {
+			page.BelongsTo = id
+		}
+		page.Nodes = relinkNodes(page.Nodes, to)
+		x.out.Pages[i] = page
+	}
+	for i, t := range x.out.Templates[:len(x.src.Templates)] {
+		if only["template:"+t.ID] {
+			x.out.Templates[i].Nodes = relinkNodes(t.Nodes, to)
+		}
+	}
+	for i, p := range x.out.Parts[:len(x.src.Parts)] {
+		if only["part:"+p.ID] {
+			x.out.Parts[i].Nodes = relinkNodes(p.Nodes, to)
+		}
+	}
+	for i, m := range x.out.Menus[:len(x.src.Menus)] {
+		if only["menu:"+m.ID] {
+			x.out.Menus[i].Items = relinkItems(m.Items, to)
+		}
+	}
+}
+
+// shownOnlyIn names the layouts, parts and menus that nothing but separate
+// versions in one language shows.
+func (d Document) shownOnlyIn(tag string) map[string]bool {
+	only := map[string]bool{}
+	var nodes func([]Node, bool)
+	see := func(key string, inside bool, walk func()) {
+		before, seen := only[key]
+		if seen && (before == inside || !before) {
+			return
+		}
+		only[key] = inside
+		walk()
+	}
+	part := func(ref string, inside bool) {
+		if p, ok := d.Part(ref); ok {
+			see("part:"+ref, inside, func() { nodes(p.Nodes, inside) })
+		}
+	}
+	nodes = func(list []Node, inside bool) {
+		for _, n := range list {
+			switch n.Type {
+			case NodePart:
+				part(n.Prop("ref"), inside)
+			case NodeMenu:
+				see("menu:"+n.Prop("menu"), inside, func() {})
+			}
+			nodes(n.Children, inside)
+		}
+	}
+	template := func(t Template, inside bool) {
+		see("template:"+t.ID, inside, func() {
+			nodes(t.Nodes, inside)
+			if t.Sidebar != nil {
+				part(t.Sidebar.Part, inside)
+			}
+		})
+	}
+	for _, page := range d.Pages {
+		inside := page.TranslationOf != "" && strings.EqualFold(page.Language, tag)
+		template(d.TemplateFor(page), inside)
+		nodes(page.Nodes, inside)
+	}
+	for _, t := range d.Templates {
+		if _, used := only["template:"+t.ID]; !used {
+			template(t, false)
+		}
+	}
+	return only
+}
+
+func relinkNodes(nodes []Node, to map[string]string) []Node {
+	out := slices.Clone(nodes)
+	for i, n := range out {
+		for _, key := range pageLinks {
+			if id := to[n.Props[key]]; id != "" {
+				n.Props = maps.Clone(n.Props)
+				n.Props[key] = id
+			}
+		}
+		n.Children = relinkNodes(n.Children, to)
+		out[i] = n
+	}
+	return out
+}
+
+func relinkItems(items []MenuItem, to map[string]string) []MenuItem {
+	out := slices.Clone(items)
+	for i, it := range out {
+		if id := to[it.Page]; id != "" {
+			it.Page = id
+		}
+		if it.Panel != nil && to[it.Panel.CaptionPage] != "" {
+			panel := *it.Panel
+			panel.CaptionPage = to[panel.CaptionPage]
+			it.Panel = &panel
+		}
+		it.Items = relinkItems(it.Items, to)
+		out[i] = it
+	}
+	return out
 }
 
 // name gives a copy an id of its own that still says where it comes from.
@@ -366,7 +489,7 @@ func (x *languageSplit) nodes(nodes []Node) []Node {
 	out := slices.Clone(nodes)
 	for i, n := range out {
 		props := n.wordsIn(x.tag)
-		for _, key := range []string{"page", "privacyPage"} {
+		for _, key := range pageLinks {
 			if props[key] != "" {
 				props[key] = x.page(props[key])
 			}
