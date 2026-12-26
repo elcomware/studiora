@@ -5,19 +5,24 @@ import { useText } from "./i18n/InterfaceLanguage";
 import { shell } from "./shell";
 import "./window-bar.css";
 
-// Studiora's own title bar, where the desktop window has none (Linux and
-// Windows). The bar is the launcher's top row; in Studio the project header
-// takes its place, so the workspace loses no height. --window-bar holds its
-// height for everything that measures the window.
+// Studiora's own top bar, the same in the desktop window and in a web browser.
+// The bar is the launcher's top row; in Studio the project header takes its
+// place, so the workspace loses no height. Where the desktop window has no
+// system bar (Linux and Windows) it also moves the window and carries its
+// buttons; a browser has those itself. --window-bar holds its height for
+// everything that measures the window.
+type Bar = "none" | "window" | "browser";
 
-function useWindowBar() {
-  const [own, setOwn] = useState(false);
+function useBar() {
+  const [bar, setBar] = useState<Bar>("none");
   useEffect(() => {
     let active = true;
-    void shell().then((info) => { if (active) setOwn(info.windowBar); }, () => undefined);
+    void shell().then((info) => {
+      if (active) setBar(info.browser ? "browser" : info.windowBar ? "window" : "none");
+    }, () => undefined);
     return () => { active = false; };
   }, []);
-  return own;
+  return bar;
 }
 
 // The window manager can maximise too (keyboard, snapping), so the button
@@ -62,7 +67,13 @@ const dragsWindow = (event: MouseEvent) => event.target instanceof Element &&
   getComputedStyle(event.target).getPropertyValue("--window-area").trim() === "drag";
 
 export function WindowBar() {
-  const own = useWindowBar();
+  const bar = useBar();
+  const own = bar === "window";
+  useEffect(() => {
+    if (bar !== "browser") return;
+    document.documentElement.dataset.windowBar = "browser";
+    return () => { delete document.documentElement.dataset.windowBar; };
+  }, [bar]);
   useEffect(() => {
     if (!own) return;
     const root = document.documentElement;
@@ -107,17 +118,17 @@ export function WindowBar() {
       window.removeEventListener("blur", focus);
     };
   }, [own]);
-  return own ? <div className="window-bar"><img src={brandLogo} alt="Studiora" height={18} /></div> : null;
+  return bar !== "none" ? <div className="window-bar"><img src={brandLogo} alt="Studiora" height={18} /></div> : null;
 }
 
 // After the app in the page: WebView2 adds up the title-bar areas in page
 // order, so the buttons and the top resize edge must come after Studio's bar.
 export function WindowControls() {
-  return useWindowBar() ? <><WindowButtons /><div className="window-edge" /></> : null;
+  return useBar() === "window" ? <><WindowButtons /><div className="window-edge" /></> : null;
 }
 
 // An open dialog makes everything outside it inert, but the window must still
 // move, resize and close. The dialog therefore carries the bar as well.
 export function ModalWindowBar() {
-  return useWindowBar() ? <div className="window-bar-modal"><WindowButtons /></div> : null;
+  return useBar() === "window" ? <div className="window-bar-modal"><WindowButtons /></div> : null;
 }
