@@ -158,9 +158,14 @@ button .icon { margin-top: -2px; }
 .cmd span { text-align: center; }
 .cmd[aria-disabled="true"] { opacity: .45; }
 .cmd.unavailable { opacity: .5; }
-.cmd.paid > :is(.icon, span) { opacity: .5; }
+/* It answers a click, so its words stay readable. */
+.cmd.paid > .icon { opacity: .5; }
+.cmd.paid > span { color: #5b6472; }
 .cmd .paid-mark { position: absolute; top: 3px; right: 12px; display: grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
-.cmd .paid-mark .icon { width: 9px; height: 9px; margin: 0; color: #fff; }
+.cmd .paid-mark .icon, .cmd.small .paid-mark .icon { width: 9px; height: 9px; margin: 0; color: #fff; }
+/* On a small button the mark sits on the corner of the icon, off the words. */
+.cmd.small .paid-mark { top: auto; bottom: 0; right: auto; inset-inline-start: 9px; width: 12px; height: 12px; }
+.cmd.small .paid-mark .icon { width: 7px; height: 7px; }
 .cmd .soon { position: absolute; top: 2px; right: 2px; font-size: 8px; text-transform: uppercase; letter-spacing: .05em; background: #f1f5f9; color: #64748b; border-radius: 3px; padding: 0 3px; }
 .cmd.primary { background: var(--accent); color: #fff; }
 .cmd.primary .icon { color: #fff; }

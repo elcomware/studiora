@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import {createProject} from "./fixtures/create-project";
 import {clickRibbonCommand} from "./fixtures/ribbon";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test.use({actionTimeout:8000});
 test("upgrades a known legacy gallery only on Apply, conserving photos and links through undo and reopen",async({page})=>{

@@ -2,6 +2,7 @@ import { canChangeListLevel, changeListLevel, type ListLevelDirection } from "./
 import { insertImageText } from "./imageTextModel";
 import { advisoryFor, type CapabilityEntry } from "./capabilities";
 import { inspectorFieldTab } from "./inspectorCapabilities";
+import { lockTools, type ToolLock } from "./paidTools";
 import {
   duplicate,
   findFirst,
@@ -75,6 +76,8 @@ export type TabContext = {
   openHeroPatterns?: () => void;
   // What the finished designs are here: to use, to buy, or not to be seen.
   designs?: "locked" | "hidden";
+  // The same for the advanced tools, and where a click on a locked one leads.
+  tools?: ToolLock;
   openSectionLibrary?: () => void;
   openDividerGallery?: () => void;
   openSectionArrangement?: () => void;
@@ -2117,6 +2120,11 @@ function regionsTab(ctx: TabContext, active?: RegionTab): Tab {
 // Build task tabs followed by selection and region tools. All commands
 // remain indexed by the finder, even while their tab is contextual.
 export function studioTabs(ctx: TabContext): Tab[] {
+  const tabs = openTabs(ctx);
+  return ctx.tools ? lockTools(tabs, ctx.tools) : tabs;
+}
+
+function openTabs(ctx: TabContext): Tab[] {
   const tabs = baseTabs(ctx);
   const header = regionPart(ctx, "header");
   const menu = header ? findFirst(ctx.doc, `part:${header.id}`, "menu") : "";
@@ -2284,7 +2292,7 @@ export function studioTabs(ctx: TabContext): Tab[] {
       ...(ctx.openHeroPatterns && ctx.designs !== "hidden" ? [{
         id: "hero-patterns", label: "Hero patterns…", icon: "template" as const, paid: ctx.designs === "locked",
         keywords: "hero patterns section banner layout video overlay",
-        opensDialog: true, run: ctx.openHeroPatterns,
+        opensDialog: true, run: ctx.designs === "locked" && ctx.tools ? () => ctx.tools?.show("heroes") : ctx.openHeroPatterns,
       }] : []),
       insertCmd(ctx, "slideshow", "slides"),
     ] },

@@ -1,5 +1,7 @@
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { formAround, getNode, setProp, type DNode, type Doc } from "./doc";
 import { Icon, type IconName } from "./icons";
 import { ItemName, ItemRows } from "./ItemRows";
@@ -63,6 +65,7 @@ export function FormEditing({ path, node, doc, latest, onChange, onSelect }: {
   const { locale } = useText();
   const copy = words[locale];
   const [adding, setAdding] = useState(false);
+  const closed = usePaidTools().state !== "open";
   const edit = (change: (doc: Doc) => Doc | null) => {
     const current = latest();
     if (!current || getNode(current, path)?.type !== node.type) return;
@@ -85,7 +88,7 @@ export function FormEditing({ path, node, doc, latest, onChange, onSelect }: {
         rows={questions.map(({ node: question }) => ({ node: question, name: question.props?.text ?? "", icon: icons[kindOf(question)], kind: copy.kinds[kindOf(question)],
           mark: question.props?.fieldRequired === "true" ? copy.needed : undefined }))}
         onMove={(from, to) => edit((current) => moveQuestion(current, path, from, to))}
-        onDuplicate={(index) => edit((current) => copyQuestion(current, path, index))}
+        onDuplicate={closed ? undefined : (index) => edit((current) => copyQuestion(current, path, index))}
         onRemove={(index) => edit((current) => removeQuestion(current, path, index))}
         body={(index) => {
           const { path: at, node: question } = questions[index];
@@ -108,8 +111,9 @@ export function FormEditing({ path, node, doc, latest, onChange, onSelect }: {
             </>}
           </>;
         }} />
-      <button type="button" aria-expanded={adding} aria-controls={adding ? `${id}-kinds` : undefined} onClick={() => setAdding(!adding)}><Icon name="new" size={15} /> {copy.add}</button>
-      {adding && <div className="item-kinds" id={`${id}-kinds`} role="group" aria-label={copy.kind}
+      {closed ? <PaidNote tool="forms" /> :
+        <button type="button" aria-expanded={adding} aria-controls={adding ? `${id}-kinds` : undefined} onClick={() => setAdding(!adding)}><Icon name="new" size={15} /> {copy.add}</button>}
+      {adding && !closed && <div className="item-kinds" id={`${id}-kinds`} role="group" aria-label={copy.kind}
         onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setAdding(false); } }}>
         {(Object.keys(copy.kinds) as Kind[]).map((kind, index) => <button key={kind} type="button" autoFocus={index === 0}
           onClick={() => { setAdding(false); edit((current) => addQuestion(current, path, kind, copy.texts[kind])); }}><Icon name={icons[kind]} size={16} />{copy.kinds[kind]}</button>)}

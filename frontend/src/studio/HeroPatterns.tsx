@@ -11,10 +11,10 @@ import "./hero-patterns.css";
 
 type Choice = { doc: Doc; pageId: string; onChoose: (node: DNode) => void };
 
-export default function HeroPatterns({ onSeePlans, ...choice }: Choice & { onSeePlans: () => void }) {
+export default function HeroPatterns(choice: Choice) {
   const designs = useDesigns();
   return designs.state === "ready" ? <Gallery {...choice} patterns={designs.pack.heroes} />
-    : <DesignsNotHere what="heroes" state={designs.state} onSeePlans={onSeePlans} />;
+    : <DesignsNotHere what="heroes" state={designs.state} />;
 }
 
 function Gallery({ patterns, doc, pageId, onChoose }: Choice & { patterns: HeroPattern[] }) {

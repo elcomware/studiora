@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
-import { withDesigns } from "./fixtures/designs";
+import { withDesigns, withTools } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test.use({ actionTimeout: 8000 });
 

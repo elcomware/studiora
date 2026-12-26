@@ -1,5 +1,8 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test.use({ actionTimeout: 8_000 });
 

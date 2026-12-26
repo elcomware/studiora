@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { audit } from "./fixtures/audit";
 import { createProject } from "./fixtures/create-project";
-import { withDesigns } from "./fixtures/designs";
+import { withDesigns, withTools } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 // The finished designs are an add-on. Here it is missing: the app says so
@@ -22,11 +22,10 @@ test("shows what a plan adds, leads to the plans, and hides it on request", asyn
   await heroes.click();
   const patterns = page.getByRole("dialog", { name: "Hero patterns", exact: true });
   await expect(patterns).toContainText("Included in Starter and Pro.");
-  await expect(patterns.locator("[data-hero-pattern]")).toHaveCount(0);
   await audit(page, "designs that a plan adds");
-  await patterns.getByRole("button", { name: "See plans or enter a key" }).click();
+  await patterns.getByRole("button", { name: "See plans" }).click();
   await expect(patterns).toBeHidden();
-  await expect(page.getByRole("dialog", { name: "Add-ons", exact: true })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Do more with Studiora", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
 
   await clickRibbonCommand(page, "section-library", "Ready-made sections");
@@ -34,8 +33,11 @@ test("shows what a plan adds, leads to the plans, and hides it on request", asyn
   const kinds = library.getByRole("combobox", { name: "Category", exact: true });
   await expect(kinds.getByRole("option", { name: /\(paid\)$/ })).toHaveCount(10);
   await kinds.selectOption("pricing");
-  await expect(library).toContainText("Included in Starter and Pro.");
-  await expect(library.getByRole("button", { name: "Insert section", exact: true })).toBeDisabled();
+  const note = library.getByRole("dialog", { name: "Finished sections", exact: true });
+  await expect(note).toContainText("Included in Starter and Pro.");
+  await page.keyboard.press("Escape");
+  await expect(note).toBeHidden();
+  await expect(kinds).toHaveValue("hero");
   await kinds.selectOption("faq");
   await library.getByRole("button", { name: "Insert section", exact: true }).click();
   await expect(page.frameLocator("iframe.canvas").getByRole("heading", { name: "Frequently asked questions" })).toBeVisible();
@@ -57,8 +59,9 @@ test("says that nothing is on sale while no shop is open", async ({ page }) => {
   await clickRibbonCommand(page, "template-gallery", "Structure");
   const gallery = page.getByRole("dialog", { name: "Template gallery" });
   await gallery.getByRole("button", { name: "Section kits", exact: true }).click();
-  await expect(gallery).toContainText("Not on sale yet.");
-  await expect(gallery.getByRole("button", { name: "See plans or enter a key" })).toHaveCount(0);
+  const note = gallery.getByRole("dialog", { name: "Section kits", exact: true });
+  await expect(note).toContainText("Not on sale yet.");
+  await expect(note.getByRole("button")).toHaveCount(0);
 });
 
 test("a finished section stays editable, and exports, after the add-on is gone", async ({ page }) => {
@@ -75,7 +78,9 @@ test("a finished section stays editable, and exports, after the add-on is gone",
   await expect(section.getByRole("table")).toBeVisible();
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 
+  // Changing the arrangement is a paid tool of its own.
   await page.unrouteAll();
+  await withTools(page);
   await page.reload();
   await page.getByRole("tab", { name: "Components", exact: true }).click();
   await expect(page.locator('[data-command="hero-patterns"] .paid-mark')).toBeVisible();

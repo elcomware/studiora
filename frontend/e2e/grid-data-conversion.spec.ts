@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("converts a text grid to a semantic table and back without dropping authored data", async ({ page, browser, baseURL }) => {
   await page.setViewportSize({ width: 1650, height: 960 });

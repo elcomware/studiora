@@ -25,6 +25,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
 import { ready } from "./ready";
 import { RichText, richTypes } from "./richtext";
+import { elementTool, usePaidTools } from "./paidTools";
 import { StyleEditor } from "./StyleEditor";
 import { MeasurementInput } from "./MeasurementInput";
 import { ColumnRatioField } from "./ColumnRatioField";
@@ -134,6 +135,7 @@ export default function NodeInspector(props: {
   const { find = "", changedOnly = false } = props.view;
   const finding = ready.boxStyles && (find.trim() !== "" || changedOnly);
   const [advancedCSS, setAdvancedCSS] = useState(false);
+  const tools = usePaidTools();
   const [rowLayoutDraft, setRowLayoutDraft] = useState<{ row: DNode; layout: string } | null>(null);
   const [adding, setAdding] = useState<"" | "inside" | "after">("");
   const [spanRequest, setSpanRequest] = useState<{ grid: DNode; path: string; anchor: number }>();
@@ -173,7 +175,8 @@ export default function NodeInspector(props: {
   };
 
   const choices = (adding === "inside" ? insertable(doc, p.scope, node.type, formAround(doc, path) !== "") : insertable(doc, p.scope, parent?.type, formAround(doc, parentPath) !== ""))
-    .filter(option => option.type !== "published-page-list");
+    .filter(option => option.type !== "published-page-list" && (tools.state !== "hidden" || !elementTool(option.type)));
+  const toolBehind = (type: string) => tools.state === "open" ? undefined : elementTool(type);
 
   const arrangement = arrangementOf(node, props.view.device);
   const parentArrangement = parent && supportsItemAlignment(node.type) ? arrangementOf(parent, props.view.device) : null;
@@ -185,6 +188,7 @@ export default function NodeInspector(props: {
     !(ready.boxStyles && node.type === "slideshow" && (field.key === "arrows" || field.key === "dots")) &&
     !(node.type === "menu" && field.key === "panelPlacement" && node.props?.submenu !== "mega") &&
     field.key !== "captionFixedBackground" &&
+    !(tools.state !== "open" && ["panelPlacement", "panelBackdrop"].includes(field.key)) &&
     // Dimensions sizes a photo per device; an older single width stays editable.
     !(ready.boxStyles && node.type === "image" && field.key === "width" && !node.props?.width) &&
     !(field.key === "captionTone" && node.props?.captionPlacement !== "overlay") &&
@@ -291,7 +295,8 @@ export default function NodeInspector(props: {
     <FieldControl
       key={f.key}
       changed={inspectorFieldTab(node.type, f.key) !== "content" && (node.props?.[deviceKey(f.key)] ?? "") !== (fresh?.[f.key] ?? "")}
-      field={originals.includes(f.key) ? { ...f, label: fieldLabel(f) } : f}
+      field={f.key === "submenu" && tools.state !== "open" && node.props?.submenu !== "mega" ?
+        { ...f, options: f.options?.filter(option => option.value !== "mega") } : originals.includes(f.key) ? { ...f, label: fieldLabel(f) } : f}
       doc={doc}
       value={node.props?.[deviceKey(f.key)] ?? ""}
       inherited={perDevice(f.key) ? inheritedStyle(node, f.key, props.view.device) : ""}
@@ -691,9 +696,9 @@ export default function NodeInspector(props: {
               <RenderedAppearance rendered={props.rendered} typography={hasInspectorTypography(node.type)} />
               {node.props?.dividerStyleRef && <p className="muted small">{locale === "fr" ?
                 "Modifiez le style partagé dans la galerie des séparateurs." : "Edit the shared rule in the Dividers gallery."}</p>}
-              {!node.props?.dividerStyleRef && !["table-row", "table-cell", "social-link"].includes(node.type) &&
-                <button type="button" className="element-css-open" aria-haspopup="dialog"
-                  onClick={() => setAdvancedCSS(true)}>{text("advancedCss.open")}</button>}
+              {tools.state !== "hidden" && !node.props?.dividerStyleRef && !["table-row", "table-cell", "social-link"].includes(node.type) &&
+                <button type="button" className="element-css-open" aria-haspopup="dialog" title={tools.state === "locked" ? text("ribbon.paid") : undefined}
+                  onClick={() => tools.state === "open" ? setAdvancedCSS(true) : tools.show("element-code")}>{text("advancedCss.open")}{tools.state === "locked" && <Icon name="lock" size={13} />}</button>}
               {advancedCSS && <AdvancedCSS
                 value={node.props?.[styleKey("advancedCss", props.view.device)] ?? ""}
                 inherited={inheritedStyle(node, "advancedCss", props.view.device)}
@@ -717,8 +722,9 @@ export default function NodeInspector(props: {
         // The list opens at the foot of a long panel: bring it into view.
         <div key={adding} className="palette" role="menu" ref={list => list?.scrollIntoView({ block: "nearest" })}>
           {choices.map((c) => (
-            <button key={c.type} role="menuitem" onClick={() => add(c.type)}>
-              {caption(c.label)}
+            <button key={c.type} role="menuitem" title={toolBehind(c.type) && text("ribbon.paid")}
+              onClick={() => { const tool = toolBehind(c.type); if (tool) tools.show(tool); else add(c.type); }}>
+              {caption(c.label)}{toolBehind(c.type) && <Icon name="lock" size={12} />}
             </button>
           ))}
         </div>

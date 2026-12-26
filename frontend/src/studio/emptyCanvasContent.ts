@@ -1,4 +1,5 @@
-import { ribbonCaption, searchable } from "../i18n/ribbon";
+import { searchable } from "../i18n/ribbon";
+import { ribbonCaption } from "../i18n/ribbonFrench";
 import { readGridPlacement } from "./gridPlacement";
 import { formatPath, formAround, getNode, insert, insertable, parentOf, parsePath, type Doc, type DNode } from "./doc";
 

@@ -43,6 +43,10 @@ const HookPanel = "panel"
 // only when a language is added, never to open, save or export a project.
 const PermissionLanguages = "languages"
 
+// PermissionTools opens the advanced tools of the Studio. Only the editor asks:
+// a design that uses them opens, saves and exports without it.
+const PermissionTools = "tools"
+
 // AllProducts in a licence covers every pack.
 const AllProducts = "pro"
 

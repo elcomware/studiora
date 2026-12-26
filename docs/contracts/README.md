@@ -829,8 +829,14 @@ elements, so a project never needs the add-on, and the Studio can always change
 or rearrange what is there. Without the add-on the same places say which plans
 hold it.
 
-`permissions` in the manifest lifts a limit of the editor. `languages` lets a
-page hold more than two. It is asked only when a language is added.
+`permissions` in the manifest lifts a limit of the editor, and needs no hook.
+`languages` lets a page hold more than two. It is asked only when a language is
+added. `tools` opens the eighteen advanced tools listed in
+`frontend/src/studio/paidTools.ts`. Without it their menus and settings show a
+lock and say which plans hold them, or are left out when someone turns off paid
+tools in the preferences. Only the editor asks: a design that uses them opens,
+shows, saves and exports as before, its words and pictures can change, and the
+setting can be reset or the element removed. The backend checks nothing.
 
 The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `/v1/activate` (`key`, `computer`), `/v1/refresh` and `/v1/deactivate` (also

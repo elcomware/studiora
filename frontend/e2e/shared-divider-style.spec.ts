@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 test.use({ actionTimeout: 5000 });
 
 test("one shared divider edit previews its count, updates both placements, and detaches cleanly", async ({ page, browser, baseURL }) => {

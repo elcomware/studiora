@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("pastes spreadsheet values into a native header table or a layout grid in one edit", async ({ page, browser, browserName, baseURL }) => {
   await page.setViewportSize({ width: 1600, height: 970 });

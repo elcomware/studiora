@@ -1,5 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("inspects element source and reaches site code without running it in the canvas", async ({ page }) => {
   await page.goto("/");

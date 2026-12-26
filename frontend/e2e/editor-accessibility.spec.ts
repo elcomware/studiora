@@ -1,7 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { audit } from "./fixtures/audit";
 import { clickRibbonCommand } from "./fixtures/ribbon";
-import { withDesigns } from "./fixtures/designs";
+import { withDesigns, withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("launcher, wizard, Studio, inspector and editor windows have no axe violations", async ({ page }) => {
   await withDesigns(page);

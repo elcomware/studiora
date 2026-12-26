@@ -1,5 +1,7 @@
 import { useId } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { getNode, parentOf, type DNode, type Doc } from "./doc";
 import { Icon } from "./icons";
 import { ItemName, ItemRows } from "./ItemRows";
@@ -22,6 +24,7 @@ export function TabsEditing({ path, node, latest, onChange, onSelect }: {
   const id = useId();
   const { locale } = useText();
   const copy = words[locale === "fr" ? "fr" : "en"];
+  const closed = usePaidTools().state !== "open";
   if (node.type === "tab") return <div className="field"><button type="button" className="small" onClick={() => onSelect(parentOf(path))}>{copy.all}</button></div>;
   const tabs = node.children ?? [];
   const edit = (change: (doc: Doc) => Doc | null) => {
@@ -35,13 +38,13 @@ export function TabsEditing({ path, node, latest, onChange, onSelect }: {
     <ItemRows rows={tabs.map((tab, index) => ({ node: tab, name: tab.props?.text ?? "", icon: "part", mark: index > 0 && index === firstTab(node) ? copy.first : undefined }))}
       least={1} confirm={copy.confirm} drop={copy.drop}
       onMove={(from, to) => edit((doc) => moveItem(doc, path, from, to))}
-      onDuplicate={(index) => edit((doc) => copyItem(doc, path, index, "open"))}
+      onDuplicate={closed ? undefined : (index) => edit((doc) => copyItem(doc, path, index, "open"))}
       onRemove={(index) => edit((doc) => removeItem(doc, path, index))}
       body={(index) => <>
         <ItemName label={copy.short} full={copy.name(index + 1)} value={tabs[index].props?.text ?? ""} onChange={(name) => edit((doc) => nameItem(doc, path, index, name))} />
         <button type="button" className="small item-row-link" onClick={() => onSelect(`${path}/${index}`)}>{copy.inside}</button>
       </>} />
-    <button type="button" onClick={() => edit((doc) => addItem(doc, path, "tab"))}><Icon name="new" size={15} /> {copy.add}</button>
+    {closed ? <PaidNote tool="tabs" /> : <button type="button" onClick={() => edit((doc) => addItem(doc, path, "tab"))}><Icon name="new" size={15} /> {copy.add}</button>}
     <p className="muted small" id={id}>{copy.hint}</p>
     <div className="field">
       <label htmlFor={`${id}-first`}>{copy.first}</label>

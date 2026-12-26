@@ -2,7 +2,8 @@ import simpleJSON from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it } from "vitest";
 import { addPostTemplates, findFirst, type Doc } from "../studio/doc";
 import { studioTabs, type TabContext } from "../studio/tabs";
-import { commandMatcher, ribbonCaption, searchable } from "./ribbon";
+import { commandMatcher, searchable } from "./ribbon";
+import { ribbonCaption } from "./ribbonFrench";
 
 describe("localized ribbon search", () => {
   it("translates known captions without renaming an unknown one", () => {

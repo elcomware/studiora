@@ -7,6 +7,8 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } f
 import { Icon, type IconName } from "./icons";
 import { SettingHelp } from "./SettingHelp";
 import { SettingsTabs } from "./SettingsTabs";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { SiteScrollbarSettings } from "./SiteScrollbarSettings";
 import { BackToTopSettings } from "./BackToTopSettings";
 import {
@@ -783,6 +785,7 @@ function websiteTabForField(field?: string): WebsiteTab {
 function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: string }) {
   const { caption, text } = useText();
   const site = doc.site ?? {};
+  const toolState = usePaidTools().state, codeClosed = toolState !== "open";
   const set = (patch: Parameters<typeof updateSite>[1]) => onChange(updateSite(doc, patch));
   const tabId = useId();
   const tabList = useRef<HTMLDivElement>(null);
@@ -802,7 +805,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
     { id: "branding", label: text("websiteSettings.branding"), icon: "logo" },
     { id: "search", label: text("panel.seo"), icon: "search" },
     ...(ready.storefront ? [{ id: "storefront", label: text("websiteSettings.storefront"), icon: "template" } as const] : []),
-    { id: "code", label: text("websiteSettings.code"), icon: "code" },
+    ...(toolState !== "hidden" || site.customCss || site.customJs ? [{ id: "code", label: text("websiteSettings.code"), icon: "code" } as const] : []),
   ];
   const pane = (id: WebsiteTab, children: ReactNode) => (
     <section className="website-settings-pane page-settings-pane" role="tabpanel" id={`${tabId}-${id}-panel`}
@@ -889,10 +892,13 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
             className="code"
             rows={6}
             spellCheck={false}
+            readOnly={codeClosed}
             value={site.customCss ?? ""}
             onChange={(e) => set({ customCss: e.target.value })}
           />
           <small className="muted">{text("panel.cssAdvice")}</small>
+          <PaidNote tool="site-css" />
+          {codeClosed && site.customCss && <button type="button" className="small" onClick={() => set({ customCss: "" })}>{text("sections.galleryRemove")}</button>}
         </div>
         <div className="field compact">
           <label htmlFor="site-js">JavaScript</label>
@@ -901,10 +907,13 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
             className="code"
             rows={6}
             spellCheck={false}
+            readOnly={codeClosed}
             value={site.customJs ?? ""}
             onChange={(e) => set({ customJs: e.target.value })}
           />
           <small className="muted">{text("panel.jsAdvice")}</small>
+          <PaidNote tool="site-js" />
+          {codeClosed && site.customJs && <button type="button" className="small" onClick={() => set({ customJs: "" })}>{text("sections.galleryRemove")}</button>}
         </div>
       </>)}
     </div>

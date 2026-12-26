@@ -10,7 +10,7 @@ import type { DeskView } from "./screens/ProjectDesk";
 
 const ProjectDesk = lazy(() => import("./screens/ProjectDesk"));
 
-type View = DeskView | { kind: "studio"; dir: string };
+type View = DeskView | { kind: "studio"; dir: string; visit?: number };
 
 // One window (ADR 0010): the project list and Studio take turns. Studio's
 // address is /?studio=<dir>, so Back (the browser's, or "← Projects")
@@ -25,6 +25,12 @@ export default function App() {
   const [view, setView] = useState<View>(initialView);
   const viewRef = useRef(view);
   viewRef.current = view;
+  // Back and Forward can follow each other faster than the screen draws.
+  const visits = useRef(0);
+  const show = useCallback((next: View) => {
+    viewRef.current = next;
+    setView(next);
+  }, []);
   // Studio sets this: it finishes saving (or asks) before Studio closes.
   const leaveGuard = useRef<LeaveGuard | null>(null);
   // Where to go once Studio has closed: its project (default), the
@@ -109,14 +115,14 @@ export default function App() {
     (dir: string) => {
       const next = afterLeave.current;
       afterLeave.current = null;
-      if (next === "new") setView({ kind: "new" });
+      if (next === "new") show({ kind: "new" });
       else if (next && typeof next === "object") openStudio(next.dir);
       else {
-        setView({ kind: "project", dir });
+        show({ kind: "project", dir });
         if (next === "open") openExistingRef.current();
       }
     },
-    [openStudio],
+    [openStudio, show],
   );
 
   // The browser's Back (or "← Projects") left Studio's address.
@@ -130,15 +136,20 @@ export default function App() {
           return;
         }
         await refresh();
-        if (dir) setView({ kind: "studio", dir });
-        else arrive(cur.dir);
+        // Forward may have come back to Studio while the project was saved:
+        // it opens afresh, since leaving has already stopped its preview.
+        const now = studioDirFromURL();
+        if (now) {
+          afterLeave.current = null;
+          show({ kind: "studio", dir: now, visit: ++visits.current });
+        } else arrive(cur.dir);
       } else if (cur.kind !== "studio" && dir) {
-        setView({ kind: "studio", dir });
+        show({ kind: "studio", dir, visit: ++visits.current });
       }
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
-  }, [leaveStudio, refresh, arrive]);
+  }, [leaveStudio, refresh, arrive, show]);
 
   const backToProjects = useCallback(
     async (dir: string) => {
@@ -159,7 +170,7 @@ export default function App() {
   if (view.kind === "studio") {
     return (
       <Studio
-        key={view.dir}
+        key={`${view.visit ?? 0} ${view.dir}`}
         dir={view.dir}
         onBack={() => backToProjects(view.dir)}
         onNavigate={(to) => {

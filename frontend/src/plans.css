@@ -1,0 +1,51 @@
+/* The plans, told by what they bring. */
+.modal.addons-shop { --tool-width: 1000px; max-block-size: min(900px, calc(100dvh - 28px - var(--window-bar, 0px))); }
+.plans { display: grid; gap: 22px; container-type: inline-size; }
+.plans :is(h3, h4, p, ul) { margin: 0; padding: 0; }
+.plans ul { list-style: none; }
+.plans h3 { font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+.plans-more p { margin-block-start: 3px; color: var(--muted); }
+.plans-lead { display: grid; align-items: center; gap: 24px; padding: 28px; border-radius: 12px; background: linear-gradient(115deg, #131a5e, #2b3aa8); color: #fff; overflow: hidden; }
+.plans-lead h3 { max-inline-size: 18ch; font-size: 27px; line-height: 1.18; letter-spacing: -.02em; text-wrap: balance; }
+.plans-lead p { max-inline-size: 42ch; margin-block-start: 10px; color: #dfe3fb; font-size: 14px; line-height: 1.5; }
+.plans-covers { position: relative; display: none; block-size: 190px; }
+.plans-covers img { position: absolute; inline-size: 74%; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border: 3px solid #fff; border-radius: 8px; box-shadow: 0 10px 28px rgb(0 0 0 / .35); }
+.plans-covers img:nth-child(1) { inset-block-start: 0; inset-inline-end: 0; }
+.plans-covers img:nth-child(2) { inset-block-start: 26px; inset-inline-end: 13%; }
+.plans-covers img:nth-child(3) { inset-block-start: 52px; inset-inline-end: 26%; }
+.plans-reasons { display: grid; gap: 14px 24px; }
+.plans-reasons strong { display: block; margin-block-end: 2px; font-size: 14px; }
+.plans-reasons span { color: var(--muted); line-height: 1.5; }
+.plans-cards { display: grid; gap: 14px; align-items: stretch; }
+.plans-cards > li { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 20px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.plans-cards > li[data-featured] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 26px -12px rgb(26 35 126 / .45); }
+.plans-cards em { position: absolute; inset-block-start: -10px; inset-inline-start: 16px; padding: 2px 10px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 11.5px; font-style: normal; font-weight: 600; }
+.plans-cards h4 { font-size: 15.5px; }
+.plans-cards > li > p { line-height: 1.45; }
+.plans-price { color: var(--muted); }
+.plans-price strong { color: var(--text); font-size: 27px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.plans-cards small { color: var(--muted); }
+.plans-cards button { margin-block: 8px 6px; min-block-size: 38px; font-weight: 600; }
+.plans-cards button:not(.primary) { border-color: var(--accent); color: var(--accent); }
+.plans-cards ul { display: grid; gap: 7px; }
+.plans-cards ul > li { position: relative; padding-inline-start: 22px; line-height: 1.4; }
+.plans-cards ul > li::before { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 5px; inline-size: 5px; block-size: 10px; border: solid #15803d; border-width: 0 2px 2px 0; transform: rotate(42deg); }
+.plans-alone { display: grid; gap: 10px; }
+.plans-alone > li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.plans-alone img { inline-size: 96px; aspect-ratio: 16 / 9; object-fit: cover; object-position: top; border-radius: 6px; }
+.plans-alone div { grid-column: 2; }
+.plans-alone > li:not(:has(img:not([hidden]))) > div { grid-column: 1 / 3; padding-inline-start: 6px; }
+.plans-alone div > * { display: block; }
+.plans-alone span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.plans-notes { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+@container (min-width: 640px) {
+  .plans-lead { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }
+  .plans-lead:not(:has(.plans-covers)) { grid-template-columns: 1fr; }
+  .plans-covers { display: block; }
+  .plans-reasons { grid-template-columns: repeat(3, 1fr); }
+  .plans-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .plans-cards > li > p:first-of-type { min-block-size: 2.9em; }
+  .plans-alone { grid-template-columns: 1fr 1fr; }
+}
+.addons-more > summary { padding-block: 4px; font-weight: 600; cursor: pointer; }
+.addons-more > * + * { margin-block-start: 14px; }

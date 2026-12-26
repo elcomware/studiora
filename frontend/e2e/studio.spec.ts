@@ -3,6 +3,9 @@ import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand, openRegion } from "./fixtures/ribbon";
 import { exerciseLibraryDuringSave, exerciseSavedLibraryBrowsing, exerciseSavedLibraryGap } from "./fixtures/saved-library";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test.use({ actionTimeout: 15_000 });
 // Only these scenarios write to the shared, installation-wide fixture library.

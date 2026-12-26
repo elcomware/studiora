@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("a published fade hero removes inactive actions from the tab order without stranding focus", async ({ page }) => {
   await page.goto("/__e2e__/hero-runtime/");

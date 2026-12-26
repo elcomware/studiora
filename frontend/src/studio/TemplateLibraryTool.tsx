@@ -2,7 +2,9 @@ import { useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { usePrefs } from "../prefs";
 import { Canvas } from "./Canvas";
+import { Icon } from "./icons";
 import { useDesigns } from "./designPack";
+import { usePaidTools } from "./paidTools";
 import { DesignsNotHere } from "./DesignsNotHere";
 import type { Doc } from "./doc";
 import { applyPageLayout, pageLayoutChoices, type LayoutCopyLabels } from "./pageLayouts";
@@ -35,9 +37,8 @@ export default function TemplateLibraryTool(props: {
   pageId: string;
   onApply: (doc: Doc) => void;
   onBack: () => void;
-  onSeePlans: () => void;
 }) {
-  const designs = useDesigns(), { showPaid } = usePrefs();
+  const designs = useDesigns(), { showPaid } = usePrefs(), tools = usePaidTools();
   const { text, locale } = useText();
   const [showKits, setShowKits] = useState(false);
   const copy = pageKitCopy[locale];
@@ -61,9 +62,10 @@ export default function TemplateLibraryTool(props: {
   return (<>
     {page && (showPaid || designs.state !== "locked") && <div className="template-gallery-devices template-gallery-heading" role="group" aria-label={copy.views}>
       <button type="button" aria-pressed={!showKits} onClick={() => setShowKits(false)}>{copy.layouts}</button>
-      <button type="button" aria-pressed={showKits} onClick={() => setShowKits(true)}>{copy.kits}</button>
+      <button type="button" aria-pressed={showKits} title={designs.state === "locked" ? text("ribbon.paid") : undefined}
+        onClick={() => designs.state === "locked" ? tools.show("kits") : setShowKits(true)}>{copy.kits}{designs.state === "locked" && <Icon name="lock" size={12} />}</button>
     </div>}
-    {page && showKits ? designs.state !== "ready" ? <DesignsNotHere what="kits" state={designs.state} onSeePlans={props.onSeePlans} />
+    {page && showKits ? designs.state !== "ready" ? <DesignsNotHere what="kits" state={designs.state} />
       : <PageSectionKitTool designs={designs.pack} doc={doc} page={page} latestDoc={props.latestDoc}
       onApply={props.onApply} renderPreview={(design, viewport) =>
         <TemplateCanvas doc={design} pageId={pageId} projectId={projectId} viewport={viewport} />

@@ -1,4 +1,6 @@
 import "./style-scopes.css";
+import { PaidNote } from "./PaidNote";
+import { styleTool, usePaidTools } from "./paidTools";
 import { useState, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { ImageField, VideoField } from "./assets";
@@ -113,6 +115,7 @@ export function StyleFields(props: {
   const device = inspector?.view.device ?? localDevice;
   const folds = inspector?.view.folds ?? localFolds;
   const finding = useFinding();
+  const tools = usePaidTools();
   const holder = { props: values } as DNode;
   const setOne = (key: string, value: string, next = doc) => props.onChange(props.write(next, key, value));
   const setMany = (changes: Record<string, string>) => {
@@ -133,7 +136,8 @@ export function StyleFields(props: {
         !(pictureless && pictureProps.includes(p.key) && !values[styleKey(p.key, device)]) && !(p.key === "backgroundVideo" && props.selection?.type === "group") && (!linkedDivider || !["color","borderColor","borderWidth"].includes(p.key)) && (!props.selection || supportsInspectorStyle(props.selection, p.key) || authoredInspectorStyle(props.selection, p.key, device)) &&
         (!wholeProps.includes(p.key) || (props.whole && device === ""))),
     }))
-    .filter((s) => s.props.length > 0);
+    // Settings of paid tools that nobody may see leave nothing but what is set.
+    .filter((s) => s.props.some((p) => tools.state !== "hidden" || !styleTool(p.key) || devices.some((d) => values[styleKey(p.key, d.id)])));
   const position = values[styleKey("position", device)] || inheritedStyle(holder, "position", device) || "static";
   const renderSections = (tab?: StyleTab) => {
     const visible = tab ? sections.filter((s) => s.tab === tab) : sections;
@@ -143,8 +147,12 @@ export function StyleFields(props: {
         visible.length === 1 || !!inspector && sec.label === "Dimensions" ||
         sec.props.some((p) => devices.some((d) => values[styleKey(p.key, d.id)]))
       );
+      // What a paid tool set stays as it is, and can be reset with the section.
+      const locked = tools.state === "open" ? [] : [...new Set(sec.props.flatMap((p) => styleTool(p.key) ?? []))];
+      const fields = locked.length ? sec.props.filter((p) => !styleTool(p.key)) : sec.props;
+      const placed = position !== "static" && !locked.includes("position");
       // A saved value on an element that no longer takes one keeps its own row.
-      const hasGradient = gradientKeys.every((key) => sec.props.some((p) => p.key === key) && (!props.selection || supportsInspectorStyle(props.selection, key)));
+      const hasGradient = gradientKeys.every((key) => fields.some((p) => p.key === key) && (!props.selection || supportsInspectorStyle(props.selection, key)));
       return (
         <PropertySection key={sec.label}
           title={sec.message ? text(sec.message) : caption(sec.label)}
@@ -171,16 +179,18 @@ export function StyleFields(props: {
             boxes={(["margin", "padding"] as const).filter((box) => sec.props.some((p) => p.key === box))}
             rendered={props.rendered && matchesRenderedStyle(holder, "padding", device, props.previewDevice) ? props.rendered.values : undefined}
             onChange={setMany} />}
-          {sec.label === "Positioning" && position !== "static" && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
+          {sec.label === "Positioning" && placed && <p className="muted small">{text(position === "absolute" ? "style.position.absolute" :
             position === "fixed" ? "style.position.fixed" : position === "sticky" ? "style.position.sticky" : "style.position.normal")}</p>}
           {sec.label === "Visibility" && props.selection ? <VisibilityField values={values} device={device} onChange={setMany} /> :
-            sec.props.filter(p => sec.label !== "Spacing" && (!p.key.startsWith("offset") || position !== "static")).map((p) => {
+            fields.filter(p => sec.label !== "Spacing" && (!p.key.startsWith("offset") || placed)).map((p) => {
             // The parts of a gradient are edited together, where its shape stands.
             if (gradientKeys.includes(p.key) && p.key !== "gradientType" && hasGradient) return null;
             if (p.key === "gradientType" && hasGradient) return <GradientField key="gradient" idPrefix={idPrefix} device={device} values={values}
               colours={doc.tokens.colors ?? []} base={doc.tokens.base} control={(prop) => styleControl(sec.props.find((item) => item.key === prop)!)} onChange={setMany} />;
             return styleControl(p);
           })}
+          {locked.map((tool) => <PaidNote key={tool} tool={tool}>{tool === "gradients" ? `${caption("Gradient")}, ${caption("Texture")}` :
+            tool === "moving-backgrounds" ? `${caption("Fixed")}, ${caption("Video")}` : undefined}</PaidNote>)}
         </PropertySection>
       );
       function styleControl(p: StyleProp) {
