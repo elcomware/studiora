@@ -6,6 +6,7 @@ import (
 	"maps"
 	"strings"
 	"testing"
+	"time"
 
 	"studiora/internal/domain/project"
 )
@@ -73,6 +74,30 @@ func without(files map[string][]byte, name string) map[string][]byte {
 	out := maps.Clone(files)
 	delete(out, name)
 	return out
+}
+
+func TestALicenceIsOpenForItsYearAndSomeDays(t *testing.T) {
+	for _, test := range []struct {
+		until, checkBy, today string
+		want                  error
+	}{
+		{"2027-12-25", "", "2027-12-25", nil},
+		{"2027-12-25", "", "2028-01-01", nil},
+		{"2027-12-25", "", "2028-01-02", ErrEnded},
+		{"2027-12-25", "2027-02-01", "2027-02-01", nil},
+		{"2027-12-25", "2027-02-01", "2027-02-02", ErrCheck},
+		{"2027-12-25", "2027-02-01", "2028-02-02", ErrEnded},
+		{"9999-12-31", "", "2099-01-01", nil},
+		{"9999-12-31", "2027-02-01", "2027-02-02", ErrCheck},
+		// A clock before the licence was made cannot stretch the year.
+		{"2025-12-25", "", "2020-01-01", ErrEnded},
+	} {
+		now, _ := time.Parse(time.DateOnly, test.today)
+		l := Licence{UpdatesUntil: test.until, CheckBy: test.checkBy, Issued: "2026-12-26"}
+		if got := l.Open(now); got != test.want {
+			t.Errorf("%+v: %v", test, got)
+		}
+	}
 }
 
 func TestLicenceCoversWhatWasReleasedInTime(t *testing.T) {

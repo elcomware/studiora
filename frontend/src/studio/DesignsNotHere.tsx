@@ -12,6 +12,7 @@ const copy = {
     kits: ["Section kits", "All the sections of a page, such as home, services or contact, added in one step."],
     plans: "Included in {plans}.", paid: "Part of the paid plans.", soon: "Not on sale yet.",
     free: "You can build the same yourself with the free tools. What you already have keeps working.",
+    ended: "Your paid year has ended. They open again when you renew.",
     see: "See plans or enter a key", loading: "Loading…",
     failed: "The finished designs could not open. Your project is safe, and everything else keeps working.",
   },
@@ -21,6 +22,7 @@ const copy = {
     kits: ["Kits de sections", "Toutes les sections d’une page, comme l’accueil, les services ou le contact, ajoutées en une fois."],
     plans: "Inclus dans {plans}.", paid: "Fait partie des formules payantes.", soon: "Pas encore en vente.",
     free: "Vous pouvez construire la même chose avec les outils gratuits. Ce que vous avez déjà continue de fonctionner.",
+    ended: "Votre année payée est terminée. Elles se rouvrent dès le renouvellement.",
     see: "Voir les formules ou saisir une clé", loading: "Chargement…",
     failed: "Les sections terminées n’ont pas pu s’ouvrir. Votre projet est intact, et tout le reste fonctionne.",
   },
@@ -33,12 +35,13 @@ export function DesignsNotHere({ what, state, onSeePlans }: {
 }) {
   const { locale } = useText(), say = copy[locale];
   const [onSale, setOnSale] = useState<boolean | null>(null);
+  const [ended, setEnded] = useState(false);
   const [plans, setPlans] = useState<AddOnPlan[]>([]);
   useEffect(() => {
     if (state !== "locked") return;
     let left = false;
-    void Desktop.AddOns().then(async ({ available, online }) => {
-      if (!left) setOnSale(available);
+    void Desktop.AddOns().then(async ({ available, online, licences }) => {
+      if (!left) { setOnSale(available); setEnded(!!licences?.some(({ notice }) => notice === "ended")); }
       const offer = online ? await Desktop.AddOnOffer() : null;
       if (!left) setPlans((offer?.plans ?? []).filter(({ products }) => products?.some((name) => name === designProduct || name === "pro")));
     }).catch(() => undefined);
@@ -52,6 +55,7 @@ export function DesignsNotHere({ what, state, onSeePlans }: {
     <span className="designs-not-here-mark"><Icon name="lock" size={18} /></span>
     <h3>{say[what][0]}</h3>
     <p>{say[what][1]}</p>
+    {ended && <p><strong>{say.ended}</strong></p>}
     <p>{onSale === false ? say.soon : names ? say.plans.replace("{plans}", names) : say.paid}</p>
     {onSale && <button type="button" className="primary" onClick={onSeePlans}>{say.see}</button>}
     <p className="muted small">{say.free}</p>

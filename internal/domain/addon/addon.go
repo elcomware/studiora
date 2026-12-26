@@ -70,6 +70,10 @@ var (
 	ErrDamaged = errors.New("the add-on is damaged")
 	// ErrNotCovered means the licence does not include the add-on.
 	ErrNotCovered = errors.New("the licence does not cover this add-on")
+	// ErrEnded means the paid year is over, until it is renewed.
+	ErrEnded = errors.New("the paid year has ended")
+	// ErrCheck means the licence service has not been asked for too long.
+	ErrCheck = errors.New("the licence has not been checked online for too long")
 	// ErrVersion means a pack or licence is made for another Studiora.
 	ErrVersion = errors.New("this needs another version of Studiora")
 	// ErrComputer means the licence was given to another computer.
@@ -162,10 +166,13 @@ type Licence struct {
 	ID           string   `json:"id"`
 	Use          string   `json:"use"` // desktop or server
 	Products     []string `json:"products"`
-	UpdatesUntil string   `json:"updatesUntil"` // YYYY-MM-DD
-	Computers    []string `json:"computers"`
-	Users        int      `json:"users"`
-	Issued       string   `json:"issued"` // YYYY-MM-DD
+	UpdatesUntil string   `json:"updatesUntil"` // the last paid day, YYYY-MM-DD
+	// CheckBy is the last day the licence counts without a newer one from the
+	// service, or "" for a computer without internet.
+	CheckBy   string   `json:"checkBy,omitempty"`
+	Computers []string `json:"computers"`
+	Users     int      `json:"users"`
+	Issued    string   `json:"issued"` // YYYY-MM-DD
 }
 
 // signedLicence is the licence file. The payload stays exactly as signed.
@@ -193,10 +200,47 @@ func ReadLicence(data []byte, computer string, keys Keys) (Licence, error) {
 	if _, err := time.Parse(time.DateOnly, l.UpdatesUntil); err != nil {
 		return Licence{}, fmt.Errorf("the licence has no valid date: %w", err)
 	}
+	if _, err := time.Parse(time.DateOnly, l.CheckBy); l.CheckBy != "" && err != nil {
+		return Licence{}, fmt.Errorf("the licence has no valid date: %w", err)
+	}
 	if computer == "" || !slices.Contains(l.Computers, computer) {
 		return Licence{}, ErrComputer
 	}
 	return l, nil
+}
+
+// Grace is how many days packs still run after the paid year, so that a renewal
+// has time to arrive.
+const Grace = 7
+
+// LastDay is the last day the licence's packs run, YYYY-MM-DD.
+func (l Licence) LastDay() string {
+	last := l.UpdatesUntil
+	if day, err := time.Parse(time.DateOnly, last); err == nil && day.Year() < 9999 {
+		last = day.AddDate(0, 0, Grace).Format(time.DateOnly)
+	}
+	if l.CheckBy != "" && l.CheckBy < last {
+		last = l.CheckBy
+	}
+	return last
+}
+
+// Today is the day the licence goes by. A clock that is behind the day the
+// licence was made is wrong.
+func (l Licence) Today(now time.Time) string {
+	return max(now.UTC().Format(time.DateOnly), l.Issued)
+}
+
+// Open reports whether the licence's packs run now: ErrEnded after the paid
+// year, ErrCheck when the licence service was not asked for too long.
+func (l Licence) Open(now time.Time) error {
+	if l.Today(now) <= l.LastDay() {
+		return nil
+	}
+	if l.Today(now) <= l.UpdatesUntil {
+		return ErrCheck
+	}
+	return ErrEnded
 }
 
 // Allows reports whether the licence covers a pack. Dates are compared as

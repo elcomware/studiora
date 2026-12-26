@@ -11,6 +11,11 @@ import * as project$0 from "../domain/project/models.js";
 export interface AddOnExtras {
     "panels": AddOnPanel[] | null;
     "permissions": string[] | null;
+
+    /**
+     * Locked are the add-ons here whose licence is not open now.
+     */
+    "locked": LockedAddOn[] | null;
 }
 
 /**
@@ -122,6 +127,14 @@ export enum CapabilitySupport {
 export interface LivePreparation {
     "kind": string;
     "approximateBytes"?: number;
+}
+
+/**
+ * LockedAddOn is an add-on that waits for its licence.
+ */
+export interface LockedAddOn {
+    "id": string;
+    "name": { [_ in string]?: string } | null;
 }
 
 /**

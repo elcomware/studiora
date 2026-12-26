@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"studiora/internal/domain/addon"
+	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
@@ -39,7 +40,7 @@ func TestAddedFilesAreUsedAtOnce(t *testing.T) {
 	pack, _ := os.ReadFile(file)
 
 	dir := t.TempDir()
-	s := &Set{Dir: filepath.Join(dir, "addons"), Licences: filepath.Join(dir, "licences"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
+	s := &Set{Dir: filepath.Join(dir, "addons"), Licences: filepath.Join(dir, "licences"), Computer: filepath.Join(dir, "computer"), Keys: trusted, Clock: clock("2026-12-20")}
 	t.Cleanup(func() { s.Close(context.Background()) })
 	computer, _ := s.ComputerCode()
 
@@ -127,4 +128,41 @@ func TestSeveralLicencesWorkTogether(t *testing.T) {
 	if got := s.Installed(); len(got.Packs) != 0 {
 		t.Fatalf("%+v", got)
 	}
+}
+
+// The year ends while the app is open, and the renewal opens the add-on again.
+func TestAnAddOnLocksAfterItsYearAndOpensOnRenewal(t *testing.T) {
+	s := newSet(t)
+	computer := "0123456789abcdef0123456789abcdef"
+	write(t, s.Computer, []byte(computer))
+	addPack(t, s, "1.0.0", "2026-12-01", packKey)
+	renew := func(until string) {
+		t.Helper()
+		if _, err := s.SaveLicence(licenceFor(t, "lic_1", "notes", computer, until), nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runs := func(day string, want bool) {
+		t.Helper()
+		s.Clock = clock(day)
+		bundles, issues := ask(s, "Acme", "wordpress", project.KindSite)
+		locked := s.Extras().Locked
+		if want && (len(bundles) != 1 || len(issues) != 0 || len(locked) != 0) {
+			t.Fatalf("%s: %d bundles, %v, locked %v", day, len(bundles), issues, locked)
+		}
+		if !want && (len(bundles) != 0 || len(issues) != 1 || issues[0].Code != "addon-locked-site-notes" || len(locked) != 1 || locked[0].Name["en"] != "Site notes") {
+			t.Fatalf("%s: %d bundles, %v, locked %v", day, len(bundles), issues, locked)
+		}
+		// Without the add-on the languages of a page become pages again.
+		inside, issues := s.Languages(context.Background(), "wordpress", ports.Source{Kind: project.KindSite, Design: &design.Document{}})
+		if want != (len(inside) == 1) || want != (len(issues) == 0) {
+			t.Fatalf("%s: %d for languages, %v", day, len(inside), issues)
+		}
+	}
+	renew("2026-12-25")
+	runs("2026-12-25", true)
+	runs("2027-01-01", true) // the days left to renew
+	runs("2027-01-02", false)
+	renew("2027-12-25")
+	runs("2027-01-02", true)
 }
