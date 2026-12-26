@@ -41,3 +41,7 @@
 .show-in > legend { padding: 0 0 4px; color: var(--muted); }
 .show-in > label { display: flex; align-items: center; gap: 6px; min-block-size: 24px; cursor: pointer; }
 .show-in input { margin: 0; accent-color: var(--accent); }
+
+/* The way out of a page for each language. */
+.studio .language-join { padding: 0 10px; border: 1px solid #c9cfe6; background: #f3f5fc; }
+.language-join + .language-panel { margin-inline-start: 0; }

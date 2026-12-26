@@ -3,10 +3,17 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { addPostTemplates, canAddPostTemplates, type Doc } from "./doc";
 import { Icon } from "./icons";
 import { outlineLanguages } from "./outlineItems";
+import { onPageLanguages } from "./translations";
 import { addPageIn, duplicatePage, missingLanguages } from "./pageCopies";
 import { ToolDialog } from "./ToolDialog";
 
-/** Asks what to add, in which language, and from which page. */
+const copy = {
+  en: (languages: string) => `This page holds its words in every language: ${languages}. Change the language above the page to write them.`,
+  fr: (languages: string) => `Cette page contient ses textes dans toutes les langues : ${languages}. Changez de langue au-dessus de la page pour les écrire.`,
+};
+
+/** Asks what to add. A page holds all languages of the site, so the language is
+ * only asked where an older project still has pages of their own for some. */
 export default function AddPageDialog({ doc, latest, language: wanted, onPage, onArticles, onLanguages, onClose }: {
   doc: Doc;
   latest: () => Doc | null;
@@ -22,7 +29,7 @@ export default function AddPageDialog({ doc, latest, language: wanted, onPage, o
   const [kind, setKind] = useState<"page" | "article">("page");
   const [title, setTitle] = useState("");
   const [source, setSource] = useState("");
-  const locales = doc.site?.locales ?? [];
+  const held = onPageLanguages(doc), locales = (doc.site?.locales ?? []).filter(({ onPage }) => !onPage);
   // "" is the site's own language, as on the page itself.
   const [language, setLanguage] = useState(() => locales.some(({ tag }) => tag === wanted) ? wanted : "");
   const [primary] = outlineLanguages(doc, locale);
@@ -63,7 +70,9 @@ export default function AddPageDialog({ doc, latest, language: wanted, onPage, o
             <label htmlFor={`${id}-title`}>{text("studio.pageTitle")}</label>
             <input id={`${id}-title`} value={title} autoComplete="off" onChange={(event) => setTitle(event.target.value)} />
           </div>
-          <div className="field">
+          {!language && held.length > 0 && <p className="dialog-note">
+            {copy[locale === "fr" ? "fr" : "en"]([primary.label, ...held.map(({ tag, label }) => label || tag)].join(", "))}</p>}
+          {(locales.length > 0 || !held.length) && <div className="field">
             <label htmlFor={`${id}-language`}>{text("studio.contentLanguage")}</label>
             <select id={`${id}-language`} value={language} onChange={(event) => { setLanguage(event.target.value); setSource(""); }}>
               <option value="">{primary.label}</option>
@@ -71,7 +80,7 @@ export default function AddPageDialog({ doc, latest, language: wanted, onPage, o
             </select>
             {!locales.length && <small className="muted">{text("studio.addLanguageHelp")}{" "}
               <button type="button" className="link" onClick={onLanguages}>{text("studio.addLanguage")}</button></small>}
-          </div>
+          </div>}
           {originals.length > 0 && <div className="field">
             <label htmlFor={`${id}-source`}>{text("studio.addVersionOf")}</label>
             <select id={`${id}-source`} value={source} aria-describedby={`${id}-source-help`} onChange={(event) => {

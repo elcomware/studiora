@@ -10,7 +10,7 @@ test("converts a text grid to a semantic table and back without dropping authore
   await createProject(page, "Grid data conversion");
   const ribbon = page.getByRole("tablist", { name: "Ribbon" });
   await ribbon.getByRole("tab", { name: "Components", exact: true }).click();
-  await page.getByRole("button", { name: "Paste spreadsheet cells", exact: true }).click();
+  await page.getByRole("button", { name: "Paste cells from a spreadsheet", exact: true }).click();
   const paste = page.getByRole("dialog", { name: "Paste spreadsheet cells" });
   await paste.getByRole("textbox", { name: "Spreadsheet cells" }).fill("Term\tMeaning\nÉlan\tImpulse");
   await paste.getByRole("radio", { name: "Layout grid", exact: true }).check();

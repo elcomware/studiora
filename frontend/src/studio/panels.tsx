@@ -626,8 +626,7 @@ const contentLanguageCopy = {
   en: {
     place: "Where its words are", page: "On the same page", separate: "On separate pages",
     pageHelp: "Each page holds its words in every language. Change the language above the page to write and see them.",
-    separateHelp: "Every page gets a copy for this language, which you build yourself.",
-    limit: "Pages can hold two languages in this version. More languages can have pages of their own.",
+    limit: "Your pages hold two languages for free. The Translate add-on allows more.",
     preparing: "Being prepared: exports leave it out until you turn on “Visitors see it” above the page.",
     kept: "Words already written stay in the project and come back when you add the language again.",
     font: "Font", sameFont: "Same fonts as the site", fontHelp: "Every text in this language uses it. Choose one that has its letters; add fonts under General, Fonts.",
@@ -636,8 +635,7 @@ const contentLanguageCopy = {
   fr: {
     place: "Où sont ses textes", page: "Sur la même page", separate: "Sur des pages séparées",
     pageHelp: "Chaque page contient ses textes dans toutes les langues. Changez de langue au-dessus de la page pour les écrire et les voir.",
-    separateHelp: "Chaque page reçoit une copie pour cette langue, que vous composez vous-même.",
-    limit: "Les pages peuvent contenir deux langues dans cette version. D’autres langues peuvent avoir leurs propres pages.",
+    limit: "Vos pages contiennent deux langues gratuitement. Le module Traduire en permet davantage.",
     preparing: "En préparation : les exports l’ignorent tant que « Visible par les visiteurs » n’est pas activé au-dessus de la page.",
     kept: "Les textes déjà écrits restent dans le projet et reviennent si vous ajoutez à nouveau la langue.",
     font: "Police", sameFont: "Mêmes polices que le site", fontHelp: "Tous les textes de cette langue l’utilisent. Choisissez-en une qui contient ses lettres ; ajoutez des polices dans Général, Polices.",
@@ -651,16 +649,15 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
   const [tag, setTag] = useState("");
   const [label, setLabel] = useState<string>();
   const [direction, setDirection] = useState<"ltr" | "rtl">();
-  const [place, setPlace] = useState<"page" | "separate">();
   const locales = doc.site?.locales ?? [];
   const candidate = tag.trim();
   const known = describeLanguage(candidate);
   const name = (label ?? known.label).trim(), reads = direction ?? known.direction;
   const { permissions } = useAddOnExtras();
-  const room = canAddLanguage(doc, permissions), where = room ? place ?? "page" : "separate";
+  const room = canAddLanguage(doc, permissions), { state } = usePaidTools();
   const duplicate = [primaryLanguage(doc), ...locales.map((l) => l.tag)].some((known) => known.toLowerCase() === candidate.toLowerCase());
   const reserved = (doc.pages ?? []).some((p) => !p.home && !alternateLanguage(doc, p) && p.slug === candidate.toLowerCase());
-  const canAdd = languageTag.test(candidate) && name.length > 0 && !duplicate && !reserved;
+  const canAdd = room && languageTag.test(candidate) && name.length > 0 && !duplicate && !reserved;
   const change = (next: NonNullable<Doc["site"]>["locales"]) => onChange(updateSite(doc, { locales: next }));
   return (
     <section className="website-settings-group">
@@ -677,10 +674,9 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
               <option value="ltr">{text("panel.leftToRight")}</option>
               <option value="rtl">{text("panel.rightToLeft")}</option>
             </select>
-            {(locale.onPage || room) && <select aria-label={`${say.place}: ${locale.label}`} value={locale.onPage ? "page" : "separate"}
-              onChange={(e) => change(locales.map(({ onPage: _, hidden: __, ...item }) => item.tag !== locale.tag
-                ? { ...item, ...(_ && { onPage: _ }), ...(__ && { hidden: __ }) }
-                : e.target.value === "page" ? { ...item, onPage: true, hidden: true } : item))}>
+            {/* Older projects gave a language pages of its own. */}
+            {!locale.onPage && room && <select aria-label={`${say.place}: ${locale.label}`} value="separate"
+              onChange={() => set({ onPage: true, hidden: true })}>
               <option value="page">{say.page}</option>
               <option value="separate">{say.separate}</option>
             </select>}
@@ -707,7 +703,8 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
           </div>
         );
       })}
-      <div className="field compact">
+      {!room ? state === "hidden" ? <p className="muted">{say.limit}</p> : <PaidNote tool="languages">{say.limit}</PaidNote>
+      : <div className="field compact">
         <label htmlFor="content-language-tag">{text("panel.languageTag")}</label>
         <input id="content-language-tag" list="site-languages" placeholder="fr-CA" maxLength={42} value={tag} onChange={(e) => setTag(e.target.value)} />
         {(duplicate || reserved) && <small className="muted">{text("panel.languageTagUnavailable")}</small>}
@@ -718,23 +715,16 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
           <option value="ltr">{text("panel.leftToRight")}</option>
           <option value="rtl">{text("panel.rightToLeft")}</option>
         </select>
-        <label htmlFor="content-language-place">{say.place}</label>
-        <select id="content-language-place" value={where} disabled={!room} aria-describedby="content-language-place-help"
-          onChange={(e) => setPlace(e.target.value as "page" | "separate")}>
-          <option value="page">{say.page}</option>
-          <option value="separate">{say.separate}</option>
-        </select>
-        <small className="muted" id="content-language-place-help">{!room ? say.limit : where === "page" ? say.pageHelp : say.separateHelp}</small>
+        <small className="muted">{say.pageHelp}</small>
         <button type="button" disabled={!canAdd} onClick={() => {
           if (!canAdd) return;
-          onChange(updateSite(where === "page" ? withLanguage(doc, candidate) : doc,
-            { locales: [...locales, { tag: candidate, label: name, direction: reads, ...(where === "page" && { onPage: true, hidden: true }) }] }));
+          onChange(updateSite(withLanguage(doc, candidate),
+            { locales: [...locales, { tag: candidate, label: name, direction: reads, onPage: true, hidden: true }] }));
           setTag("");
           setLabel(undefined);
           setDirection(undefined);
-          setPlace(undefined);
         }}>{text("panel.addContentLanguage")}</button>
-      </div>
+      </div>}
     </section>
   );
 }

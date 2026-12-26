@@ -132,8 +132,12 @@ are indications:
 A page can hold its words in a second language, so its design exists once
 ([ADR 0021](adr/0021-languages-on-the-page.md), schema 29).
 
-- **Website settings, Language** adds a language on the same page or, as before,
-  on separate pages. The code fills in the name and the reading direction.
+- **Website settings, Language** adds a language to every page. The code fills in
+  the name and the reading direction. Until 26 December it could also give a
+  language pages of its own. Older projects that have them keep working: the
+  page outline shows a page and its versions as one row, and the language bar
+  offers to join them (Translate add-on).
+- **Add page** asks for no language: a new page holds them all.
 - A **language bar** above the page switches what the page shows, header, menu
   and footer included. It counts what is left, goes to the next text and says
   whether visitors see the language. Arabic and other languages that read the
