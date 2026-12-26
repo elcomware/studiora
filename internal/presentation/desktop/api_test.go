@@ -105,9 +105,13 @@ func TestOpenStudioChecksTheProject(t *testing.T) {
 	if a.Shell().Browser {
 		t.Fatal("desktop shell reported as browser")
 	}
+	a.WindowBar = true
+	if !a.Shell().WindowBar {
+		t.Fatal("a window without a system bar must be reported")
+	}
 	a.Browser = true
-	if !a.Shell().Browser {
-		t.Fatal("browser shell not reported")
+	if !a.Shell().Browser || a.Shell().WindowBar {
+		t.Fatal("the browser shell must be reported, without a window bar")
 	}
 }
 

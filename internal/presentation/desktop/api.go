@@ -45,6 +45,9 @@ type API struct {
 	// mode) instead of running in native windows.
 	Browser      bool
 	NativeWriter bool
+	// WindowBar is true when the window has no system title bar, so the
+	// frontend draws one with the window buttons.
+	WindowBar bool
 	// Installed only by the native host.
 	ArmClose    func()
 	AnswerClose func(token int, leave bool)
@@ -56,11 +59,13 @@ type ShellInfo struct {
 	// Browser: no native folder dialog, so folders are typed as paths.
 	Browser      bool `json:"browser"`
 	NativeWriter bool `json:"nativeWriter"`
+	// WindowBar: the frontend draws the window's title bar and its buttons.
+	WindowBar bool `json:"windowBar"`
 }
 
 // Shell describes the shell the frontend runs in.
 func (a *API) Shell() ShellInfo {
-	return ShellInfo{Browser: a.Browser, NativeWriter: a.NativeWriter && !a.Browser}
+	return ShellInfo{Browser: a.Browser, NativeWriter: a.NativeWriter && !a.Browser, WindowBar: a.WindowBar && !a.Browser}
 }
 
 // NativeCloseReady arms the native close guard after the UI subscribes.

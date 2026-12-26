@@ -72,4 +72,9 @@ export interface ShellInfo {
      */
     "browser": boolean;
     "nativeWriter": boolean;
+
+    /**
+     * WindowBar: the frontend draws the window's title bar and its buttons.
+     */
+    "windowBar": boolean;
 }
