@@ -40,12 +40,6 @@ const (
 	maxAnswer   = 64 << 20
 )
 
-// Problem is a pack or licence that cannot be used, and why.
-type Problem struct {
-	File string
-	Err  error
-}
-
 // Set implements ports.AddOns with the packs that may run on this computer.
 type Set struct {
 	// Dir holds the packs, Licence is the licence file, and Computer the
@@ -53,9 +47,13 @@ type Set struct {
 	Dir, Licence, Computer string
 	Keys                   addon.Keys
 
-	once     sync.Once
+	// mu is held for reading while packs run, and for writing while what is
+	// installed changes.
+	mu       sync.RWMutex
+	loaded   bool
+	licence  *addon.Licence
 	packs    []*pack
-	problems []Problem
+	problems []ports.AddOnProblem
 }
 
 var _ ports.AddOns = (*Set)(nil)
@@ -63,6 +61,8 @@ var _ ports.AddOns = (*Set)(nil)
 type pack struct {
 	addon.Manifest
 	code []byte
+	// files is the checked pack, kept only when it brings starters.
+	files fs.FS
 
 	once    sync.Once
 	runtime wazero.Runtime
@@ -70,23 +70,62 @@ type pack struct {
 	err     error
 }
 
-// Load reads and checks the packs and prepares their code, once. Preparing
-// takes seconds, so the app calls it in the background when it starts.
+// hold reads what is installed, once, and keeps it in use until release.
+func (s *Set) hold() (release func()) {
+	s.mu.RLock()
+	if s.loaded {
+		return s.mu.RUnlock
+	}
+	s.mu.RUnlock()
+	s.mu.Lock()
+	if !s.loaded {
+		s.read()
+	}
+	s.mu.Unlock()
+	s.mu.RLock()
+	return s.mu.RUnlock
+}
+
+// Load prepares the packs' code. That takes seconds, so the app does it in
+// the background.
 func (s *Set) Load(ctx context.Context) {
-	s.once.Do(s.read)
+	defer s.hold()()
 	for _, p := range s.packs {
-		_ = p.prepare(ctx)
+		if slices.Contains(p.Hooks, addon.HookBundles) {
+			_ = p.prepare(ctx)
+		}
 	}
 }
 
-// Problems lists what was left out.
-func (s *Set) Problems() []Problem {
-	s.once.Do(s.read)
-	return s.problems
+// Starters returns the packs that add designs to the starter gallery, each
+// with a designs folder like the app's own.
+func (s *Set) Starters() []fs.FS {
+	defer s.hold()()
+	var out []fs.FS
+	for _, p := range s.packs {
+		if p.files != nil {
+			out = append(out, p.files)
+		}
+	}
+	return out
 }
 
+// Installed lists what is in use and what was left out.
+func (s *Set) Installed() ports.InstalledAddOns {
+	defer s.hold()()
+	out := ports.InstalledAddOns{Licence: s.licence, Problems: slices.Clone(s.problems)}
+	for _, p := range s.packs {
+		out.Packs = append(out.Packs, p.Manifest)
+	}
+	return out
+}
+
+// read needs mu for writing.
 func (s *Set) read() {
-	fail := func(file string, err error) { s.problems = append(s.problems, Problem{filepath.Base(file), err}) }
+	s.loaded, s.licence, s.packs, s.problems = true, nil, nil, nil
+	fail := func(file string, err error) {
+		s.problems = append(s.problems, ports.AddOnProblem{File: filepath.Base(file), Err: err})
+	}
 	entries, err := os.ReadDir(s.Dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		fail(s.Dir, err)
@@ -97,26 +136,26 @@ func (s *Set) read() {
 			files = append(files, filepath.Join(s.Dir, entry.Name()))
 		}
 	}
-	if len(files) == 0 {
-		return
-	}
 	data, err := os.ReadFile(s.Licence)
-	if err != nil {
-		if errors.Is(err, fs.ErrNotExist) {
-			err = errors.New("there is no licence on this computer")
+	if errors.Is(err, fs.ErrNotExist) {
+		if len(files) > 0 {
+			fail(s.Licence, ports.ErrNoLicence)
 		}
-		fail(s.Licence, err)
 		return
 	}
-	computer, _ := os.ReadFile(s.Computer)
-	licence, err := addon.ReadLicence(data, strings.TrimSpace(string(computer)), s.Keys)
+	var licence addon.Licence
+	if err == nil {
+		computer, _ := os.ReadFile(s.Computer)
+		licence, err = addon.ReadLicence(data, strings.TrimSpace(string(computer)), s.Keys)
+	}
 	if err != nil {
 		fail(s.Licence, err)
 		return
 	}
+	s.licence = &licence
 	newest := map[string]*pack{}
 	for _, file := range files {
-		contents, err := readPack(file)
+		contents, archive, err := readPack(file)
 		if err != nil {
 			fail(file, err)
 			continue
@@ -131,7 +170,11 @@ func (s *Set) read() {
 		}
 		// An older version stays in use when the newer one is not covered.
 		if old := newest[m.ID]; old == nil || old.Released < m.Released {
-			newest[m.ID] = &pack{Manifest: m, code: contents[addon.CodeFile]}
+			p := &pack{Manifest: m, code: contents[addon.CodeFile]}
+			if slices.Contains(m.Hooks, addon.HookStarters) {
+				p.files = archive
+			}
+			newest[m.ID] = p
 		}
 	}
 	for _, p := range newest {
@@ -140,11 +183,16 @@ func (s *Set) read() {
 	slices.SortFunc(s.packs, func(a, b *pack) int { return strings.Compare(a.ID, b.ID) })
 }
 
-// Close frees the prepared code.
+// Close frees the prepared code. Nothing runs afterwards.
 func (s *Set) Close(ctx context.Context) {
-	s.once.Do(func() {})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.free(ctx)
+	s.loaded, s.packs = true, nil
+}
+
+func (s *Set) free(ctx context.Context) {
 	for _, p := range s.packs {
-		p.once.Do(func() { p.err = errors.New("Studiora is closing") })
 		if p.runtime != nil {
 			_ = p.runtime.Close(ctx)
 		}
@@ -224,7 +272,7 @@ type bundlesAnswer struct {
 
 // Bundles implements ports.AddOns.
 func (s *Set) Bundles(ctx context.Context, target string, src ports.Source, own []export.Bundle) ([]export.Bundle, []design.Issue) {
-	s.once.Do(s.read)
+	defer s.hold()()
 	taken := map[string]bool{}
 	for _, b := range own {
 		taken[b.Root], taken[b.Name] = true, true

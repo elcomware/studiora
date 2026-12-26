@@ -7,7 +7,7 @@ import { starterFacts } from "./starterCopy";
 export function StarterPreview({ starter, heading: Heading, onUse }: { starter: StarterInfo; heading: "h2" | "h3"; onUse: () => void }) {
   const { locale } = useText();
   return <div className="starter-preview">
-    <div className="starter-picture" aria-hidden="true"><StarterCover key={starter.id} id={starter.id} large /></div>
+    <div className="starter-picture" aria-hidden="true"><StarterCover key={starter.id} starter={starter} large /></div>
     <div className="starter-preview-copy">
       <div>
         <Heading>{starter.name}</Heading>

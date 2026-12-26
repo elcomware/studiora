@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useRef, useState } from "react";
-import type { RecentEntry } from "../api";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Desktop, type AddOnsState, type RecentEntry } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
 import { interfaceLocales, isInterfaceLocale } from "../i18n/messages";
@@ -13,6 +13,7 @@ const Starters = lazy(() => import("./Starters"));
 const NewProject = lazy(() => import("./NewProject"));
 const ProjectPanel = lazy(() => import("./ProjectPanel"));
 const PrefsDialog = lazy(() => import("../PrefsDialog"));
+const AddOnsDialog = lazy(() => import("../AddOnsDialog"));
 
 export type DeskView = { kind: "home" } | { kind: "projects" } | { kind: "starters" } | { kind: "new"; starter?: string } |
   { kind: "project"; dir: string };
@@ -28,6 +29,12 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
   const fr = locale === "fr";
   const [filter, setFilter] = useState("");
   const [prefsOpen, setPrefsOpen] = useState(false);
+  const [addOns, setAddOns] = useState<AddOnsState | null>(null);
+  const [addOnsOpen, setAddOnsOpen] = useState(false);
+  // Add-ons can bring starters, so a change of add-ons lists them again.
+  const packs = (addOns?.addOns ?? []).map((item) => `${item.id} ${item.version}`).join();
+  // Without an answer the button stays away; the rest works as before.
+  useEffect(() => { void Desktop.AddOns().then(setAddOns, () => undefined); }, []);
   const focusDetailsOnMobile = useRef(false);
   const shownDir = view.kind === "project" ? view.dir : "";
   const detailsRef = useCallback((element: HTMLDivElement | null) => {
@@ -76,6 +83,7 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
           }}>
             {Object.entries(interfaceLocales).map(([id, info]) => <option key={id} value={id} lang={id}>{info.label}</option>)}
           </select>
+          {addOns?.available && <button type="button" onClick={() => setAddOnsOpen(true)}><Icon name="star" size={16} />{fr ? "Extensions" : "Add-ons"}</button>}
           <button type="button" onClick={() => setPrefsOpen(true)}><Icon name="settings" size={16} />{text("prefs.title")}</button>
         </div>
       </aside>
@@ -83,13 +91,13 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
       <main className="content">
         {error && <div className="banner error" role="alert">{error}</div>}
         <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
-          {view.kind === "home" && <Welcome
+          {view.kind === "home" && <Welcome key={packs}
             recent={recent}
             onStart={(starter) => setView({ kind: "new", starter })}
             onStarters={() => setView({ kind: "starters" })}
             onResume={onResume}
           />}
-          {view.kind === "starters" && <Starters onStart={(starter) => setView({ kind: "new", starter })} />}
+          {view.kind === "starters" && <Starters key={packs} onStart={(starter) => setView({ kind: "new", starter })} />}
           {view.kind === "new" && <NewProject
             startingStarter={view.starter}
             recent={recent}
@@ -132,6 +140,7 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
         </Suspense>
       </main>
       {prefsOpen && <Suspense fallback={null}><PrefsDialog onClose={() => setPrefsOpen(false)} /></Suspense>}
+      {addOnsOpen && addOns && <Suspense fallback={null}><AddOnsDialog state={addOns} onState={setAddOns} onClose={() => setAddOnsOpen(false)} /></Suspense>}
     </div>
   );
 }
