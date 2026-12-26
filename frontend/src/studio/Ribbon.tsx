@@ -24,6 +24,10 @@ const CommandSearch = lazy(() => import("./CommandSearch"));
 export type Command = {
   id: string;
   label: string;
+  // short is what the button shows when the whole name would make it wide.
+  // The tooltip, the command finder and screen readers keep the whole name.
+  // Its words must stand in that name as they are, for people who speak commands.
+  short?: string;
   icon: IconName;
   // run is set for working commands. unavailable explains, in a few words,
   // which plan item brings it ("R4 · header logo"). Exactly one is set.
@@ -412,13 +416,19 @@ const GroupPopup = memo(function GroupPopup({ group, more }: { group?: Group; mo
   </div>;
 });
 
-// layout groups runs of small commands into stacks of up to three.
-function layout(commands: Command[]): (Command | Command[])[] {
+// layout groups runs of small commands into stacks of up to three. The stacks
+// of a run differ by one at most, so four make two pairs, not three and one.
+export function layout(commands: Command[]): (Command | Command[])[] {
   const out: (Command | Command[])[] = [];
-  for (const c of commands) {
-    const last = out[out.length - 1];
-    if (c.small && Array.isArray(last) && last.length < 3) last.push(c);
-    else out.push(c.small ? [c] : c);
+  for (let i = 0; i < commands.length;) {
+    let end = i;
+    while (commands[end]?.small) end++;
+    if (end === i) { out.push(commands[i++]); continue; }
+    for (let stacks = Math.ceil((end - i) / 3); stacks > 0; stacks--) {
+      const size = Math.ceil((end - i) / stacks);
+      out.push(commands.slice(i, i + size));
+      i += size;
+    }
   }
   return out;
 }
@@ -454,10 +464,11 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
   const label = commandLabel(c, labels);
   // The Elements and Components tabs already say that these add something.
   const brief = c.action === "add" && /^(insert|add|wave)-/.test(c.id);
+  const shown = c.short ? caption(c.short) : brief ? caption(c.label) : label;
   const { detail, status, note } = commandHelp(c, labels);
   const off = !!c.unavailable || !!c.disabled;
   // A name that is already on the button needs no tooltip of its own.
-  const tipped = !props.measuring && !!(detail || status || c.shortcut);
+  const tipped = !props.measuring && !!(detail || status || c.shortcut || c.short);
   return (
     <button
       className={[
@@ -474,7 +485,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       tabIndex={props.measuring ? -1 : undefined}
       // Not "disabled": the arrow keys must reach it, and its tooltip says why.
       aria-disabled={off || undefined}
-      aria-label={brief ? label : undefined}
+      aria-label={shown !== label ? label : undefined}
       aria-pressed={c.pressed}
       aria-haspopup={c.opensDialog ? "dialog" : undefined}
       aria-keyshortcuts={c.shortcut}
@@ -488,7 +499,7 @@ export function CommandButton(props: { c: Command; compact?: boolean; measuring?
       data-ribbon-navigation={!props.measuring && c.navigatesRibbon ? "" : undefined}
     >
       <Icon name={c.icon} />
-      <span>{brief ? caption(c.label) : label}</span>
+      <span>{shown}</span>
       {c.paid && <i className="paid-mark" aria-hidden="true"><Icon name="lock" size={9} /></i>}
       {c.unavailable && <small className="soon">{text("ribbon.soon")}</small>}
     </button>
