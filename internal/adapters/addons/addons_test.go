@@ -114,7 +114,7 @@ func TestPackAddsItsPluginAndSeesNothingElse(t *testing.T) {
 	s := newSet(t)
 	addPack(t, s, "1.0.0", "2026-12-25", packKey)
 	s.Load(context.Background())
-	if problems := s.Problems(); len(problems) != 0 {
+	if problems := s.Installed().Problems; len(problems) != 0 {
 		t.Fatal(problems)
 	}
 	bundles, issues := ask(s, "Acme Ltd", "wordpress", project.KindSite)
@@ -189,7 +189,7 @@ func TestOnlyCoveredSignedPacksLoad(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			s := newSet(t)
 			test.change(t, s)
-			if s.Problems(); len(s.packs) != test.packs {
+			if s.Installed(); len(s.packs) != test.packs {
 				t.Errorf("%d packs, %v", len(s.packs), s.problems)
 			}
 			if name != "no pack" && test.packs == 0 && len(s.problems) != 1 {
@@ -205,7 +205,7 @@ func TestLastCoveredVersionStaysInUse(t *testing.T) {
 	addPack(t, s, "1.0.0", "2026-01-01", packKey)
 	addPack(t, s, "1.1.0", "2026-12-25", packKey)
 	addPack(t, s, "2.0.0", "2026-12-26", packKey)
-	s.Problems()
+	s.Installed()
 	if len(s.packs) != 1 || s.packs[0].Version != "1.1.0" {
 		t.Fatalf("%d packs, %v", len(s.packs), s.problems)
 	}

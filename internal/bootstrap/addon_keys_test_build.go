@@ -24,3 +24,5 @@ func trustedKeys() addon.Keys {
 	log.Print("this is a test build: it accepts add-ons signed with test keys")
 	return addon.Keys{Packs: key("STUDIORA_TEST_PACK_KEY"), Licences: key("STUDIORA_TEST_LICENCE_KEY")}
 }
+
+func licenceService() string { return os.Getenv("STUDIORA_TEST_LICENCE_SERVICE") }
