@@ -367,7 +367,7 @@ func (s *Set) ask(ctx context.Context, hook, target string, src ports.Source, ow
 		out = append(out, added...)
 	}
 	for _, p := range s.locked() {
-		if p.Runs(addon.HookBundles, target, src.Kind) {
+		if p.Runs(hook, target, src.Kind) {
 			issues = append(issues, design.Issue{Path: "add-on/" + p.ID, Code: "addon-locked-" + p.ID, Disposition: "omitted",
 				Message: fmt.Sprintf("The add-on %q is locked, so the export leaves its files out. Renew it on the Add-ons screen to have them again.", p.Name["en"])})
 		}
