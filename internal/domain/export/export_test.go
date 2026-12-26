@@ -34,3 +34,16 @@ func TestExcludedAndPaths(t *testing.T) {
 		t.Fatal(p)
 	}
 }
+
+// Two plugins of the same version must not end up in one zip name.
+func TestNamedBundleKeepsItsOwnZip(t *testing.T) {
+	at := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
+	extra := Bundle{Kind: KindPlugin, Name: "studiora-contact", Version: "0.2.0"}
+	if got := extra.FileName("acme", "wordpress", at); got != "acme-wordpress-studiora-contact-0.2.0.zip" {
+		t.Error(got)
+	}
+	own := Bundle{Kind: KindPlugin, Version: "0.2.0"}
+	if got := own.FileName("acme", "wordpress", at); got != "acme-wordpress-plugin-0.2.0.zip" {
+		t.Error(got)
+	}
+}

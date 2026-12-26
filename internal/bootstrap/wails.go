@@ -66,6 +66,7 @@ func Run(assets fs.FS) error {
 		return err
 	}
 	svc.API.Browser = browserShell
+	svc.PrepareAddOns()
 	svc.API.WindowBar = ownWindowBar
 
 	opts := application.Options{

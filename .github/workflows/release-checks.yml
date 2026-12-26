@@ -27,6 +27,8 @@ jobs:
       - name: Build the embedded frontend
         working-directory: frontend
         run: bun install --frozen-lockfile && bun run build
+      - name: Load and run signed add-ons
+        run: go test -count=1 ./internal/domain/addon ./internal/adapters/addons
       - name: Compile the production desktop app
         shell: bash
         run: go build -tags production -trimpath -o "studiora${{ runner.os == 'Windows' && '.exe' || '' }}" .
