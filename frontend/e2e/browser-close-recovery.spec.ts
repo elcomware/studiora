@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 async function openBrowserProject(page: Page, name: string) {
   await page.addInitScript(() => {

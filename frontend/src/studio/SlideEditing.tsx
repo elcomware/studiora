@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { Icon } from "./icons";
 import { ItemRows } from "./ItemRows";
 import { SettingHelp } from "./SettingHelp";
@@ -41,6 +43,7 @@ type Props = {
 export default function SlideEditing({ show, owner, index, latest, change, select, image, background }: Props) {
   const { locale, number, text } = useText();
   const label = copy[locale];
+  const closed = usePaidTools().state !== "open";
   const [confirm, setConfirm] = useState(false);
   const [stale, setStale] = useState(false);
   const summaries = slideSummaries(owner);
@@ -72,20 +75,20 @@ export default function SlideEditing({ show, owner, index, latest, change, selec
         <ItemRows least={1} confirm={() => label.confirm} drop={label.remove}
           rows={(owner.children ?? []).map((node, at) => ({ node, icon: "image", name: `${number.format(at + 1)}. ${summaries[at].slice(0, 95) || label.untitled}` }))}
           onMove={(from, to) => { const doc = latest(); arrange(doc && moveSlide(doc, show, owner, from, to)); }}
-          onDuplicate={(at) => arrange(apply("duplicate", at)?.doc)}
+          onDuplicate={closed ? undefined : (at) => arrange(apply("duplicate", at)?.doc)}
           onRemove={(at) => arrange(apply("remove", at)?.doc)}
           body={(at) => <div className="slide-editing-actions">
             <button type="button" className="slide-editing-main" onClick={() => select(`${show}/${at}`)}>{label.edit}</button>
             {fill(at)}
           </div>} />
-        <button type="button" className="slide-editing-add" onClick={() => finish(apply("add"))}><Icon name="new" size={15} /> {label.add}</button>
+        {closed ? <PaidNote tool="slideshow" /> : <button type="button" className="slide-editing-add" onClick={() => finish(apply("add"))}><Icon name="new" size={15} /> {label.add}</button>}
       </> : <>
         <p className="slide-editing-count">{label.slide} {number.format(index + 1)} / {number.format(summaries.length)}</p>
         <div className="slide-editing-actions">
           {fill(index)}
           <button type="button" onClick={background}>{label.background}</button>
-          <button type="button" onClick={() => finish(apply("add"))}><Icon name="new" size={15} /> {label.add}</button>
-          <button type="button" onClick={() => finish(apply("duplicate"))}>{label.duplicate}</button>
+          {!closed && <><button type="button" onClick={() => finish(apply("add"))}><Icon name="new" size={15} /> {label.add}</button>
+          <button type="button" onClick={() => finish(apply("duplicate"))}>{label.duplicate}</button></>}
           <button type="button" disabled={index === 0} onClick={() => finish(apply("up"))}>{label.earlier}</button>
           <button type="button" disabled={index + 1 === summaries.length} onClick={() => finish(apply("down"))}>{label.later}</button>
           <button type="button" disabled={summaries.length <= 1} onClick={() => setConfirm(true)}>{label.remove}</button>

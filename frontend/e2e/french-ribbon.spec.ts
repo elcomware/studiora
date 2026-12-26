@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
-import { withDesigns } from "./fixtures/designs";
+import { withDesigns, withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("French Studio finds the reported labels by English and shows the translated commands", async ({ page }) => {
   await withDesigns(page);

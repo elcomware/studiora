@@ -1,6 +1,8 @@
 import { useId } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
 import { SettingHelp } from "./SettingHelp";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { type Doc, updateSite } from "./doc";
@@ -15,6 +17,7 @@ function luminance(hex: string) {
 export function SiteScrollbarSettings({ doc, onChange }: { doc: Doc; onChange: (doc: Doc) => void }) {
   const { locale } = useText();
   const fr = locale === "fr";
+  const tools = usePaidTools(), closed = tools.state !== "open";
   const id = useId();
   const colors = doc.tokens.colors ?? [];
   const configured = doc.site?.scrollbar;
@@ -32,13 +35,16 @@ export function SiteScrollbarSettings({ doc, onChange }: { doc: Doc; onChange: (
     onChange(scrollbar ? { ...next, schema: Math.max(next.schema, 22) } : next);
   }
 
+  if (tools.state === "hidden" && !configured) return null;
   return <section aria-labelledby={id}>
     <SettingHelp label={fr ? "Aide sur la barre de défilement" : "Website scrollbar help"} help={fr
       ? "Choisissez les deux couleurs de la palette. L’éditeur, la largeur et les réglages d’accessibilité du navigateur ne changent pas."
       : "Choose both palette colours. This leaves the editor, scrollbar width and browser accessibility settings unchanged."}>
       <h4 id={id}>{label}</h4>
     </SettingHelp>
-    {(["thumb", "track"] as const).map(part => {
+    {closed && configured && <div className="field"><button type="button" className="small" onClick={() => onChange(updateSite(doc, { scrollbar: undefined }))}>{fr ? "Revenir à la barre du navigateur" : "Use the browser's scrollbar"}</button></div>}
+    <PaidNote tool="scrollbar" />
+    {!closed && (["thumb", "track"] as const).map(part => {
       const name = part === "thumb"
         ? (fr ? "Couleur du curseur" : "Scrollbar thumb colour")
         : (fr ? "Couleur de la piste" : "Scrollbar track colour");

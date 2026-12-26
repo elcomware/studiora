@@ -1,0 +1,6 @@
+.paid-note { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; inline-size: 100%; margin-block: 4px; padding: 8px 10px; border: 1px solid #d5daec; border-radius: 6px; background: #f3f5fc; color: #23318f; font-size: 12px; line-height: 1.4; text-align: start; }
+.paid-note:hover { border-color: #23318f; }
+.paid-note strong { display: block; }
+.paid-note .icon { margin: 0; color: inherit; }
+[dir="rtl"] .paid-note .icon:last-child { transform: scaleX(-1); }
+.paid-lock { margin-inline-start: auto; }

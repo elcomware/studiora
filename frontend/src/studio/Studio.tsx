@@ -7,6 +7,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { askConfirm } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
 import { useAddOnExtras } from "./addOnExtras";
+import { PaidTools, toolsPermission, type PaidTool, type ToolLock } from "./paidTools";
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
@@ -122,6 +123,7 @@ const DividerGallery = lazy(() => import("./DividerGallery"));
 const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns"));
+const PaidToolDialog = lazy(() => import("./PaidToolDialog"));
 const PlansInStudio = lazy(() => import("./PlansInStudio"));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
@@ -652,11 +654,14 @@ export function Studio(props: StudioProps) {
     setIssues([]);
   };
 
-  const { known: extrasKnown, panels: extraPanels } = useAddOnExtras();
+  const { known: extrasKnown, panels: extraPanels, permissions } = useAddOnExtras();
   const designsLocked = extrasKnown && !extraPanels.some((panel) => panel.place === "sections");
+  const toolState = !extrasKnown || permissions.includes(toolsPermission) ? "open" : prefs.showPaid ? "locked" : "hidden";
+  const [paidTool, setPaidTool] = useState<PaidTool | null>(null);
+  const tools = useMemo<ToolLock>(() => ({ state: toolState, show: setPaidTool }), [toolState]);
   const [plansOpen, setPlansOpen] = useState(false);
   const closePlans = useCallback(() => setPlansOpen(false), []);
-  const seePlans = () => { setTool(null); setPlansOpen(true); };
+  const seePlans = () => { setPaidTool(null); setTool(null); setPlansOpen(true); };
   const dismissTool = () => { if (!trayWriting.current) setTool(null); };
 
   const commitSectionTray = async (original: Doc, proposal: SectionWrite) => {
@@ -1313,6 +1318,7 @@ export function Studio(props: StudioProps) {
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
+      tools,
       designs: designsLocked ? prefs.showPaid ? "locked" : "hidden" : undefined,
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
       openDividerGallery: page && !postView ? () => {
@@ -1411,7 +1417,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteHere, pasteBeside, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles, designsLocked, prefs.showPaid]);
+  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteHere, pasteBeside, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles, designsLocked, prefs.showPaid, tools]);
 
   // The Structure panel follows the selection into the header and footer the
   // open page shows.
@@ -1512,7 +1518,7 @@ export function Studio(props: StudioProps) {
   };
 
   return (
-    <AssetsContext.Provider value={assets}>
+    <AssetsContext.Provider value={assets}><PaidTools.Provider value={tools}>
       <div className="studio">
         {browser !== null && (
           <Suspense fallback={<div className="studio-project-loading" aria-hidden="true" />}>
@@ -1873,10 +1879,10 @@ export function Studio(props: StudioProps) {
                 <FindSetting query={inspectorView.find ?? ""} changedOnly={!!inspectorView.changedOnly} onFind={updateInspectorView} />
               </Suspense>}
               <div className="inspector-panel-actions">
-                {page && selected && getNode(canvasDesign ?? doc, selected) && (
+                {toolState !== "hidden" && page && selected && getNode(canvasDesign ?? doc, selected) && (
                   <button type="button" className="rail-toggle" data-command="view-element-source"
                     title={text("source.open")} aria-label={text("source.open")}
-                    onClick={() => setSource({ design: canvasDesign ?? doc, pageId: page.id, view: postView, path: selected })}>
+                    onClick={() => toolState === "locked" ? setPaidTool("element-code") : setSource({ design: canvasDesign ?? doc, pageId: page.id, view: postView, path: selected })}>
                     <Icon name="code" size={16} />
                   </button>
                 )}
@@ -2028,6 +2034,7 @@ export function Studio(props: StudioProps) {
           </Suspense>
         )}
 
+        {paidTool && <Suspense fallback={null}><PaidToolDialog tool={paidTool} onSeePlans={seePlans} onClose={() => setPaidTool(null)} /></Suspense>}
         {plansOpen && <Suspense fallback={null}><PlansInStudio onClose={closePlans} /></Suspense>}
         {tool && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
@@ -2277,7 +2284,7 @@ export function Studio(props: StudioProps) {
           </Suspense>
         )}
       </div>
-    </AssetsContext.Provider>
+    </PaidTools.Provider></AssetsContext.Provider>
   );
 }
 

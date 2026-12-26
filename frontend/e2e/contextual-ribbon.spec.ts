@@ -1,6 +1,9 @@
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("opens semantic regions without editing and keeps insertion in the task tabs", async ({ page }) => {
   await page.goto("/");

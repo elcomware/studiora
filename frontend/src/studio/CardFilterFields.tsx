@@ -1,6 +1,8 @@
 import "./card-filter.css";
 import { useId, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { acceptsFilterLabels, canFilterCards, elementWords, filterGroupOf, filterLabels, setCardFilter, setFilterLabels, usedFilterLabels } from "./cardFilter";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
 
@@ -61,6 +63,7 @@ export function CardFilterFields({ doc, path, node, latest, onChange }: {
   const id = useId();
   const { locale } = useText();
   const copy = words[locale === "fr" ? "fr" : "en"];
+  const tools = usePaidTools(), closed = tools.state !== "open";
   const owner = filterGroupOf(doc, path);
   const on = node.props?.filterCards === "true";
   const used = usedFilterLabels(node);
@@ -71,9 +74,10 @@ export function CardFilterFields({ doc, path, node, latest, onChange }: {
     if (next !== current) onChange(next);
   };
   return <>
-    {owner && <LabelsField key={path} name={copy.label} value={node.props?.filterLabels ?? ""} suggestions={usedFilterLabels(owner)} copy={copy} hint={copy.labelHint}
+    {owner && !closed && <LabelsField key={path} name={copy.label} value={node.props?.filterLabels ?? ""} suggestions={usedFilterLabels(owner)} copy={copy} hint={copy.labelHint}
       onChange={value => edit(current => setFilterLabels(current, path, value))} />}
-    {(on || canFilterCards(node) && !!node.children?.length) && <div className="field">
+    {closed && !on && canFilterCards(node) && !!node.children?.length && <PaidNote tool="filters">{copy.title}</PaidNote>}
+    {(on || !closed && canFilterCards(node) && !!node.children?.length) && <div className="field">
       <label className="section-pricing-check">
         <input type="checkbox" aria-describedby={id} checked={on}
           onChange={event => { const checked = event.target.checked; edit(current => setCardFilter(current, path, checked)); }} />
@@ -81,7 +85,8 @@ export function CardFilterFields({ doc, path, node, latest, onChange }: {
       </label>
       <p className="muted small" id={id}>{on && used.length < 2 ? copy.few : copy.hint}</p>
     </div>}
-    {on && <>
+    {on && closed && <PaidNote tool="filters" />}
+    {on && !closed && <>
       <div className="field">
         <label htmlFor={`${id}-all`}>{copy.all}</label>
         <input id={`${id}-all`} type="text" maxLength={40} value={node.props?.filterAll ?? ""} aria-describedby={`${id}-all-hint`}

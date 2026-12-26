@@ -3,6 +3,7 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "./icons";
 import { canvasContentChoices } from "./emptyCanvasContent";
 import type { Doc, DNode } from "./doc";
+import { elementTool, usePaidTools } from "./paidTools";
 
 const recentKey = "studiora.canvas.elements.v1";
 function readRecent(): string[] {
@@ -25,8 +26,12 @@ export default function CanvasContentActions({ frameDoc, design, path, target, s
     : (french ? "Ajouter dans ce conteneur" : "Add inside this container");
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState(readRecent);
-  const options = canvasContentChoices(design, path, target, query, recent);
+  const tools = usePaidTools();
+  const lockOf = (type: string) => tools.state === "open" ? undefined : elementTool(type);
+  const options = canvasContentChoices(design, path, target, query, recent).filter(({ type }) => tools.state !== "hidden" || !lockOf(type));
   const choose = (type: string) => {
+    const lock = lockOf(type);
+    if (lock) { setOpen(false); tools.show(lock); return; }
     if (!onChoose(type)) return;
     const next = [type, ...readRecent().filter(item => item !== type)].slice(0, 6);
     try { localStorage.setItem(recentKey, JSON.stringify(next)); } catch { /* optional device preference */ }
@@ -138,7 +143,7 @@ export default function CanvasContentActions({ frameDoc, design, path, target, s
       {options.length === 0 && <p role="status">{french ? "Aucun élément correspondant" : "No matching elements"}</p>}
       {options.map(({type, label}) =>
         <button key={type} type="button" onClick={() => choose(type)}>
-          <Icon name="new" size={16} /><span>{caption(label)}</span>
+          <Icon name="new" size={16} /><span>{caption(label)}</span>{lockOf(type) && <Icon name="lock" size={12} />}
         </button>,
       )}
     </div>}

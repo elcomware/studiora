@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { audit } from "./fixtures/audit";
 import { createProject } from "./fixtures/create-project";
-import { withDesigns } from "./fixtures/designs";
+import { withDesigns, withTools } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 // The finished designs are an add-on. Here it is missing: the app says so
@@ -75,7 +75,9 @@ test("a finished section stays editable, and exports, after the add-on is gone",
   await expect(section.getByRole("table")).toBeVisible();
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
 
+  // Changing the arrangement is a paid tool of its own.
   await page.unrouteAll();
+  await withTools(page);
   await page.reload();
   await page.getByRole("tab", { name: "Components", exact: true }).click();
   await expect(page.locator('[data-command="hero-patterns"] .paid-mark')).toBeVisible();

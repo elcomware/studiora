@@ -5,6 +5,8 @@ import { backgroundMode, backgroundModes, chooseBackground, moreBackgroundImages
 import { colourToken } from "./customColour";
 import { getNode, type DNode, type Doc } from "./doc";
 import { Icon, type IconName } from "./icons";
+import { PaidNote } from "./PaidNote";
+import { usePaidTools } from "./paidTools";
 import { PrecisionColour } from "./PrecisionColour";
 import "./background-choice.css";
 
@@ -36,12 +38,16 @@ export function BackgroundChoiceFields({ path, node, device, latest, onChange }:
   path: string; node: DNode; device: string; latest: () => Doc | null; onChange: (doc: Doc) => void;
 }) {
   const id = useId();
-  const { locale } = useText();
+  const { locale, text } = useText();
   // One screen size has a picture field of its own, which the ribbon goes to.
   const pictureId = device ? `${id}-picture` : "st-backgroundImage";
   const copy = words[locale === "fr" ? "fr" : "en"];
   const p = node.props ?? {};
   const mode = backgroundMode(node);
+  const tools = usePaidTools();
+  // Without the plan a moving background keeps its settings; its pictures can change.
+  const lock = tools.state === "open" ? null : (value: BackgroundMode) => value !== "" && value !== "picture";
+  const held = !!lock?.(mode);
   const edit = (change: (doc: Doc) => Doc) => {
     const current = latest();
     if (!current || getNode(current, path)?.type !== "group") return;
@@ -55,15 +61,17 @@ export function BackgroundChoiceFields({ path, node, device, latest, onChange }:
     <fieldset>
       <legend>{copy.choose}</legend>
       <div className="background-choice-modes">
-        {backgroundModes.map((value) => <label key={value} data-checked={mode === value || undefined}>
+        {backgroundModes.filter((value) => tools.state !== "hidden" || value === mode || !lock?.(value)).map((value) => <label key={value} data-locked={lock?.(value) && value !== mode || undefined} data-checked={mode === value || undefined}>
           <input type="radio" name={`${id}-mode`} value={value} checked={mode === value} data-style-prop={value === "video" ? "backgroundVideo" : value === "picture" ? "backgroundImage" : undefined}
-            onChange={() => edit((doc) => chooseBackground(doc, path, value))} />
+            aria-description={lock?.(value) && value !== mode ? text("ribbon.paid") : undefined}
+            onChange={() => lock?.(value) ? tools.show("moving-backgrounds") : edit((doc) => chooseBackground(doc, path, value))} />
           <Icon name={icons[value]} size={18} />
           <span>{copy.modes[value]}</span>
+          {lock?.(value) && value !== mode && <Icon name="lock" size={11} />}
         </label>)}
       </div>
     </fieldset>
-    {mode === "video" && <div className="field compact">
+    {mode === "video" && !held && <div className="field compact">
       <label htmlFor="st-backgroundVideo">{copy.video}</label>
       <VideoField id="st-backgroundVideo" value={p.backgroundVideo ?? ""} onChange={(value) => put({ backgroundVideo: value })} />
       {p.backgroundVideo && !p.backgroundMode && <p className="muted small">{copy.old} <button type="button" className="small" onClick={() => put({})}>{copy.add}</button></p>}
@@ -78,15 +86,15 @@ export function BackgroundChoiceFields({ path, node, device, latest, onChange }:
         <label htmlFor={`${id}-slide-${index}`}>{copy.slide(index + 2)}</label>
         <ImageField id={`${id}-slide-${index}`} value={value} onChange={(picture) => edit((doc) => setBackgroundSlide(doc, path, index, picture))} />
       </div>)}
-      <div className="field compact">
+      {!held && <div className="field compact">
         <label htmlFor={`${id}-seconds`}>{copy.seconds}</label>
         <select id={`${id}-seconds`} value={p.backgroundSeconds || "6"} onChange={(event) => put({ backgroundSeconds: event.target.value })}>
           {[...new Set(["3", "4", "5", "6", "8", "10", "15", "20", "30", p.backgroundSeconds || "6"])].sort((a, b) => Number(a) - Number(b))
             .map((value) => <option key={value}>{value}</option>)}
         </select>
-      </div>
+      </div>}
     </>}
-    {mode === "colours" && ["gradientFrom", "gradientVia", "gradientTo"].map((key, index) => <div className="field compact background-choice-colour" key={key}>
+    {mode === "colours" && !held && ["gradientFrom", "gradientVia", "gradientTo"].map((key, index) => <div className="field compact background-choice-colour" key={key}>
       <span>{copy.colour(index + 1)}</span>
       <PrecisionColour label={copy.colour(index + 1)} usePalette value={colours?.find((colour) => colour.slug === p[key])?.value}
         onApply={(hex) => edit((doc) => {
@@ -94,7 +102,7 @@ export function BackgroundChoiceFields({ path, node, device, latest, onChange }:
           return next ? setBackground(next.doc, path, { [key]: next.slug }) : doc;
         })} />
     </div>)}
-    {mode && mode !== "picture" && <>
+    {mode && mode !== "picture" && !held && <>
       <div className="field compact">
         <label htmlFor={`${id}-button`}>{copy.button}</label>
         <select id={`${id}-button`} value={p.backgroundButton ?? ""} onChange={(event) => put({ backgroundButton: event.target.value })}>
@@ -103,6 +111,7 @@ export function BackgroundChoiceFields({ path, node, device, latest, onChange }:
       </div>
       <p className="muted small">{copy.moves}</p>
     </>}
+    {held && <PaidNote tool="moving-backgrounds" />}
     {mode && mode !== "colours" && <p className="muted small">{copy.tint}</p>}
   </div>;
 }

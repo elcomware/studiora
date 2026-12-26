@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("keeps individual elements, reusable components, and semantic layout in distinct tabs", async ({ page }) => {
   await page.goto("/");

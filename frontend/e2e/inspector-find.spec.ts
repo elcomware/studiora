@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
-import { withDesigns } from "./fixtures/designs";
+import { withDesigns, withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("a setting is found by name across the tabs, and changed settings can be shown alone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });

@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
 import { clickRibbonCommand } from "./fixtures/ribbon";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 // WebKit's window sends no events from the canvas, so clicks take another way in.
 for (const [engine, userAgent] of [

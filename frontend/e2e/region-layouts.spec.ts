@@ -2,6 +2,9 @@ import { clickRibbonCommand } from "./fixtures/ribbon";
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("builds nested header and footer layouts and a video hero without a slideshow", async ({ page }) => {
   await page.goto("/");

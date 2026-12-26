@@ -9,6 +9,7 @@ import { changeCtaComposition, ctaCompositionState, type CtaComposition } from "
 import type { SectionWrite, SectionWriteStatus } from "./trayCommit";
 import type { GapInsertion } from "./sectionGap";
 import SavedGapSections, { gapLibraryCopy } from "./SavedGapSections";
+import { usePaidTools } from "./paidTools";
 import { applySectionFrame, insertSection, heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
 import { isPaidSection, useDesigns } from "./designPack";
@@ -69,7 +70,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   const ctaCopy = ctaCompositionCopy[language];
   const radioName = useId();
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
-  const designs = useDesigns(), { showPaid } = usePrefs();
+  const designs = useDesigns(), { showPaid } = usePrefs(), tools = usePaidTools();
   const sections = designs.state === "ready" ? designs.pack.sections : undefined;
   // Without the finished designs these kinds can be changed, not added.
   const missing = !existing && isPaidSection(category) && designs.state !== "ready" ? designs.state : undefined;
@@ -185,7 +186,10 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           const next = heroCompositions.find(key => key === event.target.value);
           if (next) { setHeroComposition(next); setParkBody(false); setTrayStatus(undefined); }
         }}>
-          {heroCompositions.map(key => <option key={key} value={key}>{text(`sections.heroComposition.${key}`)}</option>)}
+          {heroCompositions.filter(key => key !== "slider" || tools.state !== "hidden" || heroComposition === key).map(key => {
+            const closed = key === "slider" && tools.state !== "open" && heroComposition !== key;
+            return <option key={key} value={key} disabled={closed}>{text(`sections.heroComposition.${key}`)}{closed && ` (${paidWord[language]})`}</option>;
+          })}
         </select>
       </label>}
       {category === "cta" && <label className="section-library-category">
