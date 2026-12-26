@@ -33,6 +33,14 @@ on:
 
 jobs:
   stock-drupal:
+    strategy:
+      fail-fast: false
+      matrix: # every branch that Drupal still supports
+        include:
+          - { drupal: '11.4.15', php: '8.3' }
+          - { drupal: '11.5.1', php: '8.4' }
+          - { drupal: '12.0.1', php: '8.5' }
+    name: stock-drupal (${{ matrix.drupal }})
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -40,24 +48,20 @@ jobs:
         with: { go-version-file: go.mod }
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: pdo_sqlite, gd, mbstring, intl, dom, zip
           tools: composer:v2
-      - name: Install disposable Drupal 11.5
+      - name: Install disposable Drupal
         shell: bash
         run: |
           set -euo pipefail
           site="$RUNNER_TEMP/studiora-drupal"
-          composer create-project --no-interaction --no-progress drupal/recommended-project:11.5.0 "$site"
+          composer create-project --no-interaction --no-progress drupal/recommended-project:${{ matrix.drupal }} "$site"
           cd "$site"
-          composer require --no-interaction --no-progress drush/drush:13.8.1
-          vendor/bin/drush --uri=http://127.0.0.1:9845 site:install standard -y             --db-url='sqlite://sites/default/files/.ht.sqlite?module=sqlite'             --site-name='Studiora Drupal fixture' --site-mail='fixture@example.invalid'             install_configure_form.enable_update_status_emails=NULL
-          # Drupal 11.4+ Standard no longer provides the Basic page content type.
-          test -f "$site/web/core/recipes/page_content_type/recipe.yml"
-          vendor/bin/drush --uri=http://127.0.0.1:9845 recipe "$site/web/core/recipes/page_content_type" -y
+          (cd web && php core/scripts/drupal install standard --site-name='Studiora Drupal fixture')
           printf 'STUDIORA_DRUPAL_ROOT=%s\n' "$site" >>"$GITHUB_ENV"
           printf 'STUDIORA_DRUPAL_URL=http://127.0.0.1:9845\n' >>"$GITHUB_ENV"
-      - name: Verify the theme as a Drupal visitor
+      - name: Verify the exported website as a Drupal visitor
         shell: bash
         run: |
           set -euo pipefail

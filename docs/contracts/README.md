@@ -26,7 +26,7 @@ keeps the existing image output. The `details` container stores a required
 plain-text `summary`, optional `open: "true"` and ordinary nested content.
 It uses HTML details/summary and the native WordPress Details block; the
 authoring canvas opens it for editing without changing the site default.
-Drupal theme export does not import content.
+Drupal keeps the choice as the page's Layout field.
 
 **Photo caption placement (protected schema 20).** An Image can set
 `captionPlacement: "overlay"` to put its existing caption at the bottom
@@ -135,7 +135,7 @@ older builds then reject the project rather than drop the setting.
   generated script. Name, value and native radio buttons are what a form field
   needs, so a form can hold the same element later. Static HTML writes a
   fieldset; WordPress keeps a Paragraph and a List that the theme's script
-  turns into one; Drupal omits them.
+  turns into one; Drupal shows the static ones.
 - *Forms.* `form` holds any content. Its `text` is the send button; `formName`
   the subject of the message (one line, 80 characters), `formThanks` what is
   shown after sending (300), `formEmail` the address a static site writes to,
@@ -148,7 +148,8 @@ older builds then reject the project rather than drop the setting.
   short script; without `formEmail` it writes a note. WordPress keeps Group and
   Paragraph blocks, which the Studiora Contact plugin turns into fields; it
   signs what the page asks, so an answer to anything else is refused.
-  `formEmail` never reaches a WordPress export. Drupal omits forms.
+  `formEmail` never reaches a WordPress export. Drupal
+  shows the static form.
 - *Group background.* A `group` with `backgroundMode` (`picture`, `slideshow`,
   `colours`, `video`) says what lies behind its content. `backgroundImage` is
   the picture, the first slide, and the still shown before a video plays or
@@ -168,7 +169,7 @@ older builds then reject the project rather than drop the setting.
   (beside the content from 600px up); `tabsColor` is a palette token. Exports
   write native expandable sections that the generated script turns into tabs,
   so without it everything can still be opened. WordPress keeps each tab an
-  editable Details block; Drupal omits them.
+  editable Details block; Drupal shows the static ones.
 - *Regions.* `tokens.regionGap` is the space between header, page and footer.
 - *Icons.* Names added after the first 22 (`firstIcons` in `icons.go`).
 - *Gradients.* `gradientType` (`linear`, `radial`), a middle colour
@@ -214,7 +215,7 @@ is decorative; authored text and the button’s single link remain editable.
 Canvas and Static HTML render the icon inside the label element. WordPress
 keeps native blocks and puts the decoration in the theme stylesheet; install
 that theme together with an exported content bundle for the icons. Drupal
-theme export does not install authored content or these icons.
+shows the static ones.
 
 **Slideshow navigation (protected schema 25).** Optional authored
 `arrowPlacement`, `arrowAppearance` and `indicatorStyle` are closed
@@ -234,12 +235,12 @@ white text for contrast and keeps the visitor's forced-colours setting.
 Selecting a preset clears the exact value in one edit. Setting an exact colour
 upgrades the saved project to schema 24; older builds reject it rather than
 changing the design. No image bytes, caption text, alt text, or native block
-structure change. Drupal theme export continues not to import page content.
+structure change. Drupal shows the static ones.
 
 A `published-page-list` is a versioned page-only collection node: Static
 HTML and canvas rebuild its native list from matching published pages.
-WordPress, WooCommerce and Drupal compatibility report omission; they do
-not translate the Static links or publish placeholders for them. An exported
+WordPress and WooCommerce compatibility report omission, Drupal carries the
+list as it was at the export; they do not translate the Static links or publish placeholders for them. An exported
 snapshot does not track destination CMS edits.
 A menu item can store a page ID with an optional slug-form `anchor` to link
 to a section on that exact page. The page route is resolved at render or
@@ -267,8 +268,8 @@ keeps linked source media without JavaScript and progressively adds a
 full-screen viewer in published output. The scoped `section.gallery`
 destination capability reports WordPress/Woo editable ordered Image
 blocks: crops and columns carry over, and a published photo-only gallery is a
-native Gallery with its own viewer, but the Studio layouts are not kept; the
-Drupal theme-only destination omits this content and names the omission.
+native Gallery with its own viewer, but the Studio layouts are not kept; Drupal
+shows the static one, viewer included.
 
 **Visitor list tools (protected schema 12, DEV-LST-18 partial).** A
 native List with its own existing `anchor` can opt in with
@@ -290,8 +291,8 @@ WordPress/WooCommerce keep native editable list items and anchors. Tagged
 native blocks load the generated theme's local visitor controls only on
 pages where those blocks are rendered. Title edits in the CMS remain
 searchable; edit list controls and category labels in Studiora. A theme
-switch or JavaScript off leaves the native list readable. Drupal's theme
-does not import the authored list; the export report names that omission.
+switch or JavaScript off leaves the native list readable. Drupal
+shows the static list and controls.
 
 **Divider gallery (additive, DEV-DIV).** Existing Separator and Spacer
 nodes keep their old behavior. An authored Separator can opt into
@@ -312,7 +313,7 @@ a structural separator. Gallery spacers store optional
 spacing tokens and are hatched only in preview. The canonical
 `element.dividerGallery` feature declares Static HTML support, native
 WordPress/Woo Separator and base Spacer plus separate center content
-fallback, and Drupal theme-only omission.
+fallback, and the static divider in Drupal.
 
 ### 2.1 Batch S1: style properties, device overrides, spacing, body and element tokens (additive)
 Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-R3).
@@ -355,7 +356,7 @@ Unordered lists keep native `<ul>/<li>` semantics and show the chosen
 marker. Ordered lists always keep native `<ol>` numbering and `start`;
 a stored marker stays dormant until the list is unordered again. Canvas,
 HTML and WordPress/WooCommerce use the same fixed styles (no external
-icons or scripts). Drupal exports a theme, not authored page/list content.
+icons or scripts). So does Drupal.
 
 **Strict properties.** Each node type lists the content properties it
 accepts (`Spec.Props`). Any other property is refused by validation, so no
@@ -879,7 +880,6 @@ The design stays saveable and previews in Studio. Publication checks report
 the exact marked node; published work blocks export until review and a raw
 content renderer does not emit the marked copy. Project-specific colors,
 type and logo are never changed by comparing the library's original look.
-The existing theme-only target page omission remains reported.
 
 ### Portable content grid (additive schema 1)
 
@@ -890,7 +890,7 @@ Each cell contains normal editable nodes. The grid is not a data table
 or an ARIA interaction pattern in published content. Static HTML uses
 CSS tracks and narrows them on smaller screens without changing document
 order. WordPress and WooCommerce use editable Groups in a vertical stack,
-omitting the track layout; Drupal reports a theme-only omission. The
+omitting the track layout; Drupal shows the static grid. The
 `container.grid` capability and the exact node report distinguish these.
 The editor offers an undoable resize. It never truncates populated/styled
 cells: the author can cancel or retain displaced cells nested in their
@@ -920,7 +920,7 @@ eligible again. Static HTML and canvas styling use CSS subgrid from the
 desktop placement breakpoint. They keep the nested grid's normal tablet
 and phone layout, row gap and document order. WordPress and WooCommerce
 report editable stacked Groups instead of inherited tracks; Drupal
-reports that the theme does not install the authored layout.
+shows the static layout.
 
 ### Description lists (protected schema 7)
 
@@ -932,7 +932,7 @@ canvas render a semantic `dl` with `dt`/ `dd` ordered within each pair.
 Phone layouts retain source order and place each definition immediately
 after its own term. WordPress and WooCommerce retain native editable
 Groups with separate term and description paragraphs instead; Drupal
-does not install authored pairs. A project using the new nodes upgrades
+shows the static list. A project using the new nodes upgrades
 to protected schema 7; ordinary documents keep their current schema.
 
 ### Nested list nodes and indicators
@@ -945,7 +945,7 @@ keep the selection dormant and never change numbering or separators.
 The mark alone is decorative, not a declaration of status; meaningful
 facts belong in the item's text. It does not alter links, text or nesting.
 Static HTML and WordPress/WooCommerce keep the native List Item with the
-single override class; the Drupal theme reports the authored-page omission.
+single override class; Drupal shows the static list.
 A project that has used the option stays on schema 5 when it is cleared.
 
 Schema 9 protects the optional `menuDisplay: "resources"` preference on
@@ -960,8 +960,8 @@ Switching back restores the saved navigation controls.
 Static HTML and the Studio canvas carry the styling and keyboard cues.
 WordPress/WooCommerce emit a plain editable native list snapshot; later
 edits to destination navigation do not resync that list. Re-export from
-Studio after changing the source menu. Drupal theme export does not
-install the authored resource list. File/folder and collection providers
+Studio after changing the source menu. The same is true
+in Drupal. File/folder and collection providers
 are separate from this menu-only mode.
 
 Schema 8 protects the optional `listSteps` preference on a List
@@ -976,7 +976,7 @@ native numbering instead of clipping it. Number style and author settings
 remain saved. Balanced columns stay inactive while the single-track
 step timeline is enabled. WordPress and
 WooCommerce use native list blocks with the theme's decorative CSS;
-Drupal's theme does not install the authored list.
+Drupal shows the static list.
 
 **Horizontal Step layout (protected schema 21).** On a List,
 `stepLayout: "horizontal"` explicitly opts into a single row when there
@@ -988,7 +988,7 @@ without the required CSS. The preference is dormant without an active
 ordered Step List style. It does not alter list order, nesting, link
 content or native numbering. Static HTML and the canvas apply the same
 rules; WordPress/WooCommerce retain native lists styled by the theme.
-Drupal theme export does not install the authored list. Saving the
+Drupal shows the static list. Saving the
 preference protects the project at schema 21. Removing it does not
 downgrade a saved project, and an earlier reader cannot open the upgraded
 copy. Existing photo-only projects retain schema 20.
@@ -1005,7 +1005,7 @@ remove it; ordinary item markers remain dormant while feature mode is
 active. An undefined state adds no label, and does not imply included
 or excluded. Exported WordPress/WooCommerce retain the status as text
 inside a normal editable List Item; the native editor edits the label as
-text, not a Studiora Availability control. Drupal installs a theme only.
+text, not a Studiora Availability control. Drupal shows the static list.
 
 
 
@@ -1022,7 +1022,7 @@ markers. Arrow and chevron follow the inline direction. Ordered Lists may
 store a typed numbering style, start and reversal without a script;
 unordered lists may retain numbering preferences without rendering them.
 WordPress/WooCommerce use nested editable core List/List Item blocks,
-including native numbering; Drupal reports the authored list as omitted.
+including native numbering; Drupal shows the static list.
 
 ### Explicit download lists (schema 10; selected PDF uses schema 13)
 
@@ -1060,5 +1060,4 @@ schema 26, `tokens.scrollToTopStyle` may be omitted (the original filled circle)
 `rounded-square`, or `outline`. Disabling the control may retain a chosen style;
 neither HTML nor WordPress emits the button while it is off. Older writers reject
 schema 26 rather than silently discarding the authored style. Static HTML and
-WordPress use the same palette-based presets. Drupal still reports the feature
-as unsupported.
+WordPress use the same palette-based presets. So does Drupal.

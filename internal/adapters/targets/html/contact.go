@@ -6,14 +6,15 @@ import (
 	"studiora/internal/domain/design"
 )
 
-const formDeliveryNote = "Sending opens the visitor's own email app with the answers in a message to the form's email address, which anyone can read in the page."
+// FormDeliveryNote says what a form does without a server to send its answers.
+const FormDeliveryNote = "Sending opens the visitor's own email app with the answers in a message to the form's email address, which anyone can read in the page."
 
 func contactIssues(d *design.Document) []design.Issue {
 	var out []design.Issue
 	visit := func(root string, nodes []design.Node) {
 		walkNodes(root, nodes, func(owner string, node design.Node) {
 			if node.Type == design.NodeForm {
-				message := formDeliveryNote
+				message := FormDeliveryNote
 				if node.Prop("formEmail") == "" {
 					message = "This form has no email address for static sites, so the exported page shows a note instead of the form."
 				}
@@ -58,6 +59,8 @@ func (r *renderer) contact(n design.Node, attrs, style string) {
 <label>%s <textarea rows="5" required></textarea></label>
 <button type="button">%s</button>
 </fieldset>`, label("nameLabel", "Name"), label("emailLabel", "Email"), label("messageLabel", "Message"), label("submitLabel", "Send"))
+	} else if r.host != nil {
+		r.b.WriteString(r.host.Contact(n))
 	} else {
 		r.w("<p>This form cannot send messages on this site.</p>")
 	}

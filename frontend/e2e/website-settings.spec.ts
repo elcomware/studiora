@@ -83,10 +83,13 @@ test("website settings panes keep one dialog size and deep links focus compact a
   const table = exports.getByRole("table");
   await expect(table.getByRole("columnheader", { name: "Drupal", exact: true })).toBeVisible();
   await expect(table.getByRole("columnheader", { name: /^WordPress 7\.2/ })).toBeVisible();
-  await expect(table.getByRole("row", { name: /^Search and sharing/ }).getByRole("cell", { name: "Not included", exact: true })).toBeVisible();
+  const search = table.getByRole("row", { name: /^Search and sharing/ });
+  await expect(search).toBeVisible();
+  await expect(search.getByRole("cell", { name: "Not included", exact: true })).toHaveCount(0);
   await expect(table.getByRole("row", { name: /^Storefront layouts/ })).toHaveCount(0);
   await exports.getByRole("checkbox", { name: "Only features used in this project" }).uncheck();
-  await expect(table.getByRole("row", { name: /^Storefront layouts/ })).toBeVisible();
+  // Only the shop destination carries them: static HTML, Drupal and plain WordPress do not.
+  await expect(table.getByRole("row", { name: /^Storefront layouts/ }).getByRole("cell", { name: "Not included", exact: true })).not.toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 540 });
   expect(await exports.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 });

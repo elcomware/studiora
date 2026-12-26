@@ -26,14 +26,6 @@ func TestResourceMenuModeBindsTheCurrentMenuWithHonestNativeFallback(t *testing.
 			fixed := d.ForWrite()
 			s.Design = &fixed
 			out := compile(t, target, s)
-			if id == "drupal" {
-				for _, notice := range target.Compatibility(s) {
-					if notice.Code == "resource-menu-theme-only" {
-						return
-					}
-				}
-				t.Fatal("missing explicit theme-only resource content omission")
-			}
 			markup := compiledPage(t, target, out, s.Slug)
 			for _, want := range []string{"resources-mode", "Current hours", "Published library", "Library catalog", "Contact the library", "/catalog", "#hours"} {
 				if !strings.Contains(markup, want) {

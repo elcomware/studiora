@@ -1,0 +1,86 @@
+<?php
+
+/**
+ * @file
+ * Shows the website designed in Studiora with Drupal's own content.
+ */
+
+declare(strict_types=1);
+
+use Drupal\Core\Render\Markup;
+use Drupal\STUDIORA_THEME\Fill;
+
+require_once __DIR__ . '/includes/Fill.php';
+
+/**
+ * Implements hook_theme_suggestions_page_alter().
+ */
+function STUDIORA_THEME_theme_suggestions_page_alter(array &$suggestions): void {
+  if ($template = Fill::field(Fill::currentNode(), 'studiora_template')) {
+    $suggestions[] = 'page__studiora_' . preg_replace('/[^a-z0-9_]/', '_', $template);
+  }
+}
+
+/**
+ * Implements hook_theme_suggestions_block_alter().
+ */
+function STUDIORA_THEME_theme_suggestions_block_alter(array &$suggestions, array $variables): void {
+  // The design brings its own markup, so its blocks need no wrapper.
+  if (Fill::fills($variables['elements'])) {
+    $suggestions[] = 'block__studiora';
+  }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for block templates.
+ */
+function STUDIORA_THEME_preprocess_block(array &$variables): void {
+  if (Fill::fills($variables['elements'])) {
+    $fill = new Fill();
+    $fill->cacheWith($variables);
+    Fill::frontAddress($variables['content']);
+    $variables['content']['#post_render'][] = static function ($html) use ($fill) {
+      $html = (string) $fill[(string) $html];
+      return Markup::create($html . $fill->questions($html));
+    };
+  }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for page templates.
+ */
+function STUDIORA_THEME_preprocess_page(array &$variables): void {
+  $fill = new Fill();
+  $variables['studiora'] = $fill;
+  $variables['#attached']['library'][] = 'STUDIORA_THEME/global-styling';
+  $fill->cacheWith($variables);
+
+  foreach (Fill::regions() as $region) {
+    if (empty($variables['page'][$region])) {
+      // Without the website's content module, show the design's own words.
+      $file = __DIR__ . '/parts/' . $region . '.html';
+      $variables['page'][$region] = is_file($file) ? ['#markup' => $fill[file_get_contents($file)]] : [];
+    }
+  }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for html templates.
+ */
+function STUDIORA_THEME_preprocess_html(array &$variables): void {
+  $site = (string) \Drupal::config('system.site')->get('name');
+  $node = Fill::currentNode();
+  if ($title = Fill::field($node, 'studiora_search_title')) {
+    $variables['head_title'] = ['title' => $title];
+  }
+  elseif ($site !== '' && $node && \Drupal::service('path.matcher')->isFrontPage()) {
+    $variables['head_title'] = ['title' => $site];
+  }
+}
+
+/**
+ * Implements hook_page_attachments_alter().
+ */
+function STUDIORA_THEME_page_attachments_alter(array &$attachments): void {
+  Fill::attachHead($attachments);
+}

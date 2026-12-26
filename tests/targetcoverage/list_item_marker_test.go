@@ -23,16 +23,6 @@ func TestItemMarkerCompilesAsAnEditableNativeOverrideOnlyWhereApplicable(t *test
 			d := src.Design.ForWrite()
 			src.Design = &d
 			got := compile(t, target, src)
-			if id == "drupal" {
-				found := false
-				for _, i := range target.Compatibility(src) {
-					found = found || i.Code == "list-item-marker-theme-only"
-				}
-				if !found {
-					t.Error("missing actual omitted authored marker report")
-				}
-				return
-			}
 			page := compiledPage(t, target, got, src.Slug)
 			if strings.Count(page, "studiora-item-marker-cross") < 1 || strings.Contains(page, "studiora-item-marker-check") || strings.Contains(page, "studiora-item-marker-star") {
 				t.Error("missing one cross or leaked dormant ordered/inline markers")

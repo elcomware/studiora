@@ -81,7 +81,10 @@ required by exported themes.
 - [x] Export theme layouts for the product, catalog, cart and checkout; choose native single-product fields; verify a live guest cart and checkout on fresh stock WooCommerce. No order or payment is placed.
 
 ## M8: Drupal target
-- [x] Export a Drupal 11 theme (`*.info.yml`, Twig templates, regions and libraries) and verify it on stock Drupal. Drupal home CMS and content migration are not included.
+- [x] Export a Drupal 11 theme (`*.info.yml`, Twig templates, regions and libraries) and verify it on stock Drupal. 
+- [x] Export a whole website: pages, menus, shared parts, files and translations as Drupal's own content, on every supported Drupal (11.4, 11.5, 12.0). See [DRUPAL-EXPORT](DRUPAL-EXPORT.md).
+- [ ] Live preview on a real Drupal, and Drupal as a home CMS in New project
+- [ ] Articles
 
 ## M9: Joomla target
 - [ ] Template (`templateDetails.xml`, `index.php`, positions) from the design; fresh Joomla install check

@@ -56,18 +56,24 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 		return nil
 	}
 	out := append((Target{}).Info().UnsupportedSettings(src.Design), src.Design.UnfinishedContent()...)
-	for _, p := range src.Design.Pages {
-		if p.Status != design.PagePublished {
-			out = append(out, design.Issue{Disposition: "omitted", Path: "page:" + p.ID,
-				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
-		}
-	}
+	out = append(out, draftIssues(src.Design)...)
 	out = append(out, seoCompatibility(src)...)
 	out = append(out, stylecss.FontIssues(src.Design.Tokens.Fonts, src.AssetSize)...)
 	out = append(out, regionIssues(src)...)
 	out = append(out, postIssues(src.Design)...)
 	out = append(out, contactIssues(src.Design)...)
 	return append(out, anchorIssues(src)...)
+}
+
+func draftIssues(d *design.Document) []design.Issue {
+	var out []design.Issue
+	for _, p := range d.Pages {
+		if p.Status != design.PagePublished {
+			out = append(out, design.Issue{Disposition: "omitted", Path: "page:" + p.ID,
+				Message: fmt.Sprintf("Draft page %q is not exported; links to it point nowhere.", p.Title)})
+		}
+	}
+	return out
 }
 
 // Compile renders every page (published only, unless previewing).
@@ -170,6 +176,7 @@ func safeRel(p string) bool {
 
 type renderer struct {
 	src               ports.Source
+	host              *Host // set when another system shows the pieces
 	doc               *design.Document
 	pageCur           design.Page     // the page being rendered
 	tplCur            design.Template // its template
@@ -230,10 +237,12 @@ func (r *renderer) pageTemplate(p design.Page) design.Template {
 	return r.doc.TemplateFor(p)
 }
 
-func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, posts postView) (body, video string) {
+// startPage resets what the renderer keeps per page; root leads from the page
+// to the site's root.
+func (r *renderer) startPage(p design.Page, tpl design.Template, root string, posts postView) {
 	r.pageCur = p
 	r.tplCur = tpl
-	r.rootPrefix = strings.Repeat("../", strings.Count(file, "/"))
+	r.rootPrefix = root
 	r.postView = posts
 	r.currentPost = posts.single
 	r.repeatedPost = false
@@ -251,6 +260,10 @@ func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, pos
 	r.megaDisclosure = false
 	r.lazyImages = false
 	r.faq = faqRender{nodes: make(map[string]*faqGroup)}
+}
+
+func (r *renderer) pageBody(p design.Page, tpl design.Template, file string, posts postView) (body, video string) {
+	r.startPage(p, tpl, strings.Repeat("../", strings.Count(file, "/")), posts)
 	// The body first: the head depends on what it holds.
 	r.b.Reset()
 	r.template(r.tplCur)
@@ -728,10 +741,10 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		home := r.home()
 		level := n.Prop("level")
 		if level == "" || level == "0" {
-			r.w("<p%s%s><a href=\"%s\"%s>%s</a></p>", classAttr("site-title", sc), m, home, r.writable("site:title"), esc(r.siteName()))
+			r.w("<p%s%s><a href=\"%s\"%s>%s</a></p>", classAttr("site-title", sc), m, home, r.writable("site:title"), r.siteTitleText())
 			return
 		}
-		r.w("<h%s%s%s><a href=\"%s\"%s>%s</a></h%s>", level, classAttr("site-title", sc), m, home, r.writable("site:title"), esc(r.siteName()), level)
+		r.w("<h%s%s%s><a href=\"%s\"%s>%s</a></h%s>", level, classAttr("site-title", sc), m, home, r.writable("site:title"), r.siteTitleText(), level)
 	case design.NodeMenu:
 		r.menu(n, m, sc)
 	case design.NodeSiteLogo:
@@ -795,7 +808,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 			region = stylecss.AfterFooterClass
 		}
 		r.w("<%s%s%s>\n", tag, classAttr("part", "part-"+part.ID, region, sticky, sc), m)
-		r.nodes("part:"+part.ID, part.Nodes)
+		r.partNodes(part)
 		r.w("</%s>", tag)
 		if part.Overlay {
 			r.w("\n</div>")
@@ -819,7 +832,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 				classes = append(classes, "sidebar-full")
 			}
 			r.w("\n<aside%s aria-label=\"%s\">\n", classAttr(classes...), esc(part.Name))
-			r.nodes("part:"+part.ID, part.Nodes)
+			r.partNodes(part)
 			r.w("</aside>\n</div>")
 		}
 	case design.NodeForm:
@@ -838,7 +851,7 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		r.writeBackgroundVideo(video)
 		r.w("</div>")
 	case design.NodePageTitle:
-		r.w("<h1%s%s%s>%s</h1>", classAttr("page-title", sc), m, r.writable("page:title"), esc(r.pageCur.Title))
+		r.w("<h1%s%s%s>%s</h1>", classAttr("page-title", sc), m, r.writable("page:title"), r.pageTitleText())
 	case design.NodeBreadcrumbs:
 		r.breadcrumbs(n, m, sc)
 	default:

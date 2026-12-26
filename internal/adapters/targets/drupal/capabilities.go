@@ -5,52 +5,59 @@ import (
 	"studiora/internal/ports"
 )
 
-const galleryOmissionNote = "Drupal theme export does not install this gallery, its photo content, or its viewer."
-
-const nestedListOmissionNote = "The Drupal theme does not install this authored nested list or its indicator choices."
-
-const listColumnsOmissionNote = "The Drupal theme does not install this authored list or its responsive column layout."
-
-const listInlineOmissionNote = "The Drupal theme does not install this authored list or its inline separators."
-
-const backgroundOmissionNote = "The Drupal theme does not install this authored group, its elements or the background behind them."
-
-const cardFilterOmissionNote = "The Drupal theme does not install this authored group, its elements or their filter buttons."
-const gridOmissionNote = "The Drupal theme does not install this authored grid or the content in its cells."
-
-const dividerOmissionNote = "Drupal theme export does not install this authored divider or spacer."
-
-const richListOmissionNote = "The Drupal theme does not install this authored list item or its rich details."
-
-const publishedPageListOmission = "Drupal theme export does not install the published-page list or its authored content. Use Static HTML for this collection."
+const (
+	postsNote    = "Articles are not part of the Drupal export yet. Layouts for a list of articles or a single article are left out; pages are complete."
+	contactNote  = "Drupal's own contact form sends the messages to the site's email address. Set that address in Drupal under Configuration, Basic site settings. Drupal 12 needs the Contact module from drupal.org for it."
+	pageListNote = "The list holds the pages that were published at the time of the export. Change it in Drupal by hand, or export again."
+	resourceNote = "The list holds the menu's links at the time of the export. Later changes to the menu in Drupal do not change it."
+	addressNote  = "Drupal uses the address it is installed at. A list of pages for search engines (sitemap) needs a module such as Simple XML Sitemap."
+	codeNote     = "In Drupal this section is edited as code, because Drupal's text editor would change its markup."
+)
 
 func capabilities() []ports.Capability {
-	explicit := []ports.Capability{
-		{Feature: "node.published-page-list", Support: ports.CapabilityNone, Note: publishedPageListOmission},
-		{Feature: "element.visitorList", Support: ports.CapabilityNone, Note: "Drupal theme export does not install this authored list or its visitor controls."},
-		{Feature: "element.nestedList", Support: ports.CapabilityNone, Note: nestedListOmissionNote},
-		{Feature: "element.richListItem", Support: ports.CapabilityNone, Note: richListOmissionNote},
-		{Feature: "element.inlineList", Support: ports.CapabilityNone, Note: listInlineOmissionNote},
-		{Feature: "element.listColumns", Support: ports.CapabilityNone, Note: listColumnsOmissionNote},
-		{Feature: "container.grid", Support: ports.CapabilityNone, Note: gridOmissionNote},
-		{Feature: "container.background", Support: ports.CapabilityNone, Note: backgroundOmissionNote},
-		{Feature: "container.filter", Support: ports.CapabilityNone, Note: cardFilterOmissionNote},
-		{Feature: "element.dividerGallery", Support: ports.CapabilityNone, Note: dividerOmissionNote},
-		{Feature: "section.gallery", Support: ports.CapabilityNone, Note: galleryOmissionNote},
-		{Feature: "site.language", Support: ports.CapabilityNone, Note: "Visitors will see the language configured in Drupal. Set the site's language in Drupal after installing the theme."},
-		{Feature: "site.direction", Support: ports.CapabilityNone, Note: "Drupal uses the text direction of the active language. Set that language's direction in Drupal; the theme cannot set it for the site."},
-		{Feature: "site.icon", Support: ports.CapabilityNone, Note: "The design's browser tab icon is not activated by this theme. Set the favicon in Drupal's theme settings after installation."},
-		{Feature: "site.thumbnail", Support: ports.CapabilityNone, Note: "The design's preview image is not installed as the theme thumbnail. Add a preview image to the installed theme if you want it shown in the theme picker."},
-		{Feature: "site.locales", Support: ports.CapabilityNone, Note: "The theme does not install translated pages or navigation. Set up languages and link the published translations in Drupal."},
-		{Feature: "site.customCss", Support: ports.CapabilityNone, Note: "Custom website styles are not applied by this theme. Add the styles to the installed Drupal theme if the site needs them."},
-		{Feature: "site.customJs", Support: ports.CapabilityNone, Note: "Custom website scripts do not run after installation. Review and install any scripts the site needs separately in Drupal."},
-		{Feature: "site.seo", Support: ports.CapabilityNone, Note: "The theme does not set the live site's search and sharing defaults. Set the public site address and metadata in Drupal."},
-		{Feature: "site.scrollbar", Support: ports.CapabilityEmulated, Note: "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."},
-		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "Shop, product, cart and checkout layouts are not assigned by this theme. Configure them in the destination's commerce tools."},
-		{Feature: "tokens.scrollToTop", Support: ports.CapabilityNone, Note: "The exported theme does not add a back-to-top link. Add one in your Drupal layout if visitors should be able to return to the top of the page."},
-		{Feature: "tokens.scrollToTopStyle", Support: ports.CapabilityNone, Note: "This appearance is not installed because the exported theme does not include a back-to-top link."},
+	native := func(feature, note string) ports.Capability {
+		return ports.Capability{Feature: feature, Support: ports.CapabilityNative, Note: note}
 	}
-	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityNone, "The theme does not install authored content or regions. Recreate these in the destination's page or block editor."))
-	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityNone, "Styles for authored elements are not applied to existing Drupal content. Add the content and configure its layout after installation."))
+	emulated := func(feature, note string) ports.Capability {
+		return ports.Capability{Feature: feature, Support: ports.CapabilityEmulated, Note: note}
+	}
+	explicit := []ports.Capability{
+		emulated("node.published-page-list", pageListNote),
+		native("element.visitorList", "The visitor controls run on pages with an unambiguous anchor. The list stays readable without JavaScript."),
+		native("element.nestedList", ""),
+		native("element.richListItem", ""),
+		native("element.inlineList", ""),
+		native("element.listColumns", ""),
+		native("container.grid", ""),
+		native("container.background", ""),
+		native("container.filter", "Every element stays visible without JavaScript."),
+		native("element.dividerGallery", ""),
+		native("section.gallery", ""),
+		native("site.language", "Becomes the language of a new Drupal site. A site that already has content keeps its own."),
+		native("site.direction", "Set on the language in Drupal."),
+		native("site.icon", ""),
+		native("site.thumbnail", ""),
+		native("site.locales", "Pages are ordinary Drupal translations. Menus and shared areas have one version for all languages."),
+		native("site.customCss", ""),
+		native("site.customJs", ""),
+		native("site.seo", addressNote),
+		native("site.scrollbar", "Optional visitor scrollbar colours. Native controls are retained; incomplete or low-contrast choices and browser accessibility preferences fall back to browser colours."),
+		{Feature: "site.storefront", Support: ports.CapabilityNone, Note: "Shop, product, cart and checkout layouts are not assigned by this theme. Configure them in the destination's commerce tools."},
+		native("tokens.scrollToTop", ""),
+		native("tokens.scrollToTopStyle", ""),
+		native("node.menu", "An ordinary Drupal menu, edited under Structure, Menus."),
+		native("node.contact-form", contactNote),
+		native("node.area", "Part of the shared area it is in, edited there."),
+		emulated("node.form", codeNote),
+		emulated("node.choice", codeNote),
+		emulated("node.slideshow", codeNote),
+		emulated("node.map", codeNote),
+		emulated("node.embed", codeNote),
+	}
+	for _, kind := range []string{"post-list", "post-title", "post-date", "post-author", "post-categories", "post-excerpt", "post-image", "post-read-more", "pagination"} {
+		explicit = append(explicit, ports.Capability{Feature: "node." + kind, Support: ports.CapabilityNone, Note: postsNote})
+	}
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Nodes(ports.CapabilityNative, ""))
+	explicit = capabilitycatalog.Add(explicit, capabilitycatalog.Styles(ports.CapabilityNative, ""))
 	return capabilitycatalog.Add(explicit, capabilitycatalog.Tokens(ports.CapabilityEmulated, "The theme carries these settings as generated CSS, not editable CMS settings."))
 }

@@ -332,6 +332,9 @@ func placeVocabulary(d *design.Document, n design.Node) string {
 
 func compiledPage(t *testing.T, target ports.Target, out output, slug string) string {
 	t.Helper()
+	if isDrupal(out, slug) {
+		return drupalPage(t, out, slug, "home")
+	}
 	if !isBlockTheme(out, slug) {
 		return string(out.files[path.Join(slug, "index.html")])
 	}
@@ -409,6 +412,12 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 							return
 						}
 						out := compile(t, target, src)
+						if isDrupal(out, src.Slug) {
+							if !strings.Contains(compiledPage(t, target, out, src.Slug), "[studiora-languages]") {
+								t.Fatal("language switcher neither rendered nor reported")
+							}
+							return
+						}
 						if !strings.Contains(string(out.files["coverage/index.html"]), `href="fr/" lang="fr"`) {
 							t.Fatal("language switcher neither rendered nor reported")
 						}
@@ -440,6 +449,10 @@ func TestEveryNodeTypeIsCompiledOrReported(t *testing.T) {
 						return
 					}
 					want := sample.htmlParts
+					if kind == design.NodeContactForm && isDrupal(out, src.Slug) {
+						// Drupal's own form goes here.
+						want = []string{`class="studiora-contact"`, "[studiora-contact|"}
+					}
 					if isBlockTheme(out, src.Slug) {
 						want = sample.wpParts
 						if kind == design.NodeContactForm && target.Info().ExportOnly {
@@ -577,7 +590,7 @@ func checkConsentNode(t *testing.T, target ports.Target, n design.Node) {
 		!validConsentDestination(attribute(root, "data-studiora-consent-url"), provider, n) || frameTag.MatchString(markup) {
 		t.Errorf("%s neither compiled a labelled %s consent placeholder at %s with a fallback link, button and inert frame destination nor reported %s", target.Info().ID, provider, nodePath, kind)
 	}
-	if !isBlockTheme(out, src.Slug) {
+	if target.Info().ID == "html" { // the only one that draws the canvas
 		src.Preview = true
 		preview := compiledPage(t, target, compile(t, target, src), src.Slug)
 		root := consentRoot(preview, label)

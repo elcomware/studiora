@@ -218,7 +218,6 @@ export const french: Record<Message, string> = {
   "export.scopeShopTheme": "Thème et boutique",
   "export.scopeSite": "Site complet, sans CMS",
   "export.scopePlugin": "Extension",
-  "export.scopeLook": "Thème seul, sans pages",
   "export.scopePlanned": "Pas encore disponible",
   "export.scopeOneCms": "Une extension reste liée à son CMS",
   "export.aboutTheme": "Un thème à installer. Ses modèles restent modifiables dans l’éditeur de site.",

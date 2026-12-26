@@ -164,6 +164,8 @@ func (r *renderer) previewPosts(files map[string][]byte, root string) {
 
 func (r *renderer) contentSlot() {
 	switch {
+	case r.host != nil:
+		r.b.WriteString(r.host.Content)
 	case r.postView.single != nil:
 		for _, paragraph := range r.postView.single.Body {
 			r.w("<p>%s</p>\n", esc(paragraph))
@@ -358,6 +360,11 @@ func (r *renderer) breadcrumbs(n design.Node, attrs, style string) {
 		separator = "›"
 	}
 	r.w(`<nav%s aria-label="Breadcrumbs"%s><ol>`, classAttr("studiora-breadcrumbs", style), attrs)
+	if r.host != nil {
+		r.b.WriteString(r.host.Breadcrumbs(home, separator))
+		r.w("</ol></nav>")
+		return
+	}
 	divider := fmt.Sprintf(`<span class="breadcrumb-separator" aria-hidden="true">%s</span>`, esc(separator))
 	if r.pageCur.Home {
 		r.w(`<li><span aria-current="page">%s</span></li>`, esc(home))

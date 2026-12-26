@@ -7,7 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"studiora/internal/adapters/targets/drupal"
 	"studiora/internal/adapters/targets/html"
+	"studiora/internal/adapters/targets/registry"
 	"studiora/internal/adapters/targets/wordpress"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
@@ -15,6 +17,7 @@ import (
 
 func TestOnePageInTwoLanguagesReachesCanvasAndExports(t *testing.T) {
 	e := newEnv()
+	e.studio.Targets = registry.New().Add(html.Target{}, nil).Add(wordpress.Target{}, e.rt).Add(drupal.Target{}, nil)
 	dir := e.create(t, project.KindSite, "simple")
 	w, err := e.studio.Load(ctx, dir)
 	if err != nil {
@@ -51,7 +54,7 @@ func TestOnePageInTwoLanguagesReachesCanvasAndExports(t *testing.T) {
 		t.Errorf("the French canvas does not name the author's own elements: %s", french.Body)
 	}
 
-	for _, target := range []string{html.ID, wordpress.ID} {
+	for _, target := range []string{html.ID, wordpress.ID, drupal.ID} {
 		issues, err := e.studio.Compatibility(ctx, dir, target)
 		if err != nil {
 			t.Fatal(err)
@@ -108,5 +111,11 @@ func TestOnePageInTwoLanguagesReachesCanvasAndExports(t *testing.T) {
 	content := read(wordpress.ID, func(path string) bool { return strings.HasSuffix(path, "content.xml") })
 	if !strings.Contains(content, "Du pain frais") || !strings.Contains(content, "Fresh bread") || !strings.Contains(content, "<![CDATA[home-fr]]>") {
 		t.Error("the WordPress content does not hold both languages")
+	}
+	content = read(drupal.ID, func(path string) bool { return strings.HasSuffix(path, "/content/site.json") })
+	for _, want := range []string{"Du pain frais", "Fresh bread", `"title": "Accueil"`, `"translationOf": "home"`} {
+		if !strings.Contains(content, want) {
+			t.Errorf("the Drupal content lacks %s", want)
+		}
 	}
 }
