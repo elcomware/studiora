@@ -51,7 +51,7 @@ test("opening a settings dialog keeps the save slot and canvas in the same place
       await page.route(`**/call/${id}`, route => route.fulfill({ json: { browser: true } }));
       await page.reload();
     }
-    const quick = page.locator(browser ? ".quick-inline" : ".quickbar");
+    const quick = page.locator(".quickbar");
     const undo = quick.getByRole("button", { name: "Undo", exact: true });
     await page.getByRole("tab", { name: "General", exact: true }).click();
     await expect(quick.getByText("All changes saved")).toBeVisible();

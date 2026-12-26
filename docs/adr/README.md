@@ -21,3 +21,4 @@
 | [0017](0017-own-window-bar.md) | Studiora draws its own window bar on Linux and Windows | Accepted |
 | [0019](0019-agpl-licence.md) | The app is licensed under the AGPL, version 3; exports belong to their makers | Accepted |
 | [0020](0020-signed-add-ons.md) | Add-ons are signed packs whose code runs as WebAssembly | Accepted |
+| [0023](0023-drawn-theme-picture.md) | A theme's preview picture is drawn from the design, in Go | Accepted |

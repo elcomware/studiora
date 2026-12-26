@@ -14,7 +14,7 @@ test("live controls report checking, cancel safely, and surface runtime errors",
   let pollsAfterStop = 0;
   let stopFailed = false;
   let refresh: "idle" | "running" | "failed" = "idle";
-  const mockSite = { state: "running", url: "http://127.0.0.1:9999/" };
+  const mockSite = { state: "running", url: "http://127.0.0.1:9999/", adminUrl: "http://127.0.0.1:9999/admin/" };
   await page.route("**/call/1221045260", (route) => {
     if (!starts) return route.fallback();
     if (stopFailed) pollsAfterStop++;
@@ -32,6 +32,12 @@ test("live controls report checking, cancel safely, and surface runtime errors",
   await page.route("**/call/1879749914", (route) => {
     stopFailed = true;
     return route.fulfill({ status: 422, json: { message: "Test runtime refused to stop" } });
+  });
+
+  const opened: string[] = [];
+  await page.route("**/call/1491250570", (route) => {
+    opened.push(...(route.request().postDataJSON() as string[]));
+    return route.fulfill({ json: null });
   });
 
   const quick = page.locator(".quickbar");
@@ -54,6 +60,11 @@ test("live controls report checking, cancel safely, and surface runtime errors",
   await page.keyboard.press("Escape");
   releaseStart();
   await expect(quick.getByRole("button", { name: "Open live site" })).toBeVisible();
+  // The running site has a dashboard, so its button is here and opens it.
+  const dashboard = quick.getByRole("button", { name: "WordPress dashboard" });
+  await expect(dashboard).toBeEnabled();
+  await dashboard.click();
+  await expect.poll(() => opened).toEqual(["http://127.0.0.1:9999/admin/"]);
   expect(starts).toBe(1);
   refresh = "running";
   await expect(status).toHaveText("Updating live site…");
