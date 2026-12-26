@@ -3,12 +3,14 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { alternateLanguage, getNode, parsePath, spec, wordTokens, type DNode, type Doc } from "./doc";
 import { Icon } from "./icons";
 import { RichText, richTypes } from "./richtext";
-import { keepWord, languagesOn, menuWords, nodeFields, onPageLanguages, readWord, writeWord, type WordState } from "./translations";
+import { keepWord, languagesOn, menuWords, nodeFields, onPageLanguages, primaryLabel, readWord, writeWord, type WordState } from "./translations";
+import { inOriginal, isOwnLanguage, sectionAt, showIn, shownIn } from "./sectionLanguages";
 import "./languages.css";
 
 const copy = {
   en: {
     ready: "Ready", missing: "Missing", check: "Check again", still: "It is still right", same: "Same words", sameHelp: "Use the original words in this language too",
+    showIn: "Shows in", showInHelp: "Visitors in the other languages do not get this section.",
     changed: "It was written for", original: "Original",
     fields: { richItemSummary: "Summary", richItemBadge: "Badge", richItemAlt: "Picture description", richItemAction: "Link words", fieldHelp: "Help", formThanks: "Thank-you message",
       label: "Label", description: "Description", groupTitle: "Column title", "panel.title": "Panel title", "panel.intro": "Panel text", "panel.link": "Panel link", "panel.caption": "Picture caption",
@@ -16,6 +18,7 @@ const copy = {
   },
   fr: {
     ready: "Prêt", missing: "Manquant", check: "À revoir", still: "Toujours juste", same: "Mêmes mots", sameHelp: "Garder les mots d’origine dans cette langue",
+    showIn: "S’affiche en", showInHelp: "Les visiteurs des autres langues ne voient pas cette section.",
     changed: "Écrit pour", original: "Original",
     fields: { richItemSummary: "Résumé", richItemBadge: "Badge", richItemAlt: "Description de l’image", richItemAction: "Texte du lien", fieldHelp: "Aide", formThanks: "Message de remerciement",
       label: "Libellé", description: "Description", groupTitle: "Titre de colonne", "panel.title": "Titre du panneau", "panel.intro": "Texte du panneau", "panel.link": "Lien du panneau", "panel.caption": "Légende de l’image",
@@ -65,6 +68,21 @@ export function WordField({ doc, pageId, path, field, tag, label, rich, showOrig
   </div>;
 }
 
+/** The languages a section of a page shows in, one of them at least. */
+function ShowIn({ doc, path, node, tags, edit }: { doc: Doc; path: string; node: DNode; tags: { tag: string; label: string }[]; edit: (change: (doc: Doc) => Doc) => void }) {
+  const say = useCopy();
+  const all = [{ tag: inOriginal, label: primaryLabel(doc) }, ...tags];
+  const on = all.filter(({ tag }) => shownIn(node, tag)).map(({ tag }) => tag);
+  return <fieldset className="show-in" title={say.showInHelp}>
+    <legend>{say.showIn}</legend>
+    {all.map(({ tag, label }) => <label key={tag}>
+      <input type="checkbox" checked={on.includes(tag)} disabled={on.length === 1 && on[0] === tag}
+        onChange={(event) => { const next = event.target.checked ? [...on, tag] : on.filter((item) => item !== tag); edit((latest) => showIn(latest, path, next, nodeFields)); }} />
+      <bdi>{label}</bdi>
+    </label>)}
+  </fieldset>;
+}
+
 /** The words of the selected element, or of the menu it shows, in the other
  * languages of the page. The language on the canvas comes first. */
 export default function LanguageWords({ doc, path, node, language, latest, onChange }: {
@@ -77,14 +95,16 @@ export default function LanguageWords({ doc, path, node, language, latest, onCha
   const languages = page ? languagesOn(doc, page) : onPageLanguages(doc);
   const menu = node.type === "menu" ? doc.menus?.find((item) => item.id === node.props?.menu) : undefined;
   const fields = nodeFields(node);
-  if (!languages.length || !fields.length && !menu) return null;
+  const section = page && place?.indexes.length === 1, shown = page && sectionAt(doc, path)?.node;
+  if (!languages.length || !fields.length && !menu && !section) return null;
   const edit = (change: (doc: Doc) => Doc) => {
     const current = latest();
     if (!current || getNode(current, path)?.type !== node.type) return;
     const next = change(current);
     if (next !== current) onChange(next);
   };
-  return <>{[...languages].sort((a, b) => Number(b.tag === language) - Number(a.tag === language)).map(({ tag, label: name }) =>
+  return <>{section && <ShowIn doc={doc} path={path} node={node} tags={languages} edit={edit} />}
+    {!!(fields.length || menu) && languages.filter(({ tag }) => shownIn(shown, tag) && !isOwnLanguage(doc, path, tag)).sort((a, b) => Number(b.tag === language) - Number(a.tag === language)).map(({ tag, label: name }) =>
     <fieldset key={tag} className="language-words" data-shown={tag === language || undefined}>
       <legend><bdi>{name}</bdi></legend>
       {fields.map((field) => <WordField key={field} doc={doc} pageId={page?.id ?? ""} path={path} field={field} tag={tag} label={label(field, node.type)}

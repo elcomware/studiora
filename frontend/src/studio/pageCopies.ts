@@ -1,4 +1,5 @@
 import { mirrorSides } from "./mirrorSides";
+import { shownIn } from "./sectionLanguages";
 import { addPage, alternateLanguage, partRefs, templateFor, unique, updatePage, type DNode, type Doc, type Page, type Part, type Template } from "./doc";
 
 /** Languages a page has no version in yet. Only a page in the site's own
@@ -46,6 +47,7 @@ export function duplicatePage(doc: Doc, id: string, title: string, language = ""
   if (language) {
     copy.language = language;
     copy.translationOf = source.id;
+    copy.nodes = copy.nodes?.filter((node) => shownIn(node, language)).map(({ languages: _, ...node }) => node) ?? null;
     if (direction(language) !== direction("")) copy.nodes = mirrorSides(copy.nodes);
     const layout = languageLayout(doc, source, language);
     if (layout) copy.template = layout;

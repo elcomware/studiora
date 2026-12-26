@@ -44,6 +44,11 @@ type Document struct {
 	// languageStyles keeps LanguageStyles when WithoutPageLanguages takes the
 	// languages themselves away.
 	languageStyles []ContentLocale
+	// held keeps HeldLanguages in the same way.
+	held []string
+	// shown lists, for a page that left sections out, which of its sections
+	// the remaining ones were.
+	shown map[string][]int
 }
 
 // Site holds website-wide settings every target applies (S5, atlas
@@ -257,6 +262,9 @@ type Node struct {
 	// Translations hold the words of the element in other languages (schema
 	// 29); its look, place and children are shared by all of them.
 	Translations Translations `json:"translations,omitempty"`
+	// Languages show a section of a page only in these languages (schema 30):
+	// their tags, and InOriginal for the page's own. None is every language.
+	Languages []string `json:"languages,omitempty"`
 }
 
 // CheckReadableSchema protects future fields before an older build can rewrite

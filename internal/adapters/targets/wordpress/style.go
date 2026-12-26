@@ -343,7 +343,7 @@ func styleIssues(src ports.Source) []design.Issue {
 // classed adds a node's style class to a block's attributes and returns it
 // for the saved markup ("" when the node has no style).
 func classed(n design.Node, attrs map[string]any) string {
-	c := strings.TrimSpace(join(stylecss.Class(n), cardfilter.Class(n)))
+	c := strings.TrimSpace(join(strings.TrimSpace(join(stylecss.Class(n), cardfilter.Class(n))), stylecss.SectionLanguagesClass(n)))
 	if c == "" {
 		return ""
 	}

@@ -337,7 +337,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	bundle := export.Bundle{Kind: export.KindTheme, Root: root, Version: themeVersion(src), Files: files}
 	shipAssets(&bundle, src)
 	css := assetStylesheet(d, src.AssetSize) + menuArtworkCSS(src) +
-		stylecss.LanguageFontCSS(d, "body", "#wpadminbar", func(s string) string { return presetVar("font-family", s) })
+		stylecss.SectionLanguagesCSS(d) + stylecss.LanguageFontCSS(d, "body", "#wpadminbar", func(s string) string { return presetVar("font-family", s) })
 	if css != "" {
 		put(assetCSS, []byte(css))
 	}

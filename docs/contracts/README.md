@@ -56,6 +56,15 @@ carry `translations`: an object by language tag, each with `words` and `from`
   text in that language uses, and `headingLineHeight` (such as `1.25`) the
   spacing of its headings. Targets write both as `:lang()` rules, so they hold
   for a page made for the language and for one page that shows them all.
+- **Sections for some languages (protected schema 30).** A direct child of a
+  page may carry `languages`: the tags it shows in, and `original` for the
+  page's own language. Without it, the section shows in all. The own words of a
+  section that `original` does not show are in its first language, and need no
+  translation there. `EachLanguage` leaves the others out before a target
+  compiles, and `OriginPath` still leads to the section's real place. Deeper
+  elements ignore the field. Where an add-on's plugin shows the languages,
+  the WordPress target instead marks the section with the classes
+  `studiora-only` and `studiora-in-<tag>`, and the theme hides the others.
 - A `site.locales` entry with `onPage: true` lives on the pages: every page in
   the site's own language, unless a separate version (`translationOf`) exists.
   `hidden: true` keeps it out of exports; the canvas and previews show it.
@@ -876,6 +885,7 @@ page to `buy` on. The app holds no price or plan.
 | 2026-12-25 | Design schema 29 (protected): `translations` on nodes, pages and menu items; `onPage` and `hidden` on `site.locales` entries. Additive: `language` in the canvas request and on pages in live content format 1 (`tag`, `name`, `direction`, `group`, `home`); page meta `_studiora_page_group` and `_studiora_page_language_name` in the WordPress import. |
 | 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
 | 2026-12-26 | Additive: a separate page version links to the same language of pages that hold it themselves (`EachLanguage`); add-on screens receive `pages`, and are offered on pages with separate versions too. No schema change. |
+| 2026-12-26 | Design schema 30 (protected): `languages` on the sections of a page. WordPress classes `studiora-only`, `studiora-in-<tag>`. |
 | 2026-12-26 | Additive to schema 29: `font` and `headingLineHeight` on `site.locales` entries. |
 
 ### Box alignment (schema 1, optional)

@@ -1,5 +1,6 @@
 import { useAddOnExtras } from "./addOnExtras";
 import { canAddLanguage, describeLanguage, languageFont } from "./translations";
+import { withLanguage } from "./sectionLanguages";
 import { MeasurementInput } from "./MeasurementInput";
 import { AssetsPanel, FontFileField, ImageField, ShareImageField, useAssetsContext } from "./assets";
 import { MenuEditor } from "./MenuEditor";
@@ -726,7 +727,8 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
         <small className="muted" id="content-language-place-help">{!room ? say.limit : where === "page" ? say.pageHelp : say.separateHelp}</small>
         <button type="button" disabled={!canAdd} onClick={() => {
           if (!canAdd) return;
-          change([...locales, { tag: candidate, label: name, direction: reads, ...(where === "page" && { onPage: true, hidden: true }) }]);
+          onChange(updateSite(where === "page" ? withLanguage(doc, candidate) : doc,
+            { locales: [...locales, { tag: candidate, label: name, direction: reads, ...(where === "page" && { onPage: true, hidden: true }) }] }));
           setTag("");
           setLabel(undefined);
           setDirection(undefined);

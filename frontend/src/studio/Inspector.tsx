@@ -40,6 +40,7 @@ import { PropertySection } from "./PropertySection";
 import { ListTypeConversion } from "./ListTypeConversion";
 import { ListSort } from "./ListSort";
 import { nodeFields, primaryLabel } from "./translations";
+import { isOwnLanguage } from "./sectionLanguages";
 import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
 import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
@@ -222,7 +223,7 @@ export default function NodeInspector(props: {
   const perDevice = (key: string) => ["group", "columns"].includes(node.type) && key === "gap" || node.type === "column" && key === "width";
   const deviceKey = (key: string) => perDevice(key) ? styleKey(key, props.view.device) : key;
   // While another language shows, the original words say which they are.
-  const originals = props.language ? nodeFields(node) : [];
+  const originals = props.language && !isOwnLanguage(doc, path, props.language) ? nodeFields(node) : [];
   const fieldLabel = (f: Field) => `${caption(f.label)}${originals.includes(f.key) ? ` (${primaryLabel(doc)})` : ""}`;
   const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
     <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
