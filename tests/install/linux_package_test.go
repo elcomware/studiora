@@ -104,3 +104,20 @@ func TestLinuxPackagesCarryTheLicence(t *testing.T) {
 		}
 	}
 }
+
+// Elcomware is a business name, not a company, so no package may call it one.
+func TestPackagesNameTheirMakerCorrectly(t *testing.T) {
+	for path, want := range map[string]string{
+		"build/linux/nfpm/nfpm.yaml":          "vendor: \"Elcomware\"\n",
+		"build/linux/nfpm-older/nfpm.yaml":    "vendor: \"Elcomware\"\n",
+		"build/windows/info.json":             "\"CompanyName\": \"Elcomware\"",
+		"build/windows/nsis/wails_tools.nsh":  "INFO_COMPANYNAME \"Elcomware\"",
+		"build/windows/msix/app_manifest.xml": "<PublisherDisplayName>Elcomware</PublisherDisplayName>",
+		"build/darwin/Info.plist":             "© 2026, Elcomware<",
+	} {
+		text := read(t, path)
+		if !strings.Contains(text, want) || strings.Contains(text, "Elcomware Inc") {
+			t.Errorf("%s does not name Elcomware as its maker", path)
+		}
+	}
+}
