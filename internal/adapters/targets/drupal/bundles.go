@@ -192,7 +192,14 @@ func (b builder) themeBundle(pieces static.Pieces) (export.Bundle, error) {
 		return bundle, err
 	}
 
-	put(root+".info.yml", b.themeInfo())
+	picture, err := b.picture(&bundle)
+	if err != nil {
+		return bundle, err
+	}
+	put(root+".info.yml", b.themeInfo(picture))
+	if err := b.papers(&bundle, "theme", oneLine(b.name()), b.themeDescription(), themeInstall); err != nil {
+		return bundle, err
+	}
 	put(root+".libraries.yml", b.libraries(pieces))
 	put("css/styles.css", strings.ReplaceAll(pieces.CSS, `url("assets/`, `url("../assets/`)+"\n"+drupalCSS)
 	for name, css := range pieces.Styles {
@@ -290,25 +297,11 @@ func pageTemplate(markup, class string) string {
 	return "{# Messages and editing tabs, for people who work on the site. #}\n{{ page.highlighted }}\n<div class=\"" + classes + "\">\n" + twig(markup) + "\n</div>\n"
 }
 
-func (b builder) themeInfo() string {
+func (b builder) themeInfo(picture string) string {
 	d := b.doc
 	var out strings.Builder
-	description := d.Meta.Description
-	if description == "" {
-		description = "The look of " + b.name() + "."
-	}
-	if d.Meta.Author != "" {
-		description += " By " + d.Meta.Author + "."
-	}
-	fmt.Fprintf(&out, "name: %s\ntype: theme\ndescription: %s\nversion: %s\nbase theme: false\ncore_version_requirement: '^11.4 || ^12'\n",
-		yaml(b.name()), yaml(description), yaml(b.version()))
-	if d.Site != nil && d.Site.Thumbnail != "" {
-		if name, ok := strings.CutPrefix(d.Site.Thumbnail, design.AssetPrefix); ok {
-			if _, has := b.src.AssetSize(name); has {
-				fmt.Fprintf(&out, "screenshot: %s\n", yaml(d.Site.Thumbnail))
-			}
-		}
-	}
+	fmt.Fprintf(&out, "name: %s\ntype: theme\ndescription: %s\nversion: %s\nbase theme: false\ncore_version_requirement: '%s'\nscreenshot: %s\n",
+		yaml(oneLine(b.name())), yaml(b.themeDescription()), yaml(b.version()), coreRequirement, yaml(picture))
 	fmt.Fprintf(&out, "libraries:\n  - %s/global-styling\n", b.theme)
 	// Drupal's text editor shows a section in the website's own look.
 	out.WriteString("ckeditor5-stylesheets:\n  - css/styles.css\nregions:\n  highlighted: 'Messages and tabs'\n  content: 'Page content'\n")
@@ -549,12 +542,16 @@ func (b builder) contentBundle(pieces static.Pieces) (export.Bundle, error) {
 	if site.Multilingual {
 		modules = append(modules, "content_translation", "language")
 	}
-	info := fmt.Sprintf("name: %s\ntype: module\ndescription: %s\npackage: Studiora\nversion: %s\ncore_version_requirement: '^11.4 || ^12'\nconfigure: %s.update\ndependencies:\n",
-		yaml(b.name()+": pages and menus"), yaml("Switch on to bring in the pages, menus and files of "+b.name()+" and use its theme."), yaml(b.version()), root)
+	title := oneLine(b.name()) + ": pages and menus"
+	info := fmt.Sprintf("name: %s\ntype: module\ndescription: %s\npackage: Studiora\nversion: %s\ncore_version_requirement: '%s'\nconfigure: %s.update\ndependencies:\n",
+		yaml(title), yaml(b.contentDescription()), yaml(b.version()), coreRequirement, root)
 	for _, m := range modules {
 		info += "  - drupal:" + m + "\n"
 	}
 	put(root+".info.yml", info)
+	if err := b.papers(&bundle, "module", title, b.contentDescription(), contentInstall); err != nil {
+		return bundle, err
+	}
 	put(root+".routing.yml", fmt.Sprintf(routing, root, strings.ReplaceAll(root, "_", "-")))
 	put(root+".links.menu.yml", fmt.Sprintf(menuLink, root, yaml(b.name())))
 	return bundle, nil

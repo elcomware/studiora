@@ -133,7 +133,7 @@ func TestThemeShowsDrupalsContentInTheDesign(t *testing.T) {
 		t.Error("without its module the theme must still show its header")
 	}
 	info := file(theme.Root + ".info.yml")
-	for _, line := range []string{"type: theme", "description: \"Pots By Sam Writer.\"", `version: "2.1.0"`, "  part_site_header: \"Header\"", "  content:", theme.Root + "/global-styling"} {
+	for _, line := range []string{"type: theme", "description: \"Pots. A theme designed in Studiora for ", "By Sam Writer.\"", "screenshot: \"screenshot.jpg\"", `version: "2.1.0"`, "  part_site_header: \"Header\"", "  content:", theme.Root + "/global-styling"} {
 		if !strings.Contains(info, line) {
 			t.Errorf("theme details lack %q:\n%s", line, info)
 		}

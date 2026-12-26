@@ -19,8 +19,8 @@ needs Node.js 24.18 or newer, or Docker. The first start downloads Drupal (24
 MB) and takes about half a minute; later ones take a few seconds.
 
 - Saved changes show when you load a page again.
-- The site opens as visitors see it. Add `/admin` to the address for Drupal's
-  administration, already signed in.
+- The site opens as visitors see it. **Drupal dashboard**, beside the preview
+  buttons, opens its administration, already signed in.
 - The design wins: changes made in the preview's Drupal to pages, menus and
   shared areas last until the next saved change in Studiora.
 - The preview sends no mail. See [ADR 0021](adr/0021-drupal-live-preview.md).
@@ -35,6 +35,17 @@ MB) and takes about half a minute; later ones take a few seconds.
 
 It needs no other modules. It runs on every Drupal that still gets updates:
 11.4, 11.5 and 12.0.
+
+## What Drupal says about it
+
+**Appearance** shows the theme with a picture, its version, a description and
+its author. The picture is the one from Website settings, or one Studiora draws
+from the home page. Author and version come from Website settings too.
+
+**Extend** shows the module with its version, description and author. Its
+**Help** link leads to the pages, shared parts and menus. Drupal shows no
+picture for a module, and has no field for an author, so the name ends the
+description and is also in `composer.json`.
 
 ## What it becomes
 

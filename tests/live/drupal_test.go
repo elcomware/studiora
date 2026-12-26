@@ -165,6 +165,20 @@ func TestDrupalLivePreview(t *testing.T) {
 	if code, content := admin(site.URL + "/admin/content"); code != http.StatusOK || !strings.Contains(content, "About") || !strings.Contains(content, "/user/logout") {
 		fail("the administration did not open signed in", content)
 	}
+	if code, dashboard := admin(site.AdminURL); code != http.StatusOK || !strings.Contains(dashboard, "/user/logout") {
+		fail("the dashboard button's address does not open the administration", dashboard)
+	}
+	for address, want := range map[string]string{
+		"/admin/appearance":                                 "studiora_live_drupal/screenshot.jpg",
+		"/admin/modules":                                    "By Studiora.",
+		"/admin/help/studiora_live_drupal_content":          "It can be uninstalled, and everything stays.",
+		"/themes/studiora_live_drupal/screenshot.jpg":       "\xff\xd8",
+		"/admin/config/system/studiora-live-drupal-content": "Also replace what was changed in Drupal",
+	} {
+		if code, page := admin(site.URL + address); code != http.StatusOK || !strings.Contains(page, want) {
+			fail(address+" lacks "+want, page)
+		}
+	}
 
 	// A second start keeps the site and does not install again.
 	if err := e.ss.StopLive(ctx, sum.Dir); err != nil {

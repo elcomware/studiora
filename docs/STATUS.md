@@ -36,6 +36,8 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
 - Done once by hand in Chromium in the browser shell: a new Drupal project
   from the Restaurant starter, its first live preview and Drupal's list of
   pages.
+- The same test opens the dashboard button's address, and finds the theme's
+  picture under Appearance, the module's author under Extend and its Help page.
 - Not run: the Docker engine with Drupal, Windows, and the native window.
 
 ## Authoring controls (24 December 2026)
