@@ -66,6 +66,9 @@ func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
 	default:
 		m = append(m, Mount{Host: built, Guest: wpContent + "/themes/" + spec.Slug})
 	}
+	for _, p := range spec.Plugins {
+		m = append(m, Mount{Host: filepath.Join(spec.BuildDir, p.Root), Guest: wpContent + "/plugins/" + p.Root})
+	}
 	return m
 }
 
@@ -151,7 +154,7 @@ type step map[string]any
 
 // Blueprint returns the boot blueprint. Steps that would overwrite the
 // user's choices (theme, site title) run only on first boot; activating the
-// companion plugin and the plugin being built runs every boot.
+// companion plugin, the plugin being built and the add-ons' runs every boot.
 func Blueprint(spec ports.SiteSpec, firstBoot bool) ([]byte, error) {
 	steps := []step{
 		{"step": "defineWpConfigConsts", "consts": map[string]any{"STUDIORA_DESKTOP": true}},
@@ -161,6 +164,9 @@ func Blueprint(spec ports.SiteSpec, firstBoot bool) ([]byte, error) {
 	if spec.Kind == project.KindPlugin {
 		steps = append(steps, step{"step": "activatePlugin", "pluginPath": wordpress.ActivationPath(spec.Slug)})
 		landing = "/wp-admin/plugins.php"
+	}
+	for _, p := range spec.Plugins {
+		steps = append(steps, step{"step": "activatePlugin", "pluginPath": p.Activate})
 	}
 	if firstBoot {
 		if spec.Kind != project.KindPlugin {

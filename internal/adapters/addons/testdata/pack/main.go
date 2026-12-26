@@ -26,6 +26,7 @@ func main() {
 		panic(err)
 	}
 	root, name, version, kind := "site-notes", "site-notes/site-notes.php", "1.0.0", "plugin"
+	activate := name
 	switch request.SiteTitle {
 	case "crash":
 		panic("something broke")
@@ -48,6 +49,8 @@ func main() {
 		root, name = "acme", "acme/acme.php"
 	case "theme":
 		kind = "theme"
+	case "activate":
+		activate = "site-notes/other.php"
 	case "version":
 		version = "../1"
 	}
@@ -58,5 +61,5 @@ func main() {
 		request.SiteTitle, request.Target, request.Contract, strings.ToUpper(request.Hook),
 		readErr == nil, dirErr == nil, netErr == nil, len(os.Environ()))
 	_ = json.NewEncoder(os.Stdout).Encode(map[string]any{"bundles": []any{map[string]any{
-		"kind": kind, "root": root, "version": version, "files": file{name: []byte(php)}}}})
+		"kind": kind, "root": root, "version": version, "files": file{name: []byte(php)}, "activate": activate}}})
 }

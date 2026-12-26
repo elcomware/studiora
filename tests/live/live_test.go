@@ -11,6 +11,7 @@ package live
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -33,6 +34,7 @@ import (
 	"studiora/internal/application/projects"
 	"studiora/internal/application/studio"
 	"studiora/internal/domain/design"
+	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 	embedded "studiora/starters"
@@ -206,6 +208,51 @@ func TestLivePreviewSitePages(t *testing.T) {
 		t.Fatal("removed page's content still served")
 	}
 	t.Log("a page edit and a new page show; a removed page is gone")
+}
+
+// notes is an add-on's plugin that writes the design's name on every page.
+type notes struct{}
+
+func (notes) Bundles(_ context.Context, _ string, src ports.Source, _ []export.Bundle) ([]export.Bundle, []design.Issue) {
+	php := fmt.Sprintf("<?php\n/* Plugin Name: Site notes */\nadd_action( 'wp_footer', function () { echo 'Notes on %d nodes'; } );\n", len(src.Design.Pages[0].Nodes))
+	return []export.Bundle{{Kind: export.KindPlugin, Root: "site-notes", Name: "site-notes", Version: "1.0.0",
+		Activate: "site-notes/site-notes.php", Files: map[string][]byte{"site-notes/site-notes.php": []byte(php)}}}, nil
+}
+
+// An add-on's plugin runs on the live site and follows the design, also when
+// the add-on came after the first start.
+func TestLivePreviewAddOn(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	sum, err := e.ps.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Live Notes", Target: "wordpress", StarterID: "simple", ParentDir: e.tmp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.ss.StartLive(ctx, sum.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := e.ss.StopLive(ctx, sum.Dir); err != nil {
+		t.Fatal(err)
+	}
+	e.ss.AddOns = notes{}
+	site, err := e.ss.StartLive(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.ss.Load(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := *w.Design
+	note := func() string { return fmt.Sprintf("Notes on %d nodes", len(d.Pages[0].Nodes)) }
+	if home := get(t, site.URL+"/"); !strings.Contains(home, note()) {
+		failWithLog(t, sum.Dir, "the add-on's plugin does not run", home)
+	}
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": "One more"}})
+	save(t, e.ss, sum.Dir, d)
+	if home := get(t, site.URL+"/"); !strings.Contains(home, note()) {
+		t.Fatal("the add-on's plugin does not follow the design")
+	}
 }
 
 func save(t *testing.T, ss *studio.Service, dir string, d design.Document) design.Document {

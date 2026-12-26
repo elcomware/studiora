@@ -71,6 +71,9 @@ type Bundle struct {
 	Version string              `json:"version"`
 	Files   map[string][]byte   `json:"-"`
 	Media   map[string]MediaRef `json:"-"`
+	// Activate is the plugin file a live preview switches on, for example
+	// "notes/notes.php". Only add-ons fill it.
+	Activate string `json:"-"`
 	// OpenMedia is provided by the application for publication, not by compilers.
 	OpenMedia func(context.Context, string) (io.ReadCloser, error) `json:"-"`
 }
