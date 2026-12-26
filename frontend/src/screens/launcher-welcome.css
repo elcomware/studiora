@@ -16,6 +16,8 @@
 
 /* The banner reaches every edge of the workspace, past the page padding. */
 .launcher-hero { --desk-pad: clamp(16px, 2.4vw, 34px); margin: calc(-1 * var(--desk-pad)) calc(-1 * var(--desk-pad)) 0; padding-inline: var(--desk-pad); min-block-size: 140px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.9fr); gap: clamp(18px, 3vw, 48px); overflow: hidden; color: #fff; background: radial-gradient(90% 150% at 100% 0, #35488f 0, transparent 62%), linear-gradient(100deg, #111a3a, #1b2757); }
+/* A notice above keeps its place: the hero only reaches the edges when it comes first. */
+.content > .banner ~ .launcher-hero, .content > .banner ~ * > .launcher-hero { margin-block-start: 16px; }
 .launcher-hero .desk-kicker { color: #b4c4ff; }
 .launcher-hero-copy { align-self: center; display: grid; gap: 9px; padding-block: 24px; }
 .launcher-hero h1, .desk-projects-header h1 { margin: 0; font: 590 clamp(27px, 2.9vw, 42px)/1.06 Georgia, "Times New Roman", serif; letter-spacing: -.028em; }

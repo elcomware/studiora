@@ -17,8 +17,15 @@ import (
 	"studiora/internal/ports"
 )
 
-// refreshEvery is how old a licence gets before the app asks for news.
-const refreshEvery = 30 * 24 * time.Hour
+const (
+	// refreshEvery is how old a licence gets before the app asks for news. The
+	// service lets it count for about a month, so many tries fit in between.
+	refreshEvery = 3 * 24 * time.Hour
+	// remindEnd and remindCheck are how many days ahead the app says that a
+	// licence ends, or that it must go online.
+	remindEnd   = 14
+	remindCheck = 7
+)
 
 // Problems the Add-ons screen words itself, beside the service's refusals.
 const (
@@ -30,6 +37,10 @@ const (
 	ProblemVersion    = "version"
 	ProblemComputer   = "computer"
 	ProblemNoLicence  = "no_licence"
+	ProblemEnded      = "ended"      // the paid year is over
+	ProblemCheck      = "check"      // not checked online for too long
+	SoonEnds          = "ends_soon"  // or ended, with some days left to renew
+	SoonCheck         = "check_soon" // must go online within days
 	ProblemOther      = "other"
 )
 
@@ -59,8 +70,13 @@ type Licence struct {
 	ID string `json:"id"`
 	// KeyEnd is the last four characters of the key, "" without one.
 	KeyEnd string `json:"keyEnd"`
-	// UpdatesUntil is the last release day covered, YYYY-MM-DD.
+	// UpdatesUntil is the last paid day, YYYY-MM-DD.
 	UpdatesUntil string `json:"updatesUntil"`
+	// Notice is "" or what the user should know: ends_soon, check_soon, ended
+	// or check.
+	Notice string `json:"notice"`
+	// LastDay is the last day its add-ons run without news from the service.
+	LastDay string `json:"lastDay"`
 	// AddOns are the ids of the packs in use that it covers.
 	AddOns []string `json:"addOns"`
 }
@@ -69,6 +85,8 @@ type Licence struct {
 type LeftOut struct {
 	File    string `json:"file"`
 	Problem string `json:"problem"`
+	// Name is the add-on's own, when the file is a sound one.
+	Name map[string]string `json:"name"`
 }
 
 // State is everything the Add-ons screen shows.
@@ -94,14 +112,14 @@ func (s *Service) state(err error) State {
 		return out
 	}
 	out.Page = s.Page
-	installed := s.Store.Installed()
+	installed, now := s.Store.Installed(), s.Clock.Now()
 	for _, l := range installed.Licences {
-		licence := Licence{ID: l.ID, UpdatesUntil: l.UpdatesUntil, AddOns: []string{}}
+		licence := Licence{ID: l.ID, UpdatesUntil: l.UpdatesUntil, LastDay: l.LastDay(), Notice: notice(l, now), AddOns: []string{}}
 		if place, ok := s.Store.Place(l.ID); ok {
 			licence.KeyEnd = place.Key[max(0, len(place.Key)-4):]
 		}
 		for _, m := range installed.Packs {
-			if l.Allows(m) == nil {
+			if l.Allows(m) == nil && l.Open(now) == nil {
 				licence.AddOns = append(licence.AddOns, m.ID)
 			}
 		}
@@ -111,9 +129,30 @@ func (s *Service) state(err error) State {
 		out.AddOns = append(out.AddOns, AddOn{ID: m.ID, Name: m.Name, Version: m.Version})
 	}
 	for _, p := range installed.Problems {
-		out.LeftOut = append(out.LeftOut, LeftOut{File: p.File, Problem: problem(p.Err)})
+		left := LeftOut{File: p.File, Problem: problem(p.Err)}
+		if p.Pack != nil {
+			left.Name = p.Pack.Name
+		}
+		out.LeftOut = append(out.LeftOut, left)
 	}
 	return out
+}
+
+func notice(l addon.Licence, now time.Time) string {
+	if err := l.Open(now); err != nil {
+		return problem(err)
+	}
+	before := func(day string, days int) bool {
+		end, err := time.Parse(time.DateOnly, day)
+		return err == nil && l.Today(now) >= end.AddDate(0, 0, -days).Format(time.DateOnly)
+	}
+	switch {
+	case before(l.UpdatesUntil, remindEnd):
+		return SoonEnds
+	case before(l.CheckBy, remindCheck):
+		return SoonCheck
+	}
+	return ""
 }
 
 type offline struct{ error }
@@ -150,6 +189,10 @@ func problem(err error) string {
 		return ProblemDamaged
 	case errors.Is(err, addon.ErrNotCovered):
 		return ProblemNotCovered
+	case errors.Is(err, addon.ErrEnded):
+		return ProblemEnded
+	case errors.Is(err, addon.ErrCheck):
+		return ProblemCheck
 	case errors.Is(err, addon.ErrVersion):
 		return ProblemVersion
 	case errors.Is(err, addon.ErrComputer):
@@ -278,7 +321,8 @@ func (s *Service) refresh(ctx context.Context, id, computer string) error {
 	return s.download(ctx, licence)
 }
 
-// RefreshWhenOld refreshes about once a month, in the background.
+// RefreshWhenOld refreshes every few days, in the background, and more often
+// around the end of a paid year, so that a renewal opens the add-ons again.
 func (s *Service) RefreshWhenOld(ctx context.Context) {
 	if s.ready() != nil {
 		return
@@ -288,7 +332,7 @@ func (s *Service) RefreshWhenOld(ctx context.Context) {
 			continue
 		}
 		issued, err := time.Parse(time.DateOnly, licence.Issued)
-		if age := s.Clock.Now().Sub(issued); err != nil || age >= refreshEvery || age < -48*time.Hour {
+		if age := s.Clock.Now().Sub(issued); err != nil || age >= refreshEvery || age < -48*time.Hour || licence.UpdatesUntil <= licence.Today(s.Clock.Now()) {
 			s.Refresh(ctx)
 			return
 		}

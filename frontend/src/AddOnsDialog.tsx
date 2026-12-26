@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Desktop, errorMessage, type AddOnOffer, type AddOnsState } from "./api";
-import { addOnProblem, addOnText } from "./addOnsCopy";
+import { addOnProblem, addOnText, licenceNotice } from "./addOnsCopy";
 import { askConfirm } from "./dialogs";
 import { useText } from "./i18n/InterfaceLanguage";
 import { shell } from "./shell";
@@ -140,6 +140,7 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
                 <button type="button" className="danger" disabled={busy} aria-label={`${t("remove")}: ${name}`} onClick={() => void remove(licence.id)}>{t("remove")}</button>
                 {names.length > 0 && <small>{t("covers", { names: names.join(", ") })}</small>}
                 <small className="muted">{t("updates")} {until(licence.updatesUntil)}</small>
+                {licence.notice && <small className="addons-notice">{licenceNotice(locale, licence, date)}</small>}
               </li>;
             })}
           </ul>
@@ -156,7 +157,7 @@ export default function AddOnsDialog(props: { state: AddOnsState; onState: (stat
         {leftOut.length > 0 && <fieldset>
           <legend>{t("leftOut")}</legend>
           <ul className="settings-group addons-list">
-            {leftOut.map((item) => <li className="settings-row" key={item.file}><span>{item.file}</span><small className="muted">{addOnProblem(locale, item.problem)}</small></li>)}
+            {leftOut.map((item) => <li className="settings-row" key={item.file}><span>{item.name?.[locale] ?? item.name?.en ?? item.file}</span><small className="muted">{addOnProblem(locale, item.problem)}</small></li>)}
           </ul>
         </fieldset>}
         {licences.length > 0 && plans}

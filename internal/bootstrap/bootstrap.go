@@ -131,7 +131,7 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 	clock := systemClock{}
 	packs := &addons.Set{Dir: envOr("STUDIORA_ADDONS_DIR", filepath.Join(p.Config, "addons")),
 		Licences: envOr("STUDIORA_LICENCES_DIR", filepath.Join(p.Config, "licences")),
-		Computer: filepath.Join(p.Config, "computer"), Keys: trustedKeys()}
+		Computer: filepath.Join(p.Config, "computer"), Keys: trustedKeys(), Clock: clock}
 	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock, AddOns: packs,
 		Library: filepath.Join(p.Config, "library")}
 	catalog := starters.New(embedded.Designs, embedded.Plugins)
@@ -182,7 +182,10 @@ func (s *Services) PrepareAddOns() {
 		for _, problem := range s.AddOns.Installed().Problems {
 			log.Printf("add-on %s is not used: %v", problem.File, problem.Err)
 		}
-		s.API.Activation.RefreshWhenOld(context.Background())
+		for {
+			s.API.Activation.RefreshWhenOld(context.Background())
+			time.Sleep(6 * time.Hour)
+		}
 	}()
 }
 

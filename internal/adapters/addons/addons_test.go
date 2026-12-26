@@ -47,10 +47,14 @@ var code = sync.OnceValues(func() ([]byte, error) {
 	return os.ReadFile(out)
 })
 
+type clock string
+
+func (c clock) Now() time.Time { t, _ := time.Parse(time.DateOnly, string(c)); return t }
+
 func newSet(t *testing.T) *Set {
 	t.Helper()
 	dir := t.TempDir()
-	s := &Set{Dir: filepath.Join(dir, "add-ons [1]"), Licences: filepath.Join(dir, "licences"), Computer: filepath.Join(dir, "computer"), Keys: trusted}
+	s := &Set{Dir: filepath.Join(dir, "add-ons [1]"), Licences: filepath.Join(dir, "licences"), Computer: filepath.Join(dir, "computer"), Keys: trusted, Clock: clock("2026-12-20")}
 	t.Cleanup(func() { s.Close(context.Background()) })
 	if err := os.Mkdir(s.Dir, 0o755); err != nil {
 		t.Fatal(err)

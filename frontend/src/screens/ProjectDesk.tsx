@@ -14,6 +14,7 @@ const NewProject = lazy(() => import("./NewProject"));
 const ProjectPanel = lazy(() => import("./ProjectPanel"));
 const PrefsDialog = lazy(() => import("../PrefsDialog"));
 const AddOnsDialog = lazy(() => import("../AddOnsDialog"));
+const AddOnsNotice = lazy(() => import("../AddOnsNotice"));
 
 export type DeskView = { kind: "home" } | { kind: "projects" } | { kind: "starters" } | { kind: "new"; starter?: string } |
   { kind: "project"; dir: string };
@@ -90,6 +91,7 @@ export default function ProjectDesk({ view, setView, recent, error, setError, on
 
       <main className="content">
         {error && <div className="banner error" role="alert">{error}</div>}
+        {addOns?.licences?.some((licence) => licence.notice) && <Suspense fallback={null}><AddOnsNotice state={addOns} onOpen={() => setAddOnsOpen(true)} /></Suspense>}
         <Suspense fallback={<p role="status" className="muted">{text("project.loading")}</p>}>
           {view.kind === "home" && <Welcome key={packs}
             recent={recent}

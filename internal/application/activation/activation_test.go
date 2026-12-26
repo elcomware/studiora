@@ -20,6 +20,8 @@ import (
 type store struct {
 	licences map[string]*ports.LicencePlace // by id
 	issued   string
+	until    string
+	checkBy  string
 	packs    map[string]string // id to version
 }
 
@@ -44,7 +46,7 @@ func (s *store) Place(id string) (ports.LicencePlace, bool) {
 }
 func (s *store) Installed() (out ports.InstalledAddOns) {
 	for _, id := range slices.Sorted(maps.Keys(s.licences)) {
-		out.Licences = append(out.Licences, addon.Licence{ID: id, Products: []string{"notes"}, UpdatesUntil: "2027-12-25", Issued: s.issued})
+		out.Licences = append(out.Licences, addon.Licence{ID: id, Products: []string{"notes"}, UpdatesUntil: cmp.Or(s.until, "2027-12-25"), CheckBy: s.checkBy, Issued: s.issued})
 	}
 	for _, id := range slices.Sorted(maps.Keys(s.packs)) {
 		out.Packs = append(out.Packs, addon.Manifest{ID: id, Version: s.packs[id], Product: "notes", Released: released[s.packs[id]]})
@@ -198,8 +200,8 @@ func TestAnUnreadableLicenceGivesItsPlaceBack(t *testing.T) {
 	want(t, sh.asked, []string{"activate key-1234", "free place of key-1234"})
 }
 
-func TestRefreshHappensOnceAMonth(t *testing.T) {
-	for issued, refreshes := range map[string]bool{"2026-12-26": false, "2026-11-30": false, "2026-11-26": true, "2030-01-01": true, "": true} {
+func TestRefreshHappensEveryFewDays(t *testing.T) {
+	for issued, refreshes := range map[string]bool{"2026-12-26": false, "2026-12-24": false, "2026-12-23": true, "2026-11-26": true, "2030-01-01": true, "": true} {
 		s, st, sh := newService()
 		s.Activate(context.Background(), "key-1234")
 		st.issued, sh.asked = issued, nil
@@ -207,6 +209,36 @@ func TestRefreshHappensOnceAMonth(t *testing.T) {
 		if (len(sh.asked) > 0) != refreshes {
 			t.Errorf("issued %q: %v", issued, sh.asked)
 		}
+	}
+}
+
+func TestTheEndOfALicenceIsSaidInTime(t *testing.T) {
+	for _, test := range []struct{ until, checkBy, notice, lastDay string }{
+		{"2027-12-25", "2027-01-25", "", "2027-01-25"},
+		{"2027-01-10", "", "", "2027-01-17"},
+		{"2027-01-09", "", SoonEnds, "2027-01-16"},
+		{"2026-12-25", "", SoonEnds, "2027-01-01"},
+		{"2026-12-18", "", ProblemEnded, "2026-12-25"},
+		{"2027-12-25", "2027-01-02", SoonCheck, "2027-01-02"},
+		{"2027-12-25", "2026-12-25", ProblemCheck, "2026-12-25"},
+	} {
+		s, st, _ := newService()
+		s.Activate(context.Background(), "key-1234")
+		st.until, st.checkBy = test.until, test.checkBy
+		if l := s.State().Licences[0]; l.Notice != test.notice || l.LastDay != test.lastDay {
+			t.Errorf("%+v: %+v", test, l)
+		}
+	}
+}
+
+// A renewal is looked for at every chance once the paid days are over.
+func TestAnEndedLicenceAsksForItsRenewal(t *testing.T) {
+	s, st, sh := newService()
+	s.Activate(context.Background(), "key-1234")
+	st.issued, st.until, sh.asked = "2026-12-26", "2026-12-25", nil
+	s.RefreshWhenOld(context.Background())
+	if len(sh.asked) == 0 {
+		t.Fatal("nothing was asked")
 	}
 }
 
