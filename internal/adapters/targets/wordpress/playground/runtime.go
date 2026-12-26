@@ -411,7 +411,7 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		return ports.Site{}, fmt.Errorf("start Playground: %w", err)
 	}
 	s := &site{
-		state: ports.Site{ProjectID: spec.ProjectID, Target: target, State: ports.SiteStarting, URL: SiteURL(port)},
+		state: ports.Site{ProjectID: spec.ProjectID, Target: target, State: ports.SiteStarting, URL: SiteURL(port), AdminURL: SiteURL(port) + kit.Admin()},
 		proc:  proc,
 		done:  make(chan struct{}),
 	}

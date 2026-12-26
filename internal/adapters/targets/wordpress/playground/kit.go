@@ -31,6 +31,8 @@ type Kit interface {
 	Binds() []string
 	// Probe is the address, below the site's, that answers when it is ready.
 	Probe() string
+	// Admin is the address, below the site's, of the CMS's administration.
+	Admin() string
 }
 
 // wordPress is the kit of a Runtime that names none.
@@ -62,6 +64,8 @@ func (k wordPress) Binds() []string {
 }
 
 func (wordPress) Probe() string { return "/wp-login.php" }
+
+func (wordPress) Admin() string { return adminPath }
 
 func (r *Runtime) kit() Kit {
 	if r.Kit == nil {

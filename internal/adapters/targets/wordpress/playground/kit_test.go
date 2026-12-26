@@ -32,6 +32,7 @@ func (otherCMS) Args(_ ports.SiteSpec, port int, blueprint string) []string {
 }
 func (otherCMS) Binds() []string { return []string{"/other/files"} }
 func (otherCMS) Probe() string   { return "/hello" }
+func (otherCMS) Admin() string   { return "/manage" }
 
 func TestAnotherCMSRunsInTheSameEngine(t *testing.T) {
 	s := testSpec(t)
@@ -50,7 +51,7 @@ func TestAnotherCMSRunsInTheSameEngine(t *testing.T) {
 			Ready: func(context.Context, string) bool { return true },
 		}
 		site, err := r.Start(t.Context(), s)
-		if err != nil || site.Target != "other" || site.State != ports.SiteRunning {
+		if err != nil || site.Target != "other" || site.AdminURL != site.URL+"/manage" || site.State != ports.SiteRunning {
 			t.Fatalf("%s: %+v, %v", engine, site, err)
 		}
 		if !slices.Contains(got, "--other") || slices.Contains(got, "--login") {

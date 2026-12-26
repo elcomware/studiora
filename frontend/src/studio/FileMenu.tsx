@@ -212,7 +212,7 @@ export function FileMenu(props: {
               <div className="file-card file-live" data-state={props.live.site?.state ?? "stopped"}>
                 <h3>{text("live.status", { state: liveState(props.live.site?.state, text) })}</h3>
                 {props.live.site?.url && <p><code>{props.live.site.url}</code></p>}
-                <LiveButtons live={props.live} />
+                <LiveButtons live={props.live} cms={home?.name ?? "CMS"} />
                 <ul>
                   <li>{text("live.factSaves")}</li>
                   <li>{text("live.factFirst")}</li>
@@ -346,7 +346,7 @@ const phaseMessage = {
   opening: "live.opening",
 } as const;
 
-export function LiveButtons({ live, quick = false }: { live: Live; quick?: boolean }) {
+export function LiveButtons({ live, cms, quick = false }: { live: Live; cms: string; quick?: boolean }) {
   const { text } = useText();
   const { site, phase, start, cancel, stop, open } = live;
   const running = site?.state === "running";
@@ -378,6 +378,17 @@ export function LiveButtons({ live, quick = false }: { live: Live; quick?: boole
           {icon("external", text("live.open"))}
         </button>
       )}
+      {running && site.adminUrl && (
+        <button
+          className={quick ? "icon-button live-on" : undefined}
+          onClick={() => open(site.adminUrl!)}
+          disabled={!!phase}
+          title={text("live.dashboardTitle", { cms })}
+          aria-label={text("live.dashboard", { cms })}
+        >
+          {icon("dashboard", text("live.dashboard", { cms }))}
+        </button>
+      )}
       {running || starting ? (
         <button className={buttonClass} onClick={stop} disabled={!!phase} title={text("live.stopTitle")} aria-label={text("live.stopLabel")}>
           {icon("stop", text("live.stop"))}
@@ -398,6 +409,6 @@ export function LiveButtons({ live, quick = false }: { live: Live; quick?: boole
 }
 
 // Keep the live controls visible when the File menu is closed.
-export function LiveQuick({ live }: { live: Live }) {
-  return <LiveButtons live={live} quick />;
+export function LiveQuick({ live, cms }: { live: Live; cms: string }) {
+  return <LiveButtons live={live} cms={cms} quick />;
 }

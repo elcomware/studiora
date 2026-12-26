@@ -160,3 +160,6 @@ func (k *Kit) Binds() []string { return []string{k.CacheDir, k.SiteDir} }
 
 // Probe is a page without content, so that asking for it starts no session.
 func (*Kit) Probe() string { return "/user/password" }
+
+// Admin opens signed in, see site/module/src/Requests.php.
+func (*Kit) Admin() string { return "/admin" }

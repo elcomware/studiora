@@ -1319,6 +1319,14 @@ export function setDescription(doc: Doc, description: string): Doc {
   return next;
 }
 
+// setThemeDetail changes who made the design, or its version, as a CMS lists
+// them with the exported theme.
+export function setThemeDetail(doc: Doc, detail: "author" | "version", value: string): Doc {
+  const next = clone(doc);
+  next.meta[detail] = value;
+  return next;
+}
+
 // s7Specs are the S7 node types (ADR 0015), template-only and pending
 // until ready.s7.
 function s7Specs(): Spec[] {
