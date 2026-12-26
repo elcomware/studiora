@@ -193,6 +193,11 @@ type material struct {
 // source gathers what a target compiles. The author's own previews also show
 // the languages still being prepared.
 func (s *Service) source(ctx context.Context, m project.Manifest, dir, target string, preview, prepared bool) (material, error) {
+	return s.sourceWith(ctx, m, dir, target, preview, prepared, s.AddOns != nil && !preview)
+}
+
+// sourceWith asks add-ons to show the languages of a page only when they may.
+func (s *Service) sourceWith(ctx context.Context, m project.Manifest, dir, target string, preview, prepared, ask bool) (material, error) {
 	l := project.Layout{Root: dir}
 	src := material{Source: ports.Source{ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview, Year: s.Clock.Now().Year()}}
 	if m.Kind.HasDesign() {
@@ -202,7 +207,7 @@ func (s *Service) source(ctx context.Context, m project.Manifest, dir, target st
 		}
 		active := d.PublishedDesign()
 		src.Design = &active
-		if s.AddOns != nil && !preview && active.HoldsLanguages(prepared) {
+		if ask && active.HoldsLanguages(prepared) {
 			asked := src.Source
 			asked.Live = prepared
 			src.languages, src.issues = s.AddOns.Languages(ctx, target, asked)
@@ -528,7 +533,7 @@ func (s *Service) runtime(m project.Manifest) (ports.SiteRuntime, error) {
 // build compiles the project for its home target into .studiora/build. It
 // returns the plugins of add-ons in it. Those of an earlier build stay when an
 // add-on now fails, because the CMS has their folders in use.
-func (s *Service) build(ctx context.Context, m project.Manifest, dir string, earlier []export.Bundle) ([]export.Bundle, error) {
+func (s *Service) build(ctx context.Context, m project.Manifest, dir string, running bool, earlier []export.Bundle) ([]export.Bundle, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -537,6 +542,10 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string, ear
 		return nil, err
 	}
 	src, err := s.source(ctx, m, dir, m.Target, false, true)
+	if err == nil && running && slices.ContainsFunc(src.languages, func(b export.Bundle) bool { return !holds(earlier, b.Root) }) {
+		// The running CMS cannot switch that plugin on before its next start.
+		src, err = s.sourceWith(ctx, m, dir, m.Target, false, true, false)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -592,11 +601,15 @@ func (s *Service) livePlugins(ctx context.Context, target string, src material, 
 	}
 	plugins := slices.DeleteFunc(added, func(b export.Bundle) bool { return b.Activate == "" })
 	for _, old := range earlier {
-		if !slices.ContainsFunc(plugins, func(b export.Bundle) bool { return b.Root == old.Root }) {
+		if !holds(plugins, old.Root) {
 			plugins = append(plugins, old)
 		}
 	}
 	return plugins
+}
+
+func holds(plugins []export.Bundle, root string) bool {
+	return slices.ContainsFunc(plugins, func(b export.Bundle) bool { return b.Root == root })
 }
 
 // CheckLive reports whether the home target's runtime can run here.

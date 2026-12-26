@@ -784,7 +784,8 @@ its own language and the plugin shows the others; without one, a page is made
 for each language, as when no add-on is there. The same happens while a page
 has a separate version in a language (`translationOf`). `design.site.locales`
 names languages still being prepared (`hidden`) too: the plugin shows them only
-when `live` is true. After an export with such a plugin, the file
+when `live` is true. The live preview of a page that gets its first language
+shows a page for each until its next start, when it can switch the plugin on. After an export with such a plugin, the file
 `.studiora/state/languages-inside-<target>` lets the next export say so when
 the plugin is no longer available.
 

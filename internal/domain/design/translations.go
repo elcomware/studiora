@@ -36,6 +36,9 @@ var nodeWords = func() map[NodeType][]string {
 	return fields
 }()
 
+// NodeWords lists the translatable properties of an element.
+func NodeWords(t NodeType) []string { return nodeWords[t] }
+
 // PageWords and MenuWords are the translatable words of a page and a menu item.
 var (
 	PageWords = []string{"title", "slug", "seoTitle", "seoDescription"}

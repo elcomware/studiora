@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"studiora/internal/domain/design"
@@ -202,4 +203,49 @@ func matches(t *testing.T, pattern, name string) bool {
 		t.Fatal(err)
 	}
 	return ok
+}
+
+// WordPress switches a plugin on when it starts. A language that comes later
+// shows as pages of its own until the next start.
+func TestLivePreviewKeepsLanguagesTogetherFromItsStart(t *testing.T) {
+	e := newEnv()
+	dir := e.create(t, project.KindSite, "simple")
+	e.studio.AddOns = &fakeAddOns{languages: true}
+	if _, err := e.studio.StartLive(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.studio.Load(ctx, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	build := e.rt.started[0].BuildDir
+	french := func() (plugin, page bool) {
+		t.Helper()
+		_, err := os.Stat(filepath.Join(build, "translator"))
+		raw, readErr := os.ReadFile(filepath.Join(build, w.Manifest.Slug+"-content", "pages.json"))
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		return err == nil, strings.Contains(string(raw), "home-fr")
+	}
+	w.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français", OnPage: true, Hidden: true}}}
+	if _, err := e.studio.SaveDesign(ctx, dir, *w.Design); err != nil {
+		t.Fatal(err)
+	}
+	waitRefresh(t, e.studio, dir)
+	if plugin, page := french(); plugin || !page {
+		t.Fatalf("running: plugin %v, a French page %v", plugin, page)
+	}
+	if err := e.studio.StopLive(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := e.studio.StartLive(ctx, dir); err != nil {
+		t.Fatal(err)
+	}
+	if plugin, page := french(); !plugin || page {
+		t.Fatalf("started again: plugin %v, a French page %v", plugin, page)
+	}
+	if spec := e.rt.started[1]; !slices.Contains(spec.Plugins, ports.LivePlugin{Root: "translator", Activate: "translator/translator.php"}) {
+		t.Fatalf("the plugin is not switched on: %+v", spec.Plugins)
+	}
 }
