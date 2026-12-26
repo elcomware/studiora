@@ -11,6 +11,8 @@ type closeGate struct {
 	pending  int
 	shutdown bool
 	next     int
+	asked    int // questions sent to the page
+	heard    int // the last of them that the page took
 }
 
 func (g *closeGate) arm() {
@@ -62,4 +64,43 @@ func (g *closeGate) answer(token int, proceed bool) bool {
 	g.shutdown = false
 	g.approved = proceed
 	return proceed
+}
+
+// waiting is the decision still pending, or zero. Asking for it again changes
+// nothing for a page that works and finds out about one that does not.
+func (g *closeGate) waiting() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.pending
+}
+
+// ask numbers one question to the page.
+func (g *closeGate) ask() int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.asked++
+	return g.asked
+}
+
+// hear records that the page took the question. The decision may take longer.
+func (g *closeGate) hear(token int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if token != 0 && token == g.pending {
+		g.heard = g.asked
+	}
+}
+
+// giveUp approves the exit when the page never took the question: it has
+// stopped working, and nobody is left to decide.
+func (g *closeGate) giveUp(token, question int) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if token == 0 || token != g.pending || g.heard >= question {
+		return false
+	}
+	g.pending = 0
+	g.shutdown = false
+	g.approved = true
+	return true
 }

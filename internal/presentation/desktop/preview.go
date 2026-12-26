@@ -31,7 +31,11 @@ const previewCSP = "default-src 'none'; script-src 'none'; object-src 'none'; im
 
 const canvasFile = ".studiora-canvas.html"
 const canvasDraftLimit = 8 << 20
-const canvasShell = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>`
+
+// The base target keeps the page on the canvas. WebKit reports no click from
+// this scriptless frame, so the editor cannot stop one that follows a link.
+// A link that asks for a new window is refused by the frame's sandbox.
+const canvasShell = `<!DOCTYPE html><html><head><meta charset="utf-8"><base target="_blank"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body></body></html>`
 
 type canvasRequest struct {
 	Design design.Document `json:"design"`

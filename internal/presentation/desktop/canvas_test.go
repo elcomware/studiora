@@ -26,6 +26,10 @@ func TestCanvasTransportIsAReadOnlyDraftView(t *testing.T) {
 	if shell.Code != http.StatusOK || strings.Contains(shell.Body.String(), "What we do") {
 		t.Fatalf("canvas shell: %d", shell.Code)
 	}
+	// Nothing else keeps a followed link off the canvas in WebKit.
+	if !strings.Contains(shell.Body.String(), `<base target="_blank">`) {
+		t.Error("a link on the canvas can replace the page being edited")
+	}
 	csp := shell.Header().Get("Content-Security-Policy")
 	for _, restriction := range []string{"script-src 'none'", "frame-src 'none'", "form-action 'none'", "base-uri 'none'"} {
 		if !strings.Contains(csp, restriction) {

@@ -78,13 +78,14 @@ jobs:
               /usr/bin/python3 tests/native/close_smoke.py "$app" "$root/$name.log" "$@"
           )
           failed=0
-          for name in writer close window-button typed pointer failed-close section-library divider-gallery grid-picker nested-list signal-recovery expanded-shutdown expanded-hard-stop queued-native-keys; do
+          for name in writer close window-button typed pointer canvas-link failed-close section-library divider-gallery grid-picker nested-list signal-recovery expanded-shutdown expanded-hard-stop queued-native-keys; do
             flags=()
             case "$name" in
               writer) flags+=(--expanded-writer) ;;
               window-button) flags+=(--window-button) ;;
               typed) flags+=(--typed-save) ;;
               pointer) flags+=(--canvas-pointer) ;;
+              canvas-link) flags+=(--canvas-link) ;;
               failed-close) flags+=(--failed-close) ;;
               section-library) flags+=(--section-library) ;;
               divider-gallery) flags+=(--divider-gallery) ;;

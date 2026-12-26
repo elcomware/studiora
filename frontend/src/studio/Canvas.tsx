@@ -327,6 +327,18 @@ export function Canvas(props: {
 
   useEffect(() => { requestMeasure.current?.(); }, [props.selected, props.width, props.rtl]);
 
+  // Only the canvas belongs in the frame. If something else ever loads there,
+  // keep the words being written and bring the canvas back.
+  const showFrame = () => {
+    const view = frame.current, doc = view?.contentDocument ?? null;
+    if (!view || doc?.URL.split("#")[0] === new URL(endpoint, window.location.href).href) { setDocument(doc); return; }
+    if (!writingRef.current.finish()) writingRef.current.finish(false);
+    setDocument(null);
+    setReady(false);
+    appliedView.current = undefined;
+    view.src = endpoint;
+  };
+
 
   useEffect(() => {
     const doc = document, win = doc?.defaultView;
@@ -774,7 +786,7 @@ export function Canvas(props: {
               src={endpoint}
               sandbox="allow-same-origin"
               tabIndex={hostInput ? -1 : undefined}
-              onLoad={() => setDocument(frame.current?.contentDocument ?? null)}
+              onLoad={showFrame}
               data-scale={scale.toFixed(3)}
               style={{
                 width: props.width,
@@ -784,7 +796,7 @@ export function Canvas(props: {
             />
             {hostInput && ready && document && (
               <div ref={inputPlane} className="canvas-input-plane" role="region" aria-label={text("canvas.label")} tabIndex={0}
-                style={{ right: Math.max(0, (document.defaultView!.innerWidth - document.documentElement.clientWidth) * scale) }}
+                style={{ right: Math.max(0, ((document.defaultView?.innerWidth ?? 0) - document.documentElement.clientWidth) * scale) }}
                 onClick={(event) => {
                   if (event.button !== 0 || touch.current?.moved) { touch.current = undefined; return; }
                   const hit = pointerTarget(event);

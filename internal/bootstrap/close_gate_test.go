@@ -29,3 +29,36 @@ func TestCloseGateWaitsForTheCurrentEditorApproval(t *testing.T) {
 		t.Fatalf("approved native close looped: allowed=%t token=%d", allowed, token)
 	}
 }
+
+func TestCloseGateGivesUpOnlyOnAPageThatTakesNoQuestion(t *testing.T) {
+	var gate closeGate
+	gate.arm()
+	_, token := gate.request()
+	first := gate.ask()
+	gate.hear(token)
+	if gate.giveUp(token, first) {
+		t.Fatal("a page that is still deciding was closed")
+	}
+	if gate.waiting() != token {
+		t.Fatal("the pending decision was lost")
+	}
+	second := gate.ask()
+	if gate.giveUp(token, first) {
+		t.Fatal("an answered question counted against a later one")
+	}
+	if gate.giveUp(token+1, second) || !gate.giveUp(token, second) {
+		t.Fatal("only the unheard question of the pending request should close the window")
+	}
+	if allowed, _ := gate.request(); !allowed {
+		t.Fatal("quitting asked the failed page again")
+	}
+
+	var answered closeGate
+	answered.arm()
+	_, token = answered.request()
+	question := answered.ask()
+	answered.answer(token, false)
+	if answered.giveUp(token, question) || answered.waiting() != 0 {
+		t.Fatal("a window the author kept open was closed")
+	}
+}

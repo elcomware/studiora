@@ -161,6 +161,43 @@ def divider_gallery_case(app, binary, log, project, baseline):
     print("Native Divider gallery previewed without writing, inserted the double rule, and saved and reopened.", flush=True)
 
 
+def canvas_link_case(app, project, baseline):
+    # The first click selects the menu, the second opens the words of the link
+    # for writing, and the next ones land on the link itself. WebKit reports none
+    # of those to the editor, so only the frame can refuse to follow it.
+    def in_canvas(node, roles):
+        if node.getRoleName() not in roles or not visible(node):
+            return False
+        while node is not None:
+            if node.getRoleName() == "document web" and node.name == "Design canvas":
+                return True
+            node = node.parent
+        return False
+
+    name = "About"
+    link = wait(lambda n: n.name == name and in_canvas(n, {"link"}), "a menu link on the canvas", timeout=12)
+    writing = lambda n: n.name == "Text" and n.getState().contains(pyatspi.STATE_EDITABLE) and in_canvas(n, {"entry", "text", "section"})
+    for _ in range(2):
+        click_control_at_visible_bounds(app.pid, link, name)
+        sleep(1)
+    wait(writing, f"the words of {name!r} open for writing", timeout=8)
+    for _ in range(3):
+        click_control_at_visible_bounds(app.pid, link, name)
+        sleep(1)
+    wait(writing, f"{name!r} still open for writing after clicks on the link", timeout=3)
+    if json.loads(project.read_text())["revision"] != baseline["revision"]:
+        raise AssertionError("Clicking a link changed the project")
+    d, window, event = close_target(app.pid)
+    try:
+        window.send_event(event, event_mask=0, propagate=False)
+        d.sync()
+    finally:
+        d.close()
+    if app.wait(timeout=25):
+        raise AssertionError("The window did not close normally after the clicks")
+    print(f"Clicks on the canvas link {name!r} stayed in the text and never left the page.", flush=True)
+
+
 def grid_nodes(value):
     if isinstance(value, dict):
         props = value.get("props") or {}
@@ -573,6 +610,9 @@ def main():
             initial_heading = "Say what you do in one line" if pointer_only else "What we do"
             wait(lambda n: n.name == initial_heading and n.getRoleName() == "heading" and visible(n), "canvas")
             focus_x_window(app.pid)
+            if "--canvas-link" in sys.argv[3:]:
+                canvas_link_case(app, project, baseline)
+                return
             if "--nested-list" in sys.argv[3:]:
                 nested_list_case(app, sys.argv[1], log, project, baseline)
                 return
