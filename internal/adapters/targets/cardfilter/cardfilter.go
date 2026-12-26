@@ -23,9 +23,12 @@ const (
 	group = "studiora-filter"
 	all   = "studiora-filter-all-"
 	label = "studiora-filter-label-"
+	show  = "studiora-filter-show-"
+	count = "studiora-filter-count"
 )
 
-// Class marks a filtered group, and any element with labels, or is "".
+// Class marks a filtered group, the author's buttons for one, the text that
+// counts its elements, and any element with labels, or is "".
 func Class(n design.Node) string {
 	var classes []string
 	if n.FiltersCards() {
@@ -33,6 +36,12 @@ func Class(n design.Node) string {
 		if text := strings.TrimSpace(n.Prop("filterAll")); text != "" {
 			classes = append(classes, all+hex.EncodeToString([]byte(text)))
 		}
+	}
+	if text := n.Prop("filterShow"); n.Type == design.NodeButton && text != "" {
+		classes = append(classes, show+hex.EncodeToString([]byte(text)))
+	}
+	if n.Type == design.NodeParagraph && n.Prop("filterCount") == "true" {
+		classes = append(classes, count)
 	}
 	for _, text := range n.FilterLabels() {
 		classes = append(classes, label+hex.EncodeToString([]byte(text)))

@@ -135,6 +135,8 @@ const galleryJS = `(function () {
         button(root.dataset.nextLabel, function () { slide(1); }));
       root.append(slider);
     }
+    // The section chose a viewer of its own, which reads the same links.
+    if (root.closest(".studiora-viewer")) return;
     var dialog = make("dialog", "gallery-viewer");
     if (typeof dialog.showModal !== "function") return;
     dialog.setAttribute("aria-label", root.dataset.viewerLabel);

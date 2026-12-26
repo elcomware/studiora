@@ -19,6 +19,7 @@ func capabilities() []ports.Capability {
 		{Feature: "node.tabs", Support: ports.CapabilityNative, Note: "Without JavaScript the tabs are expandable sections, one under the other."},
 		{Feature: "container.background", Support: ports.CapabilityNative, Note: "Without JavaScript a video and moving colours still play, but without the pause button, and a slideshow stays on its first picture."},
 		{Feature: "container.filter", Support: ports.CapabilityNative, Note: "Every element stays visible without JavaScript. The filter buttons run locally on published pages."},
+		{Feature: "container.photoViewer", Support: ports.CapabilityNative, Note: "Photos open large on published pages. Without JavaScript they stay as they are."},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityNative},
 		{Feature: "section.gallery", Support: ports.CapabilityNative},
 		{Feature: "site.language", Support: ports.CapabilityNative},

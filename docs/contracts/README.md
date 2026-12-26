@@ -143,6 +143,28 @@ older builds then reject the project rather than drop the setting.
   different labels. Labels travel as class names; the generated script draws
   the buttons, so without it everything stays visible, and an element without
   a label is never hidden.
+- *Filter buttons of your own.* A `button` with `filterShow` filters the
+  nearest filtered group around it: a label shows its elements, `*` shows
+  everything. Such buttons replace the drawn ones. The first `*` button (else
+  the first button) starts chosen and lends the chosen look; the others lend
+  the look at rest. In a `paragraph` with `filterCount: "true"` the first
+  number shows how many labelled elements are visible. The nearest place
+  around that holds two filtered groups belongs to neither.
+  What a filter leaves keeps the space the whole group had between neighbours
+  and above each line.
+- *Photos that open.* `photoViewer` on a `group` (a Gallery section too) is
+  `panel`, `wide`, `toolbar` or `simple`: a click on one of its photos opens
+  it large, and the visitor goes on with arrows, arrow keys or a swipe,
+  through the photos a filter leaves visible. `viewerSign: "true"` marks each
+  photo with a small arrow, `viewerOriginal: "true"` adds a link to the file,
+  and `viewerBackground`, `viewerColor`, `viewerAccent` and `viewerMat` are
+  palette tokens. The words are not stored: the script reads them beside the
+  photo (the largest text is the title, what follows describes it, else the
+  alternative text), so translations and changes made in a CMS show. A photo
+  that is a link keeps its link. Without JavaScript photos stay as they are.
+  In WordPress it replaces the Gallery section's core lightbox.
+- *Icon at the far edge.* `labelIconPosition: "edge"` also works on headings
+  and paragraphs.
 - *Choices.* `choice` holds only `choice-option` children, at least two. Its
   `text` is the question and `choiceName` the name of the answer in links: a
   letter, then up to 39 letters, digits, `-` or `_`, and none of the words

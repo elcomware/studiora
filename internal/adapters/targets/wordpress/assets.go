@@ -10,6 +10,7 @@ import (
 	"studiora/internal/adapters/targets/cardfilter"
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
+	"studiora/internal/adapters/targets/photoviewer"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -193,6 +194,7 @@ type themeFeatures struct {
 	FAQ            bool // native Details mode and public structured data
 	VisitorList    bool
 	CardFilter     bool
+	PhotoViewer    bool
 	Tabs           bool
 	FoldedMenus    bool // sections of a phone menu open one at a time
 	Choice         bool
@@ -208,7 +210,7 @@ type themeFeatures struct {
 }
 
 func (f themeFeatures) any() bool {
-	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.PageLanguages || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.Tabs || f.FoldedMenus || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
+	return f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.Anchors || f.Breadcrumbs || f.Locales || f.PageLanguages || f.SEO || f.FAQ || f.VisitorList || f.CardFilter || f.PhotoViewer || f.Tabs || f.FoldedMenus || f.Choice || f.Backgrounds || f.Downloads || f.PricingBilling || f.ToTop || f.PhoneScroll || f.MenuActive != "" || f.Site.any() || f.Videos.any() || f.ImageHooks != ""
 }
 
 func functionsPHP(slug, version string, f themeFeatures) string {
@@ -220,7 +222,7 @@ func functionsPHP(slug, version string, f themeFeatures) string {
  * design features that need them.
  */
 `)
-	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.Tabs || f.FoldedMenus || f.Choice {
+	if f.CSS || f.Scrollbar || f.Slideshow || f.Consent || f.PricingBilling || f.CardFilter || f.PhotoViewer || f.Tabs || f.FoldedMenus || f.Choice {
 		b.WriteString("add_action( 'wp_enqueue_scripts', function () {\n")
 		if f.CSS {
 			fmt.Fprintf(&b, "\twp_enqueue_style( '%s-assets', get_theme_file_uri( '%s' ), array(), '%s' );\n", slug, assetCSS, version)
@@ -236,6 +238,9 @@ func functionsPHP(slug, version string, f themeFeatures) string {
 		}
 		if f.CardFilter {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-card-filter', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, cardfilter.Script, version)
+		}
+		if f.PhotoViewer {
+			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-photo-viewer', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, photoviewer.Script, version)
 		}
 		if f.Choice {
 			fmt.Fprintf(&b, "\twp_enqueue_script( '%s-choice', get_theme_file_uri( '%s' ), array(), '%s', array( 'strategy' => 'defer', 'in_footer' => true ) );\n", slug, choice.Script, version)

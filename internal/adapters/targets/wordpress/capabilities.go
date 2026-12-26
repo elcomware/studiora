@@ -34,6 +34,7 @@ func capabilities() []ports.Capability {
 		{Feature: "container.grid", Support: ports.CapabilityEmulated, Note: gridFallbackNote},
 		{Feature: "container.background", Support: ports.CapabilityEmulated, Note: backgroundEditingNote},
 		{Feature: "container.filter", Support: ports.CapabilityEmulated, Note: cardFilterEditingNote},
+		{Feature: "container.photoViewer", Support: ports.CapabilityEmulated, Note: "The theme's script opens the photos of the editable native group, with the words beside each. New photos added in WordPress open too."},
 		{Feature: "style.rowGap", Support: ports.CapabilityEmulated, Note: "The theme carries vertical grid spacing as CSS between stacked, editable Groups."},
 		{Feature: "style.columnGap", Support: ports.CapabilityEmulated, Note: "Grid cells export in one vertical stack, so their horizontal gap has no visible effect."},
 		{Feature: "element.dividerGallery", Support: ports.CapabilityEmulated, Note: dividerFallbackNote},

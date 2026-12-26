@@ -61,7 +61,7 @@ func styled(n design.Node, key string) bool {
 	if Styled(key) {
 		return true
 	}
-	if n.Type == design.NodeGroup && design.BackgroundChoiceProp(key) {
+	if n.Type == design.NodeGroup && (design.BackgroundChoiceProp(key) || design.ViewerColor(key)) {
 		return true
 	}
 	return key == "arrowColor" && n.Type == design.NodeSlideshow || key == "activeColor" && n.Type == design.NodeMenu || key == "lineColor" && n.Type == design.NodeTable || key == "toggleColor" && n.Type == design.NodeDetails || key == "tabsColor" && n.Type == design.NodeTabs || key == "choiceColor" && n.Type == design.NodeChoice || (key == "gap" && n.Type == design.NodeColumns || key == "width" && n.Type == design.NodeImage) && n.VariesPerDevice(key)
@@ -193,6 +193,8 @@ func (o Options) Declarations(t design.Tokens, nt design.NodeType, props map[str
 			out = append(out, "--choice-color: "+o.Vars.Color(v))
 		case "tabsColor":
 			out = append(out, "--tab-color: "+o.Vars.Color(v))
+		case "viewerBackground", "viewerColor", "viewerAccent", "viewerMat":
+			out = append(out, "--viewer-"+strings.ToLower(strings.TrimPrefix(k, "viewer"))+": "+o.Vars.Color(v))
 		case "lineColor":
 			out = append(out, "--table-line: "+o.Vars.Color(v))
 		case "arrowColor":

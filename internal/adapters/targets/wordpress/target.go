@@ -16,6 +16,7 @@ import (
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/form"
+	"studiora/internal/adapters/targets/photoviewer"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -372,6 +373,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		PhoneScroll: usesNode(d, func(n design.Node) bool { return stylecss.PhoneColumnScrollClass(n) != "" }),
 		FAQ:         usesNode(d, func(n design.Node) bool { return n.FAQMode() != "" }),
 		CardFilter:  d.FiltersCards(),
+		PhotoViewer: d.OpensPhotos(),
 		Choice:      usesNode(d, choice.Uses),
 		Tabs:        usesNode(d, tabs.Uses),
 		FoldedMenus: foldsMenus(d),
@@ -401,6 +403,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	if f.CardFilter {
 		put(cardfilter.Script, []byte(cardfilter.JS))
+	}
+	if f.PhotoViewer {
+		put(photoviewer.Script, []byte(photoviewer.JS))
 	}
 	if f.VisitorList {
 		put(visitorlist.Script, []byte(visitorlist.JS))

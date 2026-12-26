@@ -31,6 +31,7 @@ func capabilities() []ports.Capability {
 		native("container.grid", ""),
 		native("container.background", ""),
 		native("container.filter", "Every element stays visible without JavaScript."),
+		native("container.photoViewer", "Without JavaScript the photos stay as they are."),
 		native("element.dividerGallery", ""),
 		native("section.gallery", ""),
 		native("site.language", "Becomes the language of a new Drupal site. A site that already has content keeps its own."),

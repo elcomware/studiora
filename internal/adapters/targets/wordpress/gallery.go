@@ -67,7 +67,7 @@ func galleryShape(photo design.Node, attrs map[string]any) []string {
 	return imageShape(design.Node{Type: photo.Type, Props: map[string]string{"imageRatio": ratio}}, attrs)
 }
 
-func (w *blockWriter) nativeGallery(photos []design.Node, sources []string, columns string) {
+func (w *blockWriter) nativeGallery(photos []design.Node, sources []string, columns string, viewer bool) {
 	count := 3
 	if columns != "" {
 		count = atoi(columns)
@@ -75,7 +75,7 @@ func (w *blockWriter) nativeGallery(photos []design.Node, sources []string, colu
 	w.open("gallery", map[string]any{"className": nativeGalleryClass, "columns": count, "imageCrop": false, "linkTo": "none"})
 	w.raw(fmt.Sprintf(`<figure class="wp-block-gallery has-nested-images columns-%d %s">`, count, nativeGalleryClass))
 	for i, photo := range photos {
-		attrs := map[string]any{"linkDestination": "none", "lightbox": map[string]bool{"enabled": true}}
+		attrs := map[string]any{"linkDestination": "none", "lightbox": map[string]bool{"enabled": !viewer}}
 		style := ""
 		if shape := galleryShape(photo, attrs); len(shape) > 0 {
 			style = ` style="` + strings.Join(shape, ";") + `"`

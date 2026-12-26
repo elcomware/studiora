@@ -14,6 +14,7 @@ const labelIconCSS = `
 .studiora-label-icon.is-end { margin-inline-start: .42em; }
 .button:has(> .studiora-label-icon.is-edge) { display: inline-flex; justify-content: space-between; align-items: center; }
 .studiora-label-icon.is-edge { flex: none; }
+:is(p, h1, h2, h3, h4, h5, h6) > .studiora-label-icon.is-edge { float: inline-end; margin-block-start: calc((1lh - 1em) / 2); }
 `
 
 func (r *renderer) labelArtwork(n design.Node) string {

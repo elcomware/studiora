@@ -9,6 +9,7 @@ import (
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/form"
+	"studiora/internal/adapters/targets/photoviewer"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
 	"studiora/internal/adapters/targets/totop"
@@ -185,6 +186,9 @@ func customCSS(d *design.Document) string {
 	if d.FiltersCards() {
 		b.WriteString(cardfilter.CSS)
 	}
+	if d.OpensPhotos() {
+		b.WriteString(photoviewer.CSS)
+	}
 	b.WriteString(menuPanelCSS(d))
 	b.WriteString(stylecss.StickyHeaderCSS(d))
 	if d.MarksActiveMenuItems() {
@@ -343,7 +347,10 @@ func styleIssues(src ports.Source) []design.Issue {
 // classed adds a node's style class to a block's attributes and returns it
 // for the saved markup ("" when the node has no style).
 func classed(n design.Node, attrs map[string]any) string {
-	c := strings.TrimSpace(join(strings.TrimSpace(join(stylecss.Class(n), cardfilter.Class(n))), stylecss.SectionLanguagesClass(n)))
+	c := strings.TrimSpace(stylecss.Class(n))
+	for _, more := range []string{cardfilter.Class(n), photoviewer.Class(n), stylecss.SectionLanguagesClass(n)} {
+		c = strings.TrimSpace(join(c, more))
+	}
 	if c == "" {
 		return ""
 	}

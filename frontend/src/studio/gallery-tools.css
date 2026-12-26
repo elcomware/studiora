@@ -1,0 +1,4 @@
+.gallery-tools { margin-block: .75rem; }
+.gallery-tools .field { margin: 0; }
+.gallery-tools svg { color: #4a5468; }
+.gallery-tools label[data-checked] svg { color: #23318f; }

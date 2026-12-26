@@ -68,7 +68,11 @@ func writeLabelIconCSS(b *strings.Builder, d *design.Document, assetSize func(st
 		if position != "" {
 			side, margin = "::after", "margin-inline-start"
 		}
-		if position == "edge" {
+		if position == "edge" && n.Type != design.NodeButton {
+			// Words can hold links and colours, so the icon floats instead of
+			// making each of them a flexible item.
+			media += " float: inline-end; margin-block-start: calc((1lh - 1em) / 2);"
+		} else if position == "edge" {
 			media += " flex: none;"
 			fmt.Fprintf(b, "%s { display: inline-flex; justify-content: space-between; align-items: center; }\n", selector)
 		}
