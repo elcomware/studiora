@@ -24,6 +24,10 @@ func readPack(file string) (map[string][]byte, error) {
 		return nil, fmt.Errorf("%w: %v", addon.ErrDamaged, err)
 	}
 	defer archive.Close()
+	return unzip(&archive.Reader)
+}
+
+func unzip(archive *zip.Reader) (map[string][]byte, error) {
 	if len(archive.File) > maxPackFiles {
 		return nil, errors.New("the add-on holds too many files")
 	}

@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"studiora/internal/domain/addon"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
@@ -150,6 +151,71 @@ type AddOns interface {
 	// target compiled itself.
 	Bundles(ctx context.Context, target string, src Source, own []export.Bundle) ([]export.Bundle, []design.Issue)
 }
+
+// AddOnStore keeps the packs and the licence on this computer.
+type AddOnStore interface {
+	// ComputerCode names this computer to the licence service. It is random
+	// and made on first use.
+	ComputerCode() (string, error)
+	// SaveLicence checks a licence file and puts it in use.
+	SaveLicence(data []byte) (addon.Licence, error)
+	RemoveLicence() error
+	// SavePack checks a pack's signature and puts it in use.
+	SavePack(data []byte) (addon.Manifest, error)
+	// Place is this computer's place on a key; ok is false without one.
+	Place() (place LicencePlace, ok bool)
+	SavePlace(place LicencePlace) error
+	Installed() InstalledAddOns
+}
+
+// ErrNoLicence means there is no licence on this computer.
+var ErrNoLicence = errors.New("there is no licence on this computer")
+
+// InstalledAddOns is what this computer has.
+type InstalledAddOns struct {
+	Licence  *addon.Licence // nil without a valid one
+	Packs    []addon.Manifest
+	Problems []AddOnProblem
+}
+
+// AddOnProblem is a pack or licence that cannot be used, and why.
+type AddOnProblem struct {
+	File string
+	Err  error
+}
+
+// LicencePlace is one computer's place on a licence key.
+type LicencePlace struct {
+	Key     string `json:"key"`
+	Install string `json:"install"`
+}
+
+// OfferedPack is a pack the licence service can send.
+type OfferedPack struct {
+	ID       string `json:"id"`
+	Version  string `json:"version"`
+	Released string `json:"released"`
+	File     string `json:"file"`
+	SHA256   string `json:"sha256"`
+}
+
+// LicenceService checks keys with the shop. It fails with a LicenceRefusal
+// when it answered no, and with another error when it could not be asked.
+type LicenceService interface {
+	Activate(ctx context.Context, key, computer string) (install string, licence []byte, err error)
+	Refresh(ctx context.Context, place LicencePlace, computer string) (licence []byte, err error)
+	Deactivate(ctx context.Context, place LicencePlace, computer string) error
+	Packs(ctx context.Context, licence []byte) ([]OfferedPack, error)
+	Pack(ctx context.Context, licence []byte, file string) ([]byte, error)
+}
+
+// LicenceRefusal is the service's reason for a no, such as "places_full".
+type LicenceRefusal string
+
+// LicenceWithdrawn is the only refusal that ends a licence.
+const LicenceWithdrawn LicenceRefusal = "withdrawn"
+
+func (r LicenceRefusal) Error() string { return "the licence service refused: " + string(r) }
 
 // Targets is the registry of targets, available and planned.
 type Targets interface {
