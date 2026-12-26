@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,7 +37,6 @@ func TestOfflinePlayground(t *testing.T) {
 		t.Fatalf("offline check needs %s available locally: %v\n%s", DefaultImage, err, out)
 	}
 	t.Setenv("STUDIORA_OFFLINE_REAL_DOCKER", docker)
-	t.Setenv("STUDIORA_OFFLINE_EMPTY_CORE", "")
 	wrapper := filepath.Join(t.TempDir(), "docker-offline")
 	if err := os.WriteFile(wrapper, []byte(offlineDocker), 0o700); err != nil {
 		t.Fatal(err)
@@ -51,7 +51,13 @@ func TestOfflinePlayground(t *testing.T) {
 	}
 
 	t.Run("cold-npm", func(t *testing.T) {
-		assertOfflineFailure(t, wrapper, t.TempDir(), companion, "registry.npmjs.org", 45*time.Second)
+		// WordPress comes first, from the host; the container then has no npm
+		// package and no network.
+		cache := t.TempDir()
+		if err := (&Runtime{CacheDir: cache}).kit().(wordPress).core.ensure(t.Context(), wordpress.DefaultPins["wordpress"], io.Discard); err != nil {
+			t.Fatal(err)
+		}
+		assertOfflineFailure(t, wrapper, cache, companion, "registry.npmjs.org", 45*time.Second)
 	})
 
 	cache := os.Getenv("STUDIORA_OFFLINE_CACHE")
@@ -73,9 +79,15 @@ func TestOfflinePlayground(t *testing.T) {
 	}
 
 	t.Run("cold-core", func(t *testing.T) {
-		t.Setenv("STUDIORA_OFFLINE_EMPTY_CORE", t.TempDir())
-		// The CLI initializes PHP workers before attempting the core download.
-		assertOfflineFailure(t, wrapper, cache, companion, "wordpress.org", 75*time.Second)
+		// Studiora downloads WordPress itself, outside the container.
+		host := releaseHost
+		releaseHost = "http://127.0.0.1:1"
+		defer func() { releaseHost = host }()
+		empty := t.TempDir()
+		_, err := realOfflineRuntime(t, wrapper, empty, companion).Start(t.Context(), offlineProject(t))
+		if err == nil || !strings.Contains(err.Error(), "the first live preview needs an internet connection to download WordPress") {
+			t.Fatalf("without WordPress and its server: %v", err)
+		}
 	})
 
 	t.Run("warm-new-project", func(t *testing.T) {
@@ -94,7 +106,6 @@ fi
 shift
 remaining=$#
 changed_network=no
-changed_core=no
 while [ "$remaining" -gt 0 ]; do
   arg=$1
   shift
@@ -107,17 +118,10 @@ while [ "$remaining" -gt 0 ]; do
       arg=--network=none
       changed_network=yes
       ;;
-    *:/tmp/.wordpress-playground)
-      if [ -n "$STUDIORA_OFFLINE_EMPTY_CORE" ]; then
-        arg="$STUDIORA_OFFLINE_EMPTY_CORE:/tmp/.wordpress-playground"
-        changed_core=yes
-      fi
-      ;;
   esac
   set -- "$@" "$arg"
 done
 [ "$changed_network" = yes ] || exit 97
-[ -z "$STUDIORA_OFFLINE_EMPTY_CORE" ] || [ "$changed_core" = yes ] || exit 97
 exec "$STUDIORA_OFFLINE_REAL_DOCKER" run --pull=never "$@"
 `
 

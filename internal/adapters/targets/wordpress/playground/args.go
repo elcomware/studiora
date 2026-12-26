@@ -75,7 +75,7 @@ func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
 // Args builds the npx argument list for `server`. It is pure so the exact
 // command line is covered by tests.
 func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint string) []string {
-	return append(npxArgs(pkg), wordPressArgs(spec, mounts, port, blueprint)...)
+	return append(npxArgs(pkg), wordPressArgs(spec, mounts, false, port, blueprint)...)
 }
 
 // npxArgs prefer cached npm packages, and report transport failures without
@@ -91,9 +91,21 @@ func ServerArgs(port int, blueprint string, flags ...string) []string {
 	return append(args, "--debug", "--blueprint="+blueprint)
 }
 
-func wordPressArgs(spec ports.SiteSpec, mounts []Mount, port int, blueprint string) []string {
+// workers is how many requests a WordPress preview answers at once. Each one
+// is a whole PHP with its own memory, about 200 MB. By default Playground
+// starts up to six. One is too few, because WordPress also asks itself for
+// pages; a third made no page load faster.
+const workers = 2
+
+// wordPressArgs start a preview from the shared copy of WordPress when mounts
+// hold it (unpacked), or let Playground fetch the version.
+func wordPressArgs(spec ports.SiteSpec, mounts []Mount, unpacked bool, port int, blueprint string) []string {
 	args := ServerArgs(port, blueprint, "--login")
-	if v := spec.Pins["wordpress"]; v != "" {
+	// Nothing in a preview talks to Redis or Memcached.
+	args = append(args, "--workers="+strconv.Itoa(workers), "--no-redis", "--no-memcached")
+	if unpacked {
+		args = append(args, "--wordpress-install-mode=install-from-existing-files-if-needed", "--wp="+spec.Pins["wordpress"])
+	} else if v := spec.Pins["wordpress"]; v != "" {
 		if url := pinnedReleaseURL(v); url != "" {
 			v = url
 		}

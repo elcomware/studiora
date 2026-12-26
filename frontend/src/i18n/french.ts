@@ -267,6 +267,8 @@ export const french: Record<Message, string> = {
   "live.toolAlternatives": "{first} ou {last}",
   "live.failedExplanation": "L’aperçu n’a pas pu terminer cette action. Votre projet reste disponible dans Studio.",
   "live.failedNext": "Réessayez. Si le problème persiste, ouvrez les détails techniques.",
+  "live.offlineExplanation": "Un téléchargement nécessaire à l’aperçu n’a pas pu se terminer. Votre projet reste disponible dans Studio.",
+  "live.offlineNext": "Vérifiez votre connexion Internet et réessayez.",
   "live.technicalDetails": "Détails techniques",
   "live.downloadTitle": "Téléchargement pour l’aperçu en direct",
   "live.downloadExplanation": "Studiora peut avoir besoin de télécharger des fichiers avant de lancer ce site sur votre ordinateur.",

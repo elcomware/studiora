@@ -14,6 +14,8 @@ export default function LiveStatusDialogs({ live, problem, onDismiss }: {
 function LiveErrorPanel(props: { problem: LiveProblem; onDismiss: () => void }) {
   const { text } = useText();
   const runtime = props.problem.code === "runtime-required";
+  // The runtime says so when a download failed or stopped.
+  const offline = props.problem.details.includes("internet connection");
   const options = props.problem.tools ?? [];
   const tools = options.length > 1
     ? text("live.toolAlternatives", { first: options.slice(0, -1).join(", "), last: options[options.length - 1] })
@@ -24,8 +26,8 @@ function LiveErrorPanel(props: { problem: LiveProblem; onDismiss: () => void }) 
         <strong>{text(runtime ? "live.setupTitle" : "live.error")}</strong>
         <button className="link" onClick={props.onDismiss}>{text("live.dismiss")}</button>
       </div>
-      <p>{text(runtime ? "live.setupExplanation" : "live.failedExplanation")}</p>
-      <p>{text(runtime ? "live.setupNext" : "live.failedNext")}</p>
+      <p>{text(runtime ? "live.setupExplanation" : offline ? "live.offlineExplanation" : "live.failedExplanation")}</p>
+      <p>{text(runtime ? "live.setupNext" : offline ? "live.offlineNext" : "live.failedNext")}</p>
       {tools && <p>{text("live.supportedTools", { tools })}</p>}
       {props.problem.details && (
         <details>

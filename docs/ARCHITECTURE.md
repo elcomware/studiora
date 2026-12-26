@@ -85,6 +85,7 @@ Playground runs with these mounts:
 
 | Host | Inside WordPress | When |
 |---|---|---|
+| WordPress itself, one read-only copy in Studiora's cache for all projects (ADR 0026) | `/wordpress/wp-admin`, `wp-includes` and the files beside them | before install |
 | `.studiora/runtime/wordpress/` | `/wordpress/wp-content` | before install, so the SQLite database persists |
 | `.studiora/build/wordpress/<slug>/` | `themes/<slug>` or `plugins/<slug>` | after install |
 | extracted companion plugin | `plugins/studiora` | after install |
