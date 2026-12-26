@@ -80,9 +80,6 @@
 .desk-project-card time { padding-inline-end: 12px; }
 .desk-project-card:hover { border-color: var(--accent); }
 .desk-project-card[aria-current] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
-.project-cover { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; min-inline-size: 0; overflow: hidden; background: linear-gradient(145deg, var(--surface), var(--hover)); color: var(--muted); }
-.project-cover iframe { position: absolute; inset: 0 auto auto 0; border: 0; background: #fff; transform-origin: 0 0; pointer-events: none; opacity: 0; }
-.project-cover[data-drawn] iframe { opacity: 1; }
 
 .desk-preferences { display: grid; gap: 6px; margin-block-start: auto; padding-block-start: 12px; border-block-start: 1px solid var(--line); }
 .desk-preferences label { padding-inline: 8px; color: var(--muted); font-size: 12px; }

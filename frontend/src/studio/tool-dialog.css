@@ -80,10 +80,7 @@
 .studio-tool-body .field.compact > label { color: var(--text); }
 .studio-tool-body :is(select, textarea, code) { max-inline-size: 100%; }
 .studio-tool-body :is(p, small, code) { overflow-wrap: anywhere; }
-.studio-tool-body > :is(.choices, .export-how) { min-inline-size: 0; }
-.studio-tool-body .export-where { flex-wrap: wrap; }
-.studio-tool-body .export-where > .grow { min-inline-size: min(100%, 150px); }
-.studio-tool-body .export-where > button { flex: none; }
+.studio-tool-body > .choices { min-inline-size: 0; }
 .studio-tool-footer {
   display: flex;
   align-items: center;
@@ -396,13 +393,13 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
 .studio-tool-body :is(.section-library-preview-controls, .template-gallery-devices) > button[aria-pressed="true"] { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 2px rgb(18 24 31 / 18%); }
 
 /* Parts that open in place */
-.studio-tool-body :is(.custom-columns, .hero-extras, .export-capabilities, .export-report-works, .menu-artwork, .section-pricing-edit, .banner > details) > summary {
+.studio-tool-body :is(.custom-columns, .hero-extras, .menu-artwork, .section-pricing-edit, .banner > details) > summary {
   display: flex; align-items: center; gap: 8px; list-style: none; font-weight: 500; cursor: pointer;
 }
-.studio-tool-body :is(.custom-columns, .hero-extras, .export-capabilities, .export-report-works, .menu-artwork, .section-pricing-edit, .banner > details) > summary::before {
+.studio-tool-body :is(.custom-columns, .hero-extras, .menu-artwork, .section-pricing-edit, .banner > details) > summary::before {
   content: ""; flex: none; inline-size: 6px; block-size: 6px; margin: 0 3px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg);
 }
-.studio-tool-body :is(.custom-columns, .hero-extras, .export-capabilities, .export-report-works, .menu-artwork, .section-pricing-edit, .banner > details)[open] > summary::before { transform: rotate(45deg); }
+.studio-tool-body :is(.custom-columns, .hero-extras, .menu-artwork, .section-pricing-edit, .banner > details)[open] > summary::before { transform: rotate(45deg); }
 
 /* Project files */
 .assets-top { display: flex; align-items: center; gap: 24px; margin-block-end: 18px; }
@@ -424,26 +421,6 @@ input.switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2
   .studio-tool-body .asset-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
 }
 
-/* Export: where it goes, how it is saved, what to know */
-.export-targets .choice { align-items: start; gap: 12px; padding: 12px 14px; border-radius: 10px; cursor: pointer; }
-.export-targets .choice.disabled { cursor: default; }
-.export-targets .choice > input { margin: 3px 0 0; accent-color: var(--accent); }
-.export-targets .choice strong { font-weight: 600; }
-.export-targets .choice:has(input:checked) { background: var(--tool-soft); }
-.export-target-about { display: block; margin-block-start: 2px; }
-.export-targets .badge { margin-inline-start: 6px; padding: 1px 7px; border-radius: 9px; background: var(--tool-soft); color: var(--accent); font-size: 11px; font-weight: 500; }
-.export-targets .choice:has(input:checked) .badge { background: var(--surface); }
-.studio-tool-body .export-capabilities { margin: 14px 0 0; padding: 0; border: 0; }
-.studio-tool-body .export-how { margin: 22px 0 0; padding: 0; border: 0; gap: 10px 20px; }
-.studio-tool-body .export-how legend { padding: 0; margin-block-end: 8px; color: var(--text); font-size: 13.5px; font-weight: 600; }
-.studio-tool-body .export-how > label > input { accent-color: var(--accent); }
-.studio-tool-body .export-where { padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--field); font-size: 12.5px; }
-.studio-tool-body .export-where > button { min-block-size: 32px; padding: 4px 12px; }
-.studio-tool-body .export-report { display: grid; gap: 16px; margin-block-start: 22px; }
-.studio-tool-body .export-report > * { margin: 0; }
-.studio-tool-body .export-report-section { padding: 14px 16px; border-radius: 10px; }
-.studio-tool-body .export-report-section h3 { margin-block-end: 8px; font-size: 13.5px; }
-.studio-tool-body .export-report-section ul { margin: 0; font-size: 12.5px; line-height: 1.5; }
 .studio-tool-body .banner { border-radius: 8px; }
 
 /* Short forms: the same step between every row */
