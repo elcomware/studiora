@@ -60,6 +60,10 @@ test("Export says what each destination gets before anything is written", async 
   for (const name of ["Pages and what is on them", "Header, menu and footer"]) await expect(part(name)).toContainText("Not included");
   await expect(part("Live preview in Studiora")).toContainText("Not yet");
   await expect(dialog.getByRole("radio", { name: /^Joomla/ })).toBeDisabled();
+  // WordPress, HTML, Drupal and Joomla show their own logo file; the shop has a drawing.
+  await expect(dialog.locator(".export-targets .cms-logo img")).toHaveCount(4);
+  await expect.poll(() => dialog.locator(".export-targets .cms-logo img").evaluateAll((all) =>
+    all.every((image) => (image as HTMLImageElement).naturalWidth > 0))).toBe(true);
 
   // How and where it is saved stays in reach, also on a small window.
   for (const [width, height] of [[1280, 620], [560, 700]]) {

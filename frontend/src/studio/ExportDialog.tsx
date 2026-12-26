@@ -9,6 +9,7 @@ import type { Doc } from "./doc";
 import { ToolDialog } from "./ToolDialog";
 import { exportFrench } from "./exportFrench";
 import { exportArrivals, exportScope } from "./exportTargets";
+import { CmsLogo } from "./CmsLogo";
 import { Icon } from "./icons";
 import "./export.css";
 
@@ -20,7 +21,6 @@ import "./export.css";
 // one side; the other says what arrives there, what stays behind and what is
 // left to do.
 
-const marks: Record<string, string> = { wordpress: "W", html: "</>", woocommerce: "Wc", drupal: "D", joomla: "J" };
 
 export function ExportDialog(props: { dir: string; targets: TargetChoice[]; kind?: string; dirty: boolean; doc?: Doc | null; onJump?: (path: string) => void; onClose: () => void }) {
   const { text, number, locale } = useText();
@@ -126,7 +126,7 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; kind
         {props.targets.map((t) => (
           <label key={t.id} data-usable={t.usable || undefined}>
             <input type="radio" name="target" checked={target === t.id} disabled={!t.usable} onChange={() => setTarget(t.id)} />
-            <span className="export-mark" aria-hidden="true">{marks[t.id] ?? t.name.slice(0, 1)}</span>
+            <CmsLogo id={t.id} />
             <span>
               <strong>{t.name}</strong>
               <small>{exportScope(t, props.kind, text)}</small>

@@ -368,7 +368,7 @@ export enum NodeType {
     NodeListItem = "list-item",
 
     /**
-     * props: downloadSelection
+     * props: downloadSelection, downloadLabels, downloadSize, downloadDate
      */
     NodeDownloadList = "download-list",
     NodeDescriptionList = "description-list",
@@ -400,7 +400,7 @@ export enum NodeType {
     NodeIcon = "icon",
 
     /**
-     * children must be table-row nodes; props: caption, header, rowHeaders
+     * children must be table-row nodes; props: caption, header, rowHeaders, lines, lineColor, captionPlacement, captionAlign
      */
     NodeTable = "table",
 
@@ -429,6 +429,26 @@ export enum NodeType {
      * one slide, any content; only inside slideshow
      */
     NodeSlide = "slide",
+
+    /**
+     * a question, children must be choice-option nodes (schema 28)
+     */
+    NodeChoice = "choice",
+
+    /**
+     * one answer; props: text, value (sent instead of the text), chosen
+     */
+    NodeChoiceOption = "choice-option",
+
+    /**
+     * children must be tab nodes; props: tabsStyle, tabsPlacement, tabsColor (schema 28)
+     */
+    NodeTabs = "tabs",
+
+    /**
+     * one tab, any content; props: text, open
+     */
+    NodeTab = "tab",
 
     /**
      * a named area filled in the CMS (widget area, region, position); props: name, label
@@ -498,6 +518,16 @@ export enum NodeType {
      * where the page sits; props: separator, home
      */
     NodeBreadcrumbs = "breadcrumbs",
+
+    /**
+     * any content with form-field and choice nodes in it (schema 28); props: text (the send button)
+     */
+    NodeForm = "form",
+
+    /**
+     * one question of a form; props: text, fieldType, fieldRequired, fieldHelp
+     */
+    NodeFormField = "form-field",
 
     /**
      * optional contact delivery; labels and a privacy page reference

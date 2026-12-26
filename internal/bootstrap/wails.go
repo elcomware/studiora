@@ -23,6 +23,10 @@ const LinuxAppID = "com.elcomware.studiora"
 const nativeCloseEvent = "studiora:close-request"
 const writingKeyEvent = "studiora:writing-key"
 
+// windowMoveEvent comes from the page when a press on the window bar turns into
+// a drag. Only Linux needs it.
+const windowMoveEvent = "studiora:window-move"
+
 const nativeShutdownEvent = "studiora:shutdown-request"
 
 func init() {
@@ -63,6 +67,7 @@ func Run(assets fs.FS) error {
 	}
 	svc.API.Browser = browserShell
 	svc.PrepareAddOns()
+	svc.API.WindowBar = ownWindowBar
 
 	opts := application.Options{
 		Name:        "Studiora",
@@ -106,7 +111,7 @@ func Run(assets fs.FS) error {
 
 	if !browserShell {
 		// In the browser shell the browser tab is the window.
-		ui.main = app.Window.NewWithOptions(application.WebviewWindowOptions{
+		options := application.WebviewWindowOptions{
 			Name:             "main",
 			Title:            "Studiora",
 			Width:            1440,
@@ -119,7 +124,10 @@ func Run(assets fs.FS) error {
 			// window hears them all and passes on those that end or move a
 			// text; the browser still handles every key itself.
 			KeyBindings: ui.writingKeys("Escape", "Tab", "Shift+Tab", "Ctrl+S"),
-		})
+		}
+		frameOptions(&options)
+		ui.main = app.Window.NewWithOptions(options)
+		serveWindowBar(app, ui.main)
 		ui.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 			if !ui.requestClose() {
 				event.Cancel()

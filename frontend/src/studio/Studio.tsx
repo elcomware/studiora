@@ -1503,7 +1503,7 @@ export function Studio(props: StudioProps) {
       <div className="studio">
         {browser === false && (
           <Suspense fallback={<div className="studio-project-loading" aria-hidden="true" />}>
-            <DesktopProjectHeader name={ws.manifest.name} target={home?.name ?? ws.manifest.target}
+            <DesktopProjectHeader name={ws.manifest.name}
               onBack={props.onBack} shortcuts={shortcuts} status={saveSlot} drafts={browserDraftButton}
               onSaveRecovered={status === "recovered" && !tool ? requestSave : undefined} />
           </Suspense>
