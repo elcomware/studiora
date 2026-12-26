@@ -33,4 +33,21 @@ export const exportFrench: Record<string, string> = {
     "Les visiteurs voient la langue configurée dans Drupal. Choisissez-la dans Drupal après l’installation du thème.",
   "The design's browser tab icon is not activated by this theme. Set the favicon in Drupal's theme settings after installation.":
     "Le thème n’active pas l’icône de l’onglet du navigateur. Choisissez-la dans les réglages du thème Drupal après l’installation.",
+  "The local WordPress preview shows each language on a page of its own, linked by the language switcher. It does not run Polylang.":
+    "L’aperçu WordPress local montre chaque langue sur sa propre page, reliée par le sélecteur de langue. Il n’utilise pas Polylang.",
+  "Each imported page shows its own language and reading direction. The language switcher links the versions of a page. Addresses such as /fr/ need Polylang and the explicit assignment step in the WordPress content bundle. Review destination navigation after import.":
+    "Chaque page importée s’affiche dans sa langue et son sens de lecture. Le sélecteur de langue relie les versions d’une page. Les adresses comme /fr/ demandent Polylang et l’étape d’attribution décrite dans le fichier de contenu WordPress. Vérifiez la navigation après l’import.",
 };
+
+// Lines that carry a language's name or a number.
+const patterns: [RegExp, string][] = [
+  [/^(.+) is still being prepared, so visitors do not get it\. Turn it on in the language bar when it is ready\.$/,
+    "$1 est encore en préparation : les visiteurs ne la voient pas. Activez-la dans la barre des langues quand elle est prête."],
+  [/^(.+): texts not translated yet: (\d+)\. Visitors see the original words there\.$/,
+    "Textes à traduire ($1) : $2. Les visiteurs y voient les mots d’origine."],
+];
+
+export function exportInFrench(message: string): string {
+  const pattern = patterns.find(([source]) => source.test(message));
+  return exportFrench[message] ?? (pattern ? message.replace(...pattern) : message);
+}

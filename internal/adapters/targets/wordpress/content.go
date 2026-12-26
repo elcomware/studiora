@@ -37,6 +37,7 @@ type LivePage struct {
 	Template string          `json:"template,omitempty"` // custom page template id
 	Content  string          `json:"content"`            // serialized block markup
 	SEO      *design.PageSEO `json:"seo,omitempty"`
+	Language *pageVersion    `json:"language,omitempty"`
 }
 
 type liveContent struct {
@@ -67,9 +68,14 @@ func compileLiveContent(src ports.Source) (export.Bundle, error) {
 			checked.ShareImage = themeSEOImage(src, seo.ShareImage)
 			seo = &checked
 		}
+		var language *pageVersion
+		if hasLocales(d) {
+			version := versionOf(src, p)
+			language = &version
+		}
 		out.Pages = append(out.Pages, LivePage{
 			ID: p.ID, Slug: p.Slug, Title: p.Title, Status: status, Front: p.Home,
-			Template: tpl, Content: w.b.String(), SEO: seo,
+			Template: tpl, Content: w.b.String(), SEO: seo, Language: language,
 		})
 	}
 	b, err := json.MarshalIndent(out, "", "  ")

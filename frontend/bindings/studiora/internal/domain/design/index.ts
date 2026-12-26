@@ -38,6 +38,8 @@ export type {
     Template,
     TemplateSidebar,
     Tokens,
+    Translation,
+    Translations,
     WriterCopy,
     WriterReview
 } from "./models.js";

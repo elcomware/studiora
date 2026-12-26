@@ -38,7 +38,7 @@ Generated from the application registry. This describes the destination export, 
 | `node.heading` | native | native | native | none |
 | `node.icon` | emulated | native | emulated | none |
 | `node.image` | native | native | native | none |
-| `node.language-switcher` | companion (Polylang) | native | companion (Polylang) | none |
+| `node.language-switcher` | native | native | native | none |
 | `node.list` | native | native | native | none |
 | `node.list-item` | native | native | native | none |
 | `node.map` | emulated | native | emulated | none |

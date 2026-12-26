@@ -216,6 +216,7 @@ func (v *validator) run() {
 			homes++
 		}
 		v.checkBelongsTo(p)
+		v.translations("page:"+p.ID, p.Translations)
 		v.pageSEO("page:"+p.ID+".seo", p.SEO)
 		v.nodes("page:"+p.ID, p.Nodes, scopePage)
 	}
@@ -354,6 +355,7 @@ func (v *validator) node(path string, n Node, sc scope) {
 			v.add(path, "%s needs %q", n.Type, r)
 		}
 	}
+	v.translations(path, n.Translations)
 	for prop, allowed := range spec.Allowed {
 		if !slices.Contains(allowed, n.Prop(prop)) {
 			v.add(path, "%s: %q is not a valid %s", n.Type, n.Prop(prop), prop)
@@ -873,6 +875,7 @@ func (v *validator) menuItems(path string, items []MenuItem, depth int) {
 	}
 	for i, it := range items {
 		p := fmt.Sprintf("%s/%d", path, i)
+		v.translations(p, it.Translations)
 		if strings.TrimSpace(it.Label) == "" {
 			v.add(p, "label is required")
 		}

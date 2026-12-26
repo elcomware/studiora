@@ -14,10 +14,18 @@ import { maxColumns, weightedColumns } from "./columnWidths";
 import { ready } from "./ready";
 
 export type Props = Record<string, string | undefined>;
+/** What one language says instead of the original words, and which original
+ * each word was written from. */
+export interface Translation {
+  words: Record<string, string>;
+  from?: Record<string, string>;
+}
+export type Translations = Record<string, Translation>;
 export interface DNode {
   type: string;
   props?: Props | null;
   children?: DNode[] | null;
+  translations?: Translations | null; // schema 29
 }
 export interface PageSEO {
   title?: string;
@@ -33,6 +41,8 @@ export interface ContentLocale {
   tag: string;
   label: string;
   direction?: "ltr" | "rtl";
+  onPage?: boolean; // its words sit on the pages themselves (schema 29)
+  hidden?: boolean; // still being prepared, so exports leave it out
 }
 export interface Page {
   id: string;
@@ -46,6 +56,7 @@ export interface Page {
   translationOf?: string;
   // The page whose menu item stands for this one in menus.
   belongsTo?: string;
+  translations?: Translations | null;
   nodes: DNode[] | null;
 }
 export type OuterRegion = "before-header" | "after-footer";
@@ -85,6 +96,7 @@ export interface MenuItem {
   // Starts a named column in a Mega panel with this link.
   groupTitle?: string;
   panel?: MenuPanel | null;
+  translations?: Translations | null;
   items?: MenuItem[] | null;
 }
 export interface Menu {
@@ -143,7 +155,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 28;
+export const maxReadableDesignSchema = 29;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;
@@ -684,7 +696,7 @@ export function addPage(doc: Doc, title: string): { doc: Doc; id: string } {
 export function updatePage(
   doc: Doc,
   id: string,
-  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf" | "belongsTo">>,
+  patch: Partial<Pick<Page, "title" | "slug" | "status" | "template" | "seo" | "language" | "translationOf" | "belongsTo" | "translations">>,
 ): Doc {
   const next = clone(doc);
   const page = next.pages?.find((p) => p.id === id);

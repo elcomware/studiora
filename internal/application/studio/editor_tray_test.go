@@ -69,7 +69,7 @@ func TestEditorTrayPersistsPrivatelyButNeverEntersExportOrCanvas(t *testing.T) {
 	if err != nil || strings.Contains(string(preview), secret) || !strings.Contains(string(preview), "What we do") {
 		t.Fatalf("preview emitted private tray content or failed: %v", err)
 	}
-	canvas, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *reopen.Design, pageID, "")
+	canvas, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *reopen.Design, pageID, "", "")
 	raw, marshalErr = json.Marshal(canvas)
 	if err != nil || marshalErr != nil || strings.Contains(string(raw), secret) {
 		t.Fatalf("canvas emitted private content or failed: %v / %v", err, marshalErr)

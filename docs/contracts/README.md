@@ -39,6 +39,30 @@ and Static HTML use a semantic figure, and installed WordPress uses the
 native Image block and the exported theme's label styles. Keep an untouched
 project copy before enabling this option on projects shared with older builds.
 
+**Languages on the page (protected schema 29).** A node, page or menu item may
+carry `translations`: an object by language tag, each with `words` and `from`
+(ADR 0021). A project moves to schema 29 only when it uses them.
+
+- `words` holds what the language says instead of the original. Node keys are
+  the translatable props of its type, listed in
+  `internal/domain/design/words.json` (Studio and Go read the same file);
+  `rich` belongs to `text` and must hold the same words. Page keys: `title`,
+  `slug`, `seoTitle`, `seoDescription`. Menu item keys: `label`, `description`,
+  `groupTitle`, `panel.title`, `panel.intro`, `panel.link`, `panel.caption`.
+- `from` holds the original each word was written from. When it differs from
+  the original, the word is still used and is marked for another look.
+- A word that is missing or empty shows the original.
+- A `site.locales` entry with `onPage: true` lives on the pages: every page in
+  the site's own language, unless a separate version (`translationOf`) exists.
+  `hidden: true` keeps it out of exports; the canvas and previews show it.
+- Translations for a tag that the site does not list are kept and not used.
+- Targets never receive translations. `Document.EachLanguage` gives them one
+  page for each language, with `language` and `translationOf`, and a layout,
+  parts and menus of its own. `Page.Address` is its address within the
+  language; `slug` is unique across languages. `Document.OriginPath` maps the
+  paths a target reports back to the author's.
+- The canvas request takes an optional `language`.
+
 **Authoring controls (protected schema 28).** One version covers the controls
 added together; a project moves to it only when it uses one of them, and
 older builds then reject the project rather than drop the setting.
@@ -766,6 +790,7 @@ live preview does not.
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
 | 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |
 | 2026-12-25 | Additive: `data-studiora-text` canvas markers; optional `title` in live content format 1; `meta.name` is the site title on every target. Schemas unchanged. |
+| 2026-12-25 | Design schema 29 (protected): `translations` on nodes, pages and menu items; `onPage` and `hidden` on `site.locales` entries. Additive: `language` in the canvas request and on pages in live content format 1 (`tag`, `name`, `direction`, `group`, `home`); page meta `_studiora_page_group` and `_studiora_page_language_name` in the WordPress import. |
 | 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
 
 ### Box alignment (schema 1, optional)

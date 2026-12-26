@@ -45,7 +45,7 @@ func TestSavedListStylesStayInPrivateProjectAndHistoryOnly(t *testing.T) {
 	if err != nil || len(history.ListStyles) != 1 || history.ListStyles[0].Name != secret {
 		t.Fatalf("history lost catalog: %v", err)
 	}
-	active, err := e.studio.source(ctx, w.Manifest, dir, false)
+	active, err := e.studio.source(ctx, w.Manifest, dir, false, false)
 	if err != nil || active.Design == nil || len(active.Design.ListStyles) != 0 || active.Design.Schema != design.SchemaVersion {
 		t.Fatalf("target source leaked private metadata or horizon: %v", err)
 	}
@@ -55,7 +55,7 @@ func TestSavedListStylesStayInPrivateProjectAndHistoryOnly(t *testing.T) {
 			t.Errorf("%s emitted the studio-only catalog", label)
 		}
 	}
-	canvas, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *w.Design, w.Design.Pages[0].ID, "")
+	canvas, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, *w.Design, w.Design.Pages[0].ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

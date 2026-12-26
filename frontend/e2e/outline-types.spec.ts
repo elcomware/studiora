@@ -38,6 +38,20 @@ test("the outline says what each row is, filters by type and language and adds i
   await page.getByLabel("Language tag").fill("fr");
   await page.getByLabel("Visitor-facing language name").fill("Français");
   await page.getByRole("button", { name: "Add language", exact: true }).click();
+  const place = page.getByLabel("Where its words are: Français", { exact: true });
+  await expect(place).toHaveValue("page");
+  await page.keyboard.press("Escape");
+
+  // A language on the page keeps every page in its list.
+  await language.selectOption("fr");
+  await expect(outline.getByRole("button", { name: "About", exact: true })).toHaveCount(1);
+  await language.selectOption("");
+
+  // With pages of its own, the language lists only those.
+  await page.getByRole("tablist", { name: "Ribbon" }).getByRole("tab", { name: "General", exact: true }).click();
+  await page.getByRole("button", { name: "Website settings", exact: true }).click();
+  await page.getByRole("dialog", { name: "Website settings", exact: true }).getByRole("tab", { name: "Language", exact: true }).click();
+  await place.selectOption("separate");
   await page.keyboard.press("Escape");
 
   // Adding follows the language filter; a version copies its page.

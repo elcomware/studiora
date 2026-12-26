@@ -87,10 +87,40 @@ func TestPagesKeepTheirLanguageWithoutATranslationPlugin(t *testing.T) {
 	if !has(english, pageLanguageMeta, "en") || !has(english, pageDirectionMeta, "ltr") || strings.Contains(english, pageHomeMeta) {
 		t.Error("the English pages should be English, left to right, and not a translated home page")
 	}
+	if !has(arabic, pageGroupMeta, localeIdentity(src, "home")) || !has(arabic, pageLabelMeta, "العربية") {
+		t.Error("the language switcher cannot find or name the Arabic version")
+	}
+	for _, key := range []string{pageGroupMeta, pageLabelMeta, pageLanguageMeta} {
+		if !bytes.Contains(localeView, []byte("'"+key+"'")) {
+			t.Errorf("the language switcher does not read %s", key)
+		}
+	}
 	for _, key := range []string{pageLanguageMeta, pageDirectionMeta, pageHomeMeta} {
 		if !bytes.Contains(localePage, []byte("'"+key+"'")) {
 			t.Errorf("the theme does not read %s", key)
 		}
+	}
+}
+
+func TestLivePreviewKnowsTheLanguageOfEachPage(t *testing.T) {
+	src := liveSource(t, project.KindSite, true)
+	src.Design.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "ar", Label: "العربية", Direction: "rtl"}}}
+	src.Design.Pages = append(src.Design.Pages, design.Page{
+		ID: "ar-home", Slug: "ar-home", Title: "الرئيسية", Status: design.PagePublished, TranslationOf: "home", Language: "ar",
+	})
+	bundle, err := compileLiveContent(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content liveContent
+	for _, raw := range bundle.Files {
+		if err := json.Unmarshal(raw, &content); err != nil {
+			t.Fatal(err)
+		}
+	}
+	home, arabic := content.Pages[0].Language, content.Pages[len(content.Pages)-1].Language
+	if home == nil || arabic == nil || home.Group != arabic.Group || arabic.Tag != "ar" || arabic.Direction != "rtl" || !arabic.Home || home.Home {
+		t.Fatalf("languages in the live preview: %+v and %+v", home, arabic)
 	}
 }
 

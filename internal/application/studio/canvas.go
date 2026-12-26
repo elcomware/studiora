@@ -15,7 +15,7 @@ import (
 	"studiora/internal/ports"
 )
 
-func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design.Document, pageID, view string) (ports.CanvasFrame, error) {
+func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design.Document, pageID, view, language string) (ports.CanvasFrame, error) {
 	if _, ok := doc.Page(pageID); !ok {
 		return ports.CanvasFrame{}, errNotFound
 	}
@@ -51,6 +51,10 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
 		doc = doc.ForWrite()
 	}
 	active := doc.PublishedDesign()
+	if language != "" && view == "" {
+		active = active.EachLanguage(true)
+		pageID = active.PageIn(pageID, language)
+	}
 	downloads, err := s.downloadMetadata(ctx, project.Layout{Root: dir}, active)
 	if err != nil {
 		return ports.CanvasFrame{}, err

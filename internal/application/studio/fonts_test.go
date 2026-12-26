@@ -33,7 +33,7 @@ func TestLocalFontUploadAndReference(t *testing.T) {
 		t.Fatal(err)
 	}
 	ws.Design.Tokens.Fonts[0].Source = "assets/" + a.Name
-	frame, err := e.studio.RenderCanvas(ctx, ws.Manifest.ID, *ws.Design, ws.Design.Pages[0].ID, "")
+	frame, err := e.studio.RenderCanvas(ctx, ws.Manifest.ID, *ws.Design, ws.Design.Pages[0].ID, "", "")
 	if err != nil || !strings.Contains(frame.CSS, `src: url("assets/studio-fixture.woff2") format("woff2")`) {
 		t.Fatalf("local font missing in draft canvas stylesheet: %v", err)
 	}
