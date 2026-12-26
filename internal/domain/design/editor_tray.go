@@ -96,7 +96,11 @@ const AuthoringControlsSchemaVersion = 28
 // languages. An older build would drop the translations when it saves.
 const TranslationSchemaVersion = 29
 
-const MaxReadableSchemaVersion = TranslationSchemaVersion
+// SectionLanguagesSchemaVersion protects sections that show only in some
+// languages. An older build would show them in all of them.
+const SectionLanguagesSchemaVersion = 30
+
+const MaxReadableSchemaVersion = SectionLanguagesSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -135,7 +139,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion || d.Schema == AuthoringControlsSchemaVersion || d.Schema == TranslationSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion || d.Schema == AuthoringControlsSchemaVersion || d.Schema == TranslationSchemaVersion || d.Schema == SectionLanguagesSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -154,6 +158,9 @@ func hasTextureOpacity(props map[string]string) bool {
 // separately versioned features it contains. Existing versions are sticky.
 func (d Document) protectedSchema(floor int, private bool) int {
 	found := max(SchemaVersion, floor)
+	if d.usesSectionLanguages() {
+		return max(found, SectionLanguagesSchemaVersion)
+	}
 	if d.usesTranslations() {
 		found = max(found, TranslationSchemaVersion)
 	}

@@ -1,6 +1,7 @@
 import wordFields from "../../../internal/domain/design/words.json";
 import { alternateLanguage, getNode, primaryLanguage, templateFor, updateNode, updatePage, type ContentLocale, type DNode, type Doc, type Menu, type MenuItem, type Page, type Translations } from "./doc";
 import { itemAt, updateItem } from "./menus";
+import { isOwnLanguage, shownIn, writtenIn } from "./sectionLanguages";
 
 // One page can hold its words in several languages. The words of another
 // language sit beside the original ones, on the element, page or menu item
@@ -94,6 +95,8 @@ export function readWord(doc: Doc, pageId: string, path: string, field: string, 
   const said = at.said?.[tag], words = said?.words, from = said?.from;
   // Bold words and links of the original, which plain text would lose.
   const styled = at.key === "text" && !field.includes(":") ? getNode(doc, path)?.props?.rich ?? "" : "";
+  // A section made for this language says it in its own words.
+  if (!field.includes(":") && isOwnLanguage(doc, path, tag)) return { original: at.original, styled, text: at.original, rich: styled, from: "", state: "ready" as WordState };
   return { original: at.original, styled, text: words?.[at.key] ?? "", rich: at.key === "text" ? words?.rich ?? "" : "", from: from?.[at.key] ?? "",
     state: wordState(at.said, tag, at.key, at.original) };
 }
@@ -103,6 +106,11 @@ export function readWord(doc: Doc, pageId: string, path: string, field: string, 
 export function writeWord(doc: Doc, pageId: string, path: string, field: string, tag: string, value: { text: string; rich?: string; from?: string }): Doc {
   const at = wordAt(doc, pageId, path, field);
   if (!at) return doc;
+  if (!field.includes(":") && isOwnLanguage(doc, path, tag)) return updateNode(doc, path, (node) => {
+    const props = { ...node.props, [at.key]: value.text };
+    if (at.key === "text") { if (value.rich) props.rich = value.rich; else delete props.rich; }
+    return { ...node, props };
+  });
   const words = { [at.key]: value.text, ...(at.key === "text" && { rich: value.text.trim() ? value.rich ?? "" : "" }) };
   const translations = translate(at.said, tag, words, { [at.key]: value.from ?? at.original });
   if (pageFields[field]) return updatePage(doc, pageId, { translations });
@@ -131,7 +139,8 @@ export function menuWords(menu: Menu, path: string, tag: string): Word[] {
   return out;
 }
 
-/** Every text on a page in the order visitors meet it, header to footer. */
+/** Every text on a page to say in a language, in the order visitors meet it,
+ * header to footer. Sections that do not show in it, or are its own, need none. */
 export function pageWords(doc: Doc, page: Page, tag: string): Word[] {
   const out: Word[] = ["page:title", "page:seoTitle", "page:seoDescription"].flatMap((field) => {
     const { key, original } = pageFields[field](page);
@@ -141,6 +150,7 @@ export function pageWords(doc: Doc, page: Page, tag: string): Word[] {
   const once = (key: string) => !seen.has(key) && !!seen.add(key);
   const walk = (nodes: DNode[] | null | undefined, scope: string) => nodes?.forEach((node, index) => {
     const path = `${scope}/${index}`;
+    if (scope === `page:${page.id}` && (!shownIn(node, tag) || writtenIn(node).toLowerCase() === tag.toLowerCase())) return;
     for (const field of nodeFields(node)) {
       const original = node.props?.[field] ?? "";
       out.push({ path, field, original, state: wordState(node.translations, tag, field, original) });
