@@ -61,7 +61,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
       </div>
       <div className="launcher-showcase" aria-hidden="true">
         {/* The first starter is already in the preview below. */}
-        {(starters && starters.length > 3 ? starters.slice(1, 4) : starters ?? []).map(({ id }) => <div className="launcher-window" key={id}><StarterCover id={id} /></div>)}
+        {(starters && starters.length > 3 ? starters.slice(1, 4) : starters ?? []).map((item) => <div className="launcher-window" key={item.id}><StarterCover starter={item} /></div>)}
       </div>
     </header>
     <div className="launcher-begin">
@@ -74,10 +74,10 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
           <button type="button" className="link" onClick={retry}>{text("wizard.retry")}</button></p>
           : !starters ? <p className="muted">{text("project.loading")}</p>
           : <div className="launcher-starter-grid" data-many={starters.length > 4 || undefined}>
-            {starters.slice(0, 9).map(({ id, name }) =>
-              <button type="button" className="launcher-starter" key={id} title={name} aria-pressed={id === starter?.id} onClick={() => setSelected(id)}>
-                <span className="starter-picture" aria-hidden="true"><StarterCover id={id} /></span>
-                <strong>{name}</strong>
+            {starters.slice(0, 9).map((item) =>
+              <button type="button" className="launcher-starter" key={item.id} title={item.name} aria-pressed={item.id === starter?.id} onClick={() => setSelected(item.id)}>
+                <span className="starter-picture" aria-hidden="true"><StarterCover starter={item} /></span>
+                <strong>{item.name}</strong>
               </button>)}
           </div>}
         {!!bare?.length && <p className="launcher-bare"><span>{words.bare}</span>

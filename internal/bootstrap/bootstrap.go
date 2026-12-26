@@ -134,10 +134,12 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 		Computer: filepath.Join(p.Config, "computer"), Keys: trustedKeys()}
 	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock, AddOns: packs,
 		Library: filepath.Join(p.Config, "library")}
+	catalog := starters.New(embedded.Designs, embedded.Plugins)
+	catalog.Added = packs.Starters
 	projectSvc := &projects.Service{
 		Store:    store,
 		Recents:  &recents.File{Path: filepath.Join(p.Config, "recent.json")},
-		Starters: starters.New(embedded.Designs, embedded.Plugins),
+		Starters: catalog,
 		Targets:  targets,
 		Clock:    clock,
 		IDs:      randomIDs{},

@@ -71,7 +71,7 @@ export default function Starters({ onStart }: { onStart: (starter: string) => vo
             <ul className="desk-card-grid desk-library-list">
               {group.items.map((item) => <li key={item.id}>
                 <button type="button" className="desk-starter-card" aria-pressed={item.id === current.id} onClick={() => setSelected(item.id)}>
-                  <span className="starter-picture" aria-hidden="true"><StarterCover id={item.id} /></span>
+                  <span className="starter-picture" aria-hidden="true"><StarterCover starter={item} /></span>
                   <span className="desk-starter-copy">
                     {item.category && <small className="desk-kicker">{item.category}</small>}
                     <strong>{item.name}</strong>

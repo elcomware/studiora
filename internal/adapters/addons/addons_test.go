@@ -12,11 +12,13 @@ import (
 	"testing"
 	"time"
 
+	"studiora/internal/adapters/starters"
 	"studiora/internal/domain/addon"
 	"studiora/internal/domain/design"
 	"studiora/internal/domain/export"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
+	builtin "studiora/starters"
 )
 
 func key(seed string) ed25519.PrivateKey {
@@ -75,13 +77,18 @@ func addPack(t *testing.T, s *Set, version, released string, sign ed25519.Privat
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, err := addon.SignFiles(map[string][]byte{addon.CodeFile: wasm, addon.ManifestFile: []byte(`{"contract":1,"id":"site-notes",
+	return addFile(t, s, "site-notes-"+version, map[string][]byte{addon.CodeFile: wasm, addon.ManifestFile: []byte(`{"contract":1,"id":"site-notes",
 		"name":{"en":"Site notes"},"version":"` + version + `","released":"` + released + `","product":"notes",
 		"hooks":["bundles"],"targets":["wordpress"],"kinds":["site"]}`)}, sign)
+}
+
+func addFile(t *testing.T, s *Set, base string, contents map[string][]byte, sign ed25519.PrivateKey) string {
+	t.Helper()
+	files, err := addon.SignFiles(contents, sign)
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := filepath.Join(s.Dir, "site-notes-"+version+Ext)
+	name := filepath.Join(s.Dir, base+Ext)
 	out, err := os.Create(name)
 	if err != nil {
 		t.Fatal(err)
@@ -208,5 +215,47 @@ func TestLastCoveredVersionStaysInUse(t *testing.T) {
 	s.Installed()
 	if len(s.packs) != 1 || s.packs[0].Version != "1.1.0" {
 		t.Fatalf("%d packs, %v", len(s.packs), s.problems)
+	}
+}
+
+// Starters need no code, and go away with the licence.
+func TestStarterPackJoinsTheGallery(t *testing.T) {
+	s := newSet(t)
+	addPack(t, s, "1.0.0", "2026-12-25", packKey)
+	addFile(t, s, "sample-starters-1.0.0", map[string][]byte{
+		addon.ManifestFile: []byte(`{"contract":1,"id":"sample-starters","name":{"en":"Sample starters"},"version":"1.0.0",
+			"released":"2026-12-25","product":"notes","hooks":["starters"]}`),
+		"designs/sample.json":             []byte(`{"schema":1,"meta":{"name":"Sample"}}`),
+		"designs/sample/starter.json":     []byte(`{"name":"Sample","pages":1}`),
+		"designs/sample/assets/logo.svg":  []byte("<svg/>"),
+		"designs/sample/cover-large.webp": []byte("large"),
+		"designs/simple/starter.json":     []byte(`{"name":"Not the built-in one"}`),
+	}, packKey)
+	s.Load(context.Background())
+	catalog := starters.New(builtin.Designs, builtin.Plugins)
+	usual := len(catalog.List())
+	catalog.Added = s.Starters
+	list := catalog.List()
+	if len(list) != usual+1 {
+		t.Fatalf("%d starters, want %d; %v", len(list), usual+1, s.Installed().Problems)
+	}
+	if got := list[usual-1]; got.ID != "sample" || !got.AddOn {
+		t.Errorf("before the plugins: %+v", got)
+	}
+	starter, err := catalog.Open("sample")
+	if err != nil || starter.Design.Meta.Name != "Sample" || string(starter.Files["assets/logo.svg"]) != "<svg/>" {
+		t.Errorf("%+v, %v", starter, err)
+	}
+	if picture, err := catalog.Picture("sample", true); err != nil || string(picture) != "large" {
+		t.Errorf("picture %q, %v", picture, err)
+	}
+	if _, err := catalog.Picture("sample", false); err == nil {
+		t.Error("a missing picture is no error")
+	}
+	if err := s.RemoveLicence(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := catalog.Open("sample"); err == nil || len(catalog.List()) != usual {
+		t.Error("the starters stay without a licence")
 	}
 }

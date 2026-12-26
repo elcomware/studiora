@@ -1,8 +1,6 @@
 package addons
 
 import (
-	"archive/zip"
-	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -68,11 +66,7 @@ func (s *Set) RemoveLicence() error {
 // SavePack implements ports.AddOnStore. A pack the licence does not cover is
 // kept too: a renewed licence may.
 func (s *Set) SavePack(data []byte) (addon.Manifest, error) {
-	archive, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
-	if err != nil {
-		return addon.Manifest{}, fmt.Errorf("%w: %v", addon.ErrDamaged, err)
-	}
-	files, err := unzip(archive)
+	files, _, err := openPack(data)
 	if err != nil {
 		return addon.Manifest{}, err
 	}
