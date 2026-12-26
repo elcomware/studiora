@@ -26,6 +26,7 @@ export type Command = {
   label: string;
   // short is what the button shows when the whole name would make it wide.
   // The tooltip, the command finder and screen readers keep the whole name.
+  // Its words must stand in that name as they are, for people who speak commands.
   short?: string;
   icon: IconName;
   // run is set for working commands. unavailable explains, in a few words,

@@ -1238,7 +1238,7 @@ export function Studio(props: StudioProps) {
         run: () => { if (canvasFocus) { setCanvasFocus(false); showOutline(); } else if (showPages) setShowPages(false); else showOutline(); } },
       { id: "view-inspector", label: "Inspector", icon: "sidebar", small: true, pressed: !canvasFocus && showInspector,
         run: () => { if (canvasFocus) { setCanvasFocus(false); showProperties(); } else if (showInspector) setShowInspector(false); else showProperties(); } },
-      { id: "view-reset-workspace", label: previousPanels ? "Undo workspace reset" : "Reset workspace panels", short: previousPanels ? "Undo reset" : "Reset panels", icon: "sidebar", small: true,
+      { id: "view-reset-workspace", label: previousPanels ? "Undo workspace reset" : "Reset workspace panels", short: previousPanels ? undefined : "Reset workspace", icon: "sidebar", small: true,
         run: () => {
           const previous = previousPanels;
           const defaults = !narrowWorkspace.current;

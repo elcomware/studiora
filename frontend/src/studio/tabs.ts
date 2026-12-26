@@ -2252,7 +2252,7 @@ function openTabs(ctx: TabContext): Tab[] {
   content.groups = [...elements.filter((g) => g.label !== "Styles"), ...regionGroups];
   const premade: Tab = { id: "insert", label: "Components", groups: [
     { label: "Table", commands: [insertCmd(ctx, "table", "table"), {
-      id: "paste-spreadsheet", label: "Paste spreadsheet cells", short: "Paste cells", icon: "table", opensDialog: true,
+      id: "paste-spreadsheet", label: "Paste cells from a spreadsheet", short: "Paste cells", icon: "table", opensDialog: true,
       keywords: "excel sheets numbers clipboard tsv spreadsheet paste coller tableur cellules",
       disabled: ctx.openPaste ? undefined : "Add a page first",
       run: () => ctx.openPaste?.("cells"),
