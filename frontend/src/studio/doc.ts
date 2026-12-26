@@ -43,6 +43,8 @@ export interface ContentLocale {
   direction?: "ltr" | "rtl";
   onPage?: boolean; // its words sit on the pages themselves (schema 29)
   hidden?: boolean; // still being prepared, so exports leave it out
+  font?: string; // tokens.fonts slug for every text in this language
+  headingLineHeight?: string; // for letters that need more room
 }
 export interface Page {
   id: string;

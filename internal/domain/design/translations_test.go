@@ -251,6 +251,22 @@ func TestTranslationsAreProtectedFromOlderBuilds(t *testing.T) {
 	}
 }
 
+func TestFontOfALanguage(t *testing.T) {
+	d := bilingual(t)
+	d.Site.Locales[1].Font, d.Site.Locales[1].HeadingLineHeight = d.Tokens.Fonts[0].Slug, "1.25"
+	if got := issues(t, d); len(got) != 0 {
+		t.Fatalf("a language's font was refused: %s", got)
+	}
+	d.Site.Locales[1].Font, d.Site.Locales[1].HeadingLineHeight = "gone", "1.25; }"
+	if got := issues(t, d); len(got) != 2 {
+		t.Fatalf("issues: %s", got)
+	}
+	d.Site.Locales = []ContentLocale{{Tag: "ar", Label: "العربية", Font: d.Tokens.Fonts[0].Slug}}
+	if !d.usesTranslations() {
+		t.Error("an older build would drop the font without a word")
+	}
+}
+
 func TestInvalidTranslationsAreNamed(t *testing.T) {
 	d := bilingual(t)
 	d.Pages[0].Translations["fr"].Words["slug"] = "À propos"

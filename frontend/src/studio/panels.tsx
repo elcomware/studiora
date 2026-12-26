@@ -1,5 +1,5 @@
 import { useAddOnExtras } from "./addOnExtras";
-import { canAddLanguage, describeLanguage } from "./translations";
+import { canAddLanguage, describeLanguage, languageFont } from "./translations";
 import { MeasurementInput } from "./MeasurementInput";
 import { AssetsPanel, FontFileField, ImageField, ShareImageField, useAssetsContext } from "./assets";
 import { MenuEditor } from "./MenuEditor";
@@ -629,6 +629,8 @@ const contentLanguageCopy = {
     limit: "Pages can hold two languages in this version. More languages can have pages of their own.",
     preparing: "Being prepared: exports leave it out until you turn on “Visitors see it” above the page.",
     kept: "Words already written stay in the project and come back when you add the language again.",
+    font: "Font", sameFont: "Same fonts as the site", fontHelp: "Every text in this language uses it. Choose one that has its letters; add fonts under General, Fonts.",
+    headings: "Heading line spacing", sameSpacing: "As on the page",
   },
   fr: {
     place: "Où sont ses textes", page: "Sur la même page", separate: "Sur des pages séparées",
@@ -637,6 +639,8 @@ const contentLanguageCopy = {
     limit: "Les pages peuvent contenir deux langues dans cette version. D’autres langues peuvent avoir leurs propres pages.",
     preparing: "En préparation : les exports l’ignorent tant que « Visible par les visiteurs » n’est pas activé au-dessus de la page.",
     kept: "Les textes déjà écrits restent dans le projet et reviennent si vous ajoutez à nouveau la langue.",
+    font: "Police", sameFont: "Mêmes polices que le site", fontHelp: "Tous les textes de cette langue l’utilisent. Choisissez-en une qui contient ses lettres ; ajoutez des polices dans Général, Polices.",
+    headings: "Interligne des titres", sameSpacing: "Comme sur la page",
   },
 };
 
@@ -680,6 +684,21 @@ function ContentLanguages({ doc, onChange }: PanelProps) {
               <option value="separate">{say.separate}</option>
             </select>}
             {locale.onPage && locale.hidden && <small className="muted">{say.preparing}</small>}
+            <label htmlFor={`locale-font-${locale.tag}`}>{say.font}</label>
+            <select id={`locale-font-${locale.tag}`} value={locale.font ?? ""} title={say.fontHelp}
+              onChange={(e) => change(locales.map((item) => item.tag === locale.tag ? languageFont(item, e.target.value) : item))}>
+              <option value="">{say.sameFont}</option>
+              {doc.tokens.fonts?.map((font) => <option key={font.slug} value={font.slug}>{font.name}</option>)}
+            </select>
+            {locale.font && <>
+              <label htmlFor={`locale-headings-${locale.tag}`}>{say.headings}</label>
+              <select id={`locale-headings-${locale.tag}`} value={locale.headingLineHeight ?? ""}
+                onChange={(e) => change(locales.map((item) => item.tag === locale.tag ? languageFont(item, item.font, e.target.value) : item))}>
+                <option value="">{say.sameSpacing}</option>
+                {[...new Set(["1.1", "1.25", "1.4", "1.6", locale.headingLineHeight ?? "1.25"])].sort().map((value) =>
+                  <option key={value} value={value}>{new Intl.NumberFormat(shown).format(Number(value))}</option>)}
+              </select>
+            </>}
             <button type="button" disabled={used} onClick={() => change(locales.filter((item) => item.tag !== locale.tag))}>
               {text("panel.removeContentLanguage", { language: locale.label })}
             </button>

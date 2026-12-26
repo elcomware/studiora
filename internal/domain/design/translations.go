@@ -91,7 +91,7 @@ func (n Node) wordsIn(tag string) map[string]string {
 }
 
 func (d Document) usesTranslations() bool {
-	if d.Site != nil && slices.ContainsFunc(d.Site.Locales, func(l ContentLocale) bool { return l.OnPage }) {
+	if d.Site != nil && slices.ContainsFunc(d.Site.Locales, func(l ContentLocale) bool { return l.OnPage || l.Font != "" || l.HeadingLineHeight != "" }) {
 		return true
 	}
 	for _, p := range d.Pages {
@@ -152,6 +152,7 @@ func (d Document) WithoutPageLanguages() Document {
 	if d.Site == nil {
 		return d
 	}
+	d.languageStyles = d.LanguageStyles()
 	site := *d.Site
 	site.Locales = slices.DeleteFunc(slices.Clone(site.Locales), func(l ContentLocale) bool { return l.OnPage })
 	d.Site = &site
