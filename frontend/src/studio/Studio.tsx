@@ -516,7 +516,7 @@ export function Studio(props: StudioProps) {
       const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
       const nativeInput = origin === "native" && (recent() ||
         (active instanceof HTMLElement && active.matches('input, textarea, iframe, [contenteditable="true"]')));
-      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current, closeSettleMs))) {
+      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current, closeSettleMs, Desktop.NativeCloseReady))) {
         setCloseNotice(text("studio.nativeCloseWhileTyping"));
         return false;
       }

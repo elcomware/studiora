@@ -76,4 +76,29 @@ describe("native close input settlement", () => {
       now.mockRestore();
     }
   });
+
+  it("does not believe a quiet page while the window around it is stuck", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+    let lastEdit = performance.now();
+    let answer: boolean | undefined;
+    let slow = 300;
+    const reach = vi.fn(() => new Promise<void>(resolve => { setTimeout(resolve, slow); slow = 5; }));
+    const waiting = settleNativeInput(() => lastEdit, closeSettleMs, reach).then(result => { answer = result; });
+    await vi.advanceTimersByTimeAsync(220 + 300);
+    expect(answer).toBeUndefined();
+    lastEdit = performance.now();
+    await vi.advanceTimersByTimeAsync(220);
+    expect(answer).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(5);
+    await waiting;
+    expect(answer).toBe(true);
+    expect(reach).toHaveBeenCalledTimes(2);
+  });
+
+  it("still answers when the window cannot be reached", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+    const waiting = settleNativeInput(() => -Infinity, closeSettleMs, () => new Promise(() => undefined));
+    await vi.advanceTimersByTimeAsync(closeSettleMs);
+    await expect(waiting).resolves.toBe(true);
+  });
 });

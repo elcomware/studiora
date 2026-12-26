@@ -11,17 +11,31 @@ export const closeSettleMs = 10_000;
 const lookMs = 40;
 const heldUpMs = 40;
 
-export async function settleNativeInput(lastEdit: () => number, maxMs = maxSettleMs): Promise<boolean> {
+// The window around the page hands over the keystrokes one by one, and it can
+// be held up while the page is not. Pass reachWindow, a cheap call to the
+// window, to believe a quiet page only once the window answers promptly.
+export async function settleNativeInput(
+  lastEdit: () => number, maxMs = maxSettleMs, reachWindow?: () => Promise<unknown>,
+): Promise<boolean> {
   const start = performance.now();
   const deadline = start + maxMs;
   let steadySince = start;
+  let answeredFor: number | null = null;
   for (;;) {
     const now = performance.now();
-    const quietAt = Math.max(steadySince, lastEdit()) + nativeInputQuietMs;
-    if (now >= quietAt && quietAt <= deadline) return true;
+    const edited = Math.max(steadySince, lastEdit());
+    const quietAt = edited + nativeInputQuietMs;
+    const quiet = now >= quietAt && quietAt <= deadline;
+    if (quiet && (!reachWindow || answeredFor === edited)) return true;
     if (now >= deadline) return Math.max(start, lastEdit()) + nativeInputQuietMs <= deadline;
-    const wait = Math.min(quietAt - now, deadline - now, lookMs);
-    await new Promise<void>(resolve => setTimeout(resolve, wait));
+    const wait = quiet ? 0 : Math.min(quietAt - now, deadline - now, lookMs);
+    if (quiet && reachWindow) {
+      const giveUp = new Promise<void>(resolve => setTimeout(resolve, deadline - now));
+      await Promise.race([reachWindow().catch(() => undefined), giveUp]);
+      answeredFor = edited;
+    } else {
+      await new Promise<void>(resolve => setTimeout(resolve, wait));
+    }
     if (performance.now() - now - wait > heldUpMs) steadySince = performance.now();
   }
 }
