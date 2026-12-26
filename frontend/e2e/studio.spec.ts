@@ -1342,7 +1342,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(canvas.locator("html")).toHaveAttribute("lang", "fr");
   const alternate = canvas.getByRole("navigation", { name: "Language versions" });
   await expect(alternate.getByRole("link", { name: "Français" })).toHaveAttribute("aria-current", "page");
-  await expect(alternate.getByRole("link", { name: "en", exact: true })).toBeVisible();
+  await expect(alternate.getByRole("link", { name: "English", exact: true })).toBeVisible();
   await tool.getByLabel("Status").selectOption("publish");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await closeTool();

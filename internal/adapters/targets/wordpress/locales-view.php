@@ -47,6 +47,7 @@ add_shortcode( 'studiora_language_switcher', function ( $attributes ): string {
 	if ( ! is_string( $label ) || $label === '' ) {
 		$label = __( 'Language versions', wp_get_theme()->get( 'TextDomain' ) );
 	}
+	$codes = 'code' === ( $attributes['names'] ?? '' );
 	$items = array();
 	foreach ( $languages as $language ) {
 		$url = esc_url( (string) ( $language['url'] ?? '' ) );
@@ -55,12 +56,17 @@ add_shortcode( 'studiora_language_switcher', function ( $attributes ): string {
 			continue;
 		}
 		$tag = str_replace( '_', '-', (string) ( $language['locale'] ?? $language['slug'] ?? '' ) );
+		// Polylang's own code: its locale can name a country the address does not.
+		$code = strtoupper( (string) ( $language['slug'] ?? $tag ) );
 		$items[] = '<li><a href="' . $url . '" lang="' . esc_attr( $tag ) . '"'
 			. ( ! empty( $language['current_lang'] ) ? ' aria-current="page"' : '' )
-			. '><bdi>' . esc_html( $name ) . '</bdi></a></li>';
+			// A code stays readable to those who hear the page: its name is the link's.
+			. ( $codes && $code !== '' ? ' aria-label="' . esc_attr( $name ) . '"' : '' )
+			. '><bdi>' . esc_html( $codes && $code !== '' ? $code : $name ) . '</bdi></a></li>';
 	}
 	if ( count( $items ) < 2 ) {
 		return '';
 	}
-	return '<nav class="studiora-language-switcher" aria-label="' . esc_attr( $label ) . '"><ul>' . implode( '', $items ) . '</ul></nav>';
+	$classes = array( 'studiora-language-switcher', $codes ? 'is-codes' : '', sanitize_html_class( $attributes['class'] ?? '' ) );
+	return '<nav class="' . esc_attr( implode( ' ', array_filter( $classes ) ) ) . '" aria-label="' . esc_attr( $label ) . '"><ul>' . implode( '', $items ) . '</ul></nav>';
 } );

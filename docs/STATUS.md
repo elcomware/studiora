@@ -68,6 +68,29 @@ are indications:
 - Not run: the Docker engine with Drupal, a person's own Windows computer, and
   the native window.
 
+## Menus in the WordPress preview (26 December 2026)
+
+- Mega panels have a heading area, small group titles, ruled links with
+  indented icons and a tinted captioned picture, the same in the static
+  export. A panel as wide as the page starts and ends where the header's
+  content does.
+- On phones every exported WordPress menu now has page margins, full-width
+  rows and rules; WordPress itself leaves the links loose at the screen's
+  edge. Mega panels fold there, one open at a time, with a small script that
+  is part of the theme. No plugin is needed. Without the script everything is
+  open.
+- The language switcher keeps its text style in WordPress, names the main
+  language ("English", not "en") and can show codes instead.
+- The live preview no longer shows WordPress's own toolbar over the site. An
+  exported theme is not concerned.
+- Looked at in Chromium at 1366 and 390 px in real live previews of five
+  Mega-menu sites outside this repository, one of them also in French and
+  Arabic, and of the Business and Restaurant starters. 159 pages opened at
+  both widths without a missing picture, a script error or sideways scrolling.
+  The Tab key stays in the open phone menu and Escape closes it.
+- `tests/fidelity` lost its only accepted difference, WordPress's toolbar.
+- Not tried: a screen reader, Safari, Firefox and a real phone.
+
 ## One page in several languages (25 December 2026)
 
 A page can hold its words in a second language, so its design exists once
