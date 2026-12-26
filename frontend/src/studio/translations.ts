@@ -12,9 +12,11 @@ export type Word = { path: string; field: string; original: string; state: WordS
 
 export const onPageLanguages = (doc: Doc): ContentLocale[] => (doc.site?.locales ?? []).filter((locale) => locale.onPage);
 
-/** The free Studiora holds two languages on each page. Opening, saving and
- * exporting never ask: a project with more languages stays whole. */
-export const canAddLanguage = (doc: Doc): boolean => onPageLanguages(doc).length < 1;
+/** The free Studiora holds two languages on each page, and an add-on can allow
+ * more. Opening, saving and exporting never ask: a project with more
+ * languages stays whole. */
+export const canAddLanguage = (doc: Doc, permissions: readonly string[] = []): boolean =>
+  onPageLanguages(doc).length < 1 || permissions.includes("languages");
 
 /** The separate page that holds a page's version in a language, if any. */
 export const separateVersion = (doc: Doc, page: Page, tag: string): Page | undefined =>

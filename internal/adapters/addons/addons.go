@@ -63,6 +63,8 @@ type pack struct {
 	code []byte
 	// files is the checked pack, kept only when it brings starters.
 	files fs.FS
+	// panel holds the checked files of the pack's screen, if it has one.
+	panel map[string][]byte
 
 	once    sync.Once
 	runtime wazero.Runtime
@@ -174,6 +176,7 @@ func (s *Set) read() {
 			if slices.Contains(m.Hooks, addon.HookStarters) {
 				p.files = archive
 			}
+			p.panel = panelFiles(m, contents)
 			newest[m.ID] = p
 		}
 	}

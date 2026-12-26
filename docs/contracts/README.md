@@ -780,6 +780,21 @@ laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
 starters, which they cannot replace. A project made from one is an ordinary
 project: it opens and exports without the add-on.
 
+The hook `panel` adds a screen to the Studio and needs no `addon.wasm`. The pack
+holds `ui.js`, a JavaScript module, and `ui.css` if it wants one, served from
+memory at `/add-on/<id>/<version>/`. The manifest's `place` says where the
+Studio offers it; `languages`, beside the language bar, is the only place so
+far, and an unknown place is not shown. The module's default export receives a
+host object with `contract`, `React`, `Icon`, `WordEditor`,
+`saveFile(title, name, text)` and `words` (reading and writing translations), and returns a React component. That component
+receives `doc`, `page`, `language`, `locale`, `edit(change)` and
+`open(page, language, word)`. It imports nothing from the app
+(`frontend/src/studio/AddOnPanel.tsx`). A screen that fails is closed off and
+the Studio goes on.
+
+`permissions` in the manifest lifts a limit of the editor. `languages` lets a
+page hold more than two. It is asked only when a language is added.
+
 The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `/v1/activate` (`key`, `computer`), `/v1/refresh` and `/v1/deactivate` (also
 `install`), `/v1/packs` and `/v1/packs/<file>` (`licence`). The first two

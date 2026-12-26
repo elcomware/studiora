@@ -9,6 +9,8 @@
 .language-todo { display: flex; align-items: center; gap: 5px; color: #57534e; }
 .studio .language-next { display: flex; align-items: center; gap: 5px; min-block-size: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--accent); font: inherit; font-weight: 600; }
 .studio .language-next:hover { background: var(--hover); }
+.language-visible + .language-panel { margin-inline-start: 0; }
+.language-panel { margin-inline-start: auto; }
 .language-visible { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; color: #57534e; cursor: pointer; }
 .language-visible > input { appearance: none; position: relative; flex: none; inline-size: 28px; block-size: 16px; margin: 0; border-radius: 8px; background: #a8a29e; cursor: pointer; transition: background .12s; }
 .language-visible > input::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 12px; block-size: 12px; border-radius: 50%; background: #fff; transition: inset-inline-start .12s; }

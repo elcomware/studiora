@@ -8,6 +8,8 @@ export {
 } from "./models.js";
 
 export type {
+    AddOnExtras,
+    AddOnPanel,
     CanvasFrame,
     Capability,
     LivePreparation,

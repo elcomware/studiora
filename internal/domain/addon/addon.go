@@ -30,6 +30,14 @@ const HookBundles = "bundles"
 // the only hook that needs no code.
 const HookStarters = "starters"
 
+// HookPanel adds a screen to the Studio: PanelFile, a JavaScript module, and
+// PanelStyle if it has one. It needs no other code.
+const HookPanel = "panel"
+
+// PermissionLanguages lets a page hold more than two languages. It is asked
+// only when a language is added, never to open, save or export a project.
+const PermissionLanguages = "languages"
+
 // AllProducts in a licence covers every pack.
 const AllProducts = "pro"
 
@@ -39,6 +47,8 @@ const (
 	CodeFile      = "addon.wasm"
 	ListFile      = "files.json"
 	SignatureFile = "files.sig"
+	PanelFile     = "ui.js"
+	PanelStyle    = "ui.css"
 )
 
 // What a signature is for is part of what is signed, so that one made for a
@@ -85,6 +95,9 @@ type Manifest struct {
 	Hooks    []string          `json:"hooks"`
 	Targets  []string          `json:"targets"`
 	Kinds    []project.Kind    `json:"kinds"`
+	// Place is where the Studio offers the panel, such as "languages".
+	Place       string   `json:"place,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
 }
 
 // Validate reports whether this version of the app can use the pack.
