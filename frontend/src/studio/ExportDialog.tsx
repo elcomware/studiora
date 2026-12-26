@@ -1,5 +1,5 @@
 import { ExportIssueReport } from "./ExportIssueReport";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Desktop, errorMessage, type ExportResult, type Issue, type TargetChoice } from "../api";
 import { askText } from "../dialogs";
 import { shell } from "../shell";
@@ -7,15 +7,23 @@ import { useText } from "../i18n/InterfaceLanguage";
 import { CapabilityMatrix } from "./CapabilityMatrix";
 import type { Doc } from "./doc";
 import { ToolDialog } from "./ToolDialog";
+import { exportFrench } from "./exportFrench";
+import { exportArrivals, exportScope } from "./exportTargets";
+import { Icon } from "./icons";
+import "./export.css";
 
 // "Export as…": every target is listed. Planned ones and ones that cannot
 // take this project say why; for the rest the compatibility report is
 // shown before anything is written. It saves a zip or a folder (atlas
 // screen 26) into the project's exports folder or a folder you choose,
-// and never over anything that is already there.
+// and never over anything that is already there. The destinations stand on
+// one side; the other says what arrives there, what stays behind and what is
+// left to do.
 
-export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirty: boolean; doc?: Doc | null; onJump?: (path: string) => void; onClose: () => void }) {
-  const { text, number } = useText();
+const marks: Record<string, string> = { wordpress: "W", html: "</>", woocommerce: "Wc", drupal: "D", joomla: "J" };
+
+export function ExportDialog(props: { dir: string; targets: TargetChoice[]; kind?: string; dirty: boolean; doc?: Doc | null; onJump?: (path: string) => void; onClose: () => void }) {
+  const { text, number, locale } = useText();
   const firstUsable = props.targets.find((t) => t.home && t.usable) ?? props.targets.find((t) => t.usable);
   const [target, setTarget] = useState(firstUsable?.id ?? "");
   const [issues, setIssues] = useState<Issue[] | null>(null);
@@ -26,6 +34,11 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
   const [dest, setDest] = useState("");
   const [browser, setBrowser] = useState(true);
   const [copied, setCopied] = useState(false);
+  const chosen = props.targets.find((choice) => choice.id === target);
+  const about = (choice: TargetChoice) => props.kind === "plugin" ? text("export.aboutPlugin") :
+    props.kind === "theme" && choice.id === "wordpress" ? text("export.aboutTheme") :
+    locale === "fr" && exportFrench[choice.description] || choice.description;
+  const detail = useRef<HTMLElement>(null);
   const blocked = issues?.some((issue) => issue.blocking) ?? false;
 
   useEffect(() => { void shell().then((current) => setBrowser(current.browser), () => {}); }, []);
@@ -53,6 +66,7 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
       setError(errorMessage(e));
     } finally {
       setBusy(false);
+      detail.current?.closest(".studio-tool-body")?.scrollTo({ top: 0 });
     }
   }
 
@@ -82,88 +96,96 @@ export function ExportDialog(props: { dir: string; targets: TargetChoice[]; dirt
     }
   }
 
+  const saveAs = <div className="export-how">
+    <fieldset aria-label={text("export.format")}>
+      <label>
+        <input type="radio" name="export-as" checked={!folder} onChange={() => setFolder(false)} /> {text("export.zip")}
+      </label>
+      <label>
+        <input type="radio" name="export-as" checked={folder} onChange={() => setFolder(true)} /> {text("export.folder")}
+      </label>
+    </fieldset>
+    <span className="export-where" title={dest || undefined}>
+      <small>{text("export.into")}</small>{" "}
+      {dest ? <code>{dest}</code> : <span>{text("export.defaultFolder")}</span>}
+    </span>
+    <button type="button" className="link" onClick={choose}>{text("wizard.chooseFolder")}</button>
+    {dest && <button type="button" className="link" onClick={() => setDest("")}>{text("export.useDefault")}</button>}
+  </div>;
+
   return (
-    <ToolDialog title={text("export.title")} icon="export" onClose={props.onClose} actions={<>
+    <ToolDialog title={text("export.title")} hint={text("export.hint")} icon="export" size="gallery" stable className="export-dialog"
+      onClose={props.onClose} status={saveAs} actions={<>
       <button type="button" onClick={props.onClose}>{text(result ? "common.done" : "common.cancel")}</button>
       <button className="primary" disabled={!target || busy || issues === null || blocked} onClick={run}>
       {text(busy ? "export.working" : "export.go")}
     </button>
   </>}>
-      {props.dirty && <p className="banner warn small">{text("export.waitSave")}</p>}
-      <fieldset className="choices export-targets" aria-label={text("export.title")}>
+      <fieldset className="export-targets">
+        <legend>{text("export.where")}</legend>
         {props.targets.map((t) => (
-          <label key={t.id} className={t.usable ? "choice" : "choice disabled"}>
+          <label key={t.id} data-usable={t.usable || undefined}>
             <input type="radio" name="target" checked={target === t.id} disabled={!t.usable} onChange={() => setTarget(t.id)} />
-            <span className="grow">
+            <span className="export-mark" aria-hidden="true">{marks[t.id] ?? t.name.slice(0, 1)}</span>
+            <span>
               <strong>{t.name}</strong>
-              {t.home && <small className="badge">{text("export.home")}</small>}
-              <small className="muted export-target-about">{t.usable ? t.description : t.reason}</small>
+              <small>{exportScope(t, props.kind, text)}</small>
+              {t.home && <small className="export-home">{text("project.homeCMS")}</small>}
             </span>
           </label>
         ))}
       </fieldset>
 
-      {props.doc && <CapabilityMatrix doc={props.doc} targets={props.targets} />}
-
-      <fieldset className="export-how">
-        <legend>{text("export.format")}</legend>
-        <label>
-          <input type="radio" name="export-as" checked={!folder} onChange={() => setFolder(false)} /> {text("export.zip")}
-        </label>
-        <label>
-          <input type="radio" name="export-as" checked={folder} onChange={() => setFolder(true)} /> {text("export.folder")}
-        </label>
-        <div className="export-where">
-          <span className="grow">
-            <small className="muted">{text("export.into")}</small>{" "}
-            {dest ? <code>{dest}</code> : <span>{text("export.defaultFolder")}</span>}
-          </span>
-          <button type="button" onClick={choose}>
-            {text("wizard.chooseFolder")}
-          </button>
-          {dest && (
-            <button type="button" onClick={() => setDest("")}>
-              {text("export.useDefault")}
-            </button>
-          )}
-        </div>
-      </fieldset>
-
-      {issues && <ExportIssueReport doc={props.doc} target={props.targets.find((choice) => choice.id === target)}
-        issues={issues} onJump={props.onJump} />}
-      {result && (
-        <div className="banner ok">
-          {text("export.saved")}
+      <section className="export-detail" ref={detail} aria-label={chosen?.name}>
+        {props.dirty && <p className="banner warn">{text("export.waitSave")}</p>}
+        {error && <p className="banner error" role="alert">{error}</p>}
+        {result && <section className="export-ready" aria-label={text("export.ready")}>
+          <h3><Icon name="tick" size={18} />{text("export.ready")}</h3>
           <ul>
-            {result.artifacts?.map((a) => (
-              <li key={a.path}>
-                <code>{a.path}</code> ({text("export.kb", { size: number.format(Math.ceil(a.bytes / 1024)) })})
-              </li>
-            ))}
+            {result.artifacts?.map((a) => {
+              const cut = Math.max(a.path.lastIndexOf("/"), a.path.lastIndexOf("\\")) + 1;
+              return <li key={a.path}>
+                <strong>{text(a.kind === "theme" ? "export.fileTheme" : a.kind === "content" ? "export.fileContent" :
+                  a.kind === "site" ? "export.fileSite" : "export.filePlugin")}</strong>
+                <code title={a.path}><span>{a.path.slice(0, cut)}</span><b>{a.path.slice(cut)}</b></code>
+                <small>{text("export.kb", { size: number.format(Math.ceil(a.bytes / 1024)) })}</small>
+              </li>;
+            })}
           </ul>
-          {result.folder && <div className="export-layout">
+          {result.folder && <div className="export-folder">
             <code>{result.folder}</code>
             <button type="button" onClick={() => void openFolder()}>
               {text(browser ? "export.copyFolder" : "export.openFolder")}
             </button>
             {copied && <span role="status">{text("export.copiedFolder")}</span>}
           </div>}
-          <details>
-            <summary>{text("export.next")}</summary>
+          <h4>{text("export.next")}</h4>
+          <ol>
+            {[...new Set(result.artifacts?.map((artifact) => artifact.kind))].map((kind) =>
+              <li key={kind}>{text(kind === "theme" ? "export.nextTheme" : kind === "content" ? "export.nextContent" :
+                kind === "site" ? "export.nextSite" : "export.nextPlugin")}</li>
+            )}
+          </ol>
+        </section>}
+        {chosen && <>
+          <header>
+            <h3>{chosen.name}</h3>
+            <p>{about(chosen)}</p>
+          </header>
+          {props.doc && <section className="export-arrives">
+            <h4>{chosen.id === "html" ? text("export.arrivesFiles") : text("export.arrives", { cms: chosen.name })}</h4>
             <ul>
-              {[...new Set(result.artifacts?.map((artifact) => artifact.kind))].map((kind) =>
-                <li key={kind}>{text(kind === "theme" ? "export.nextTheme" : kind === "content" ? "export.nextContent" :
-                  kind === "site" ? "export.nextSite" : "export.nextPlugin")}</li>
-              )}
+              {exportArrivals(chosen, props.kind, props.doc).map(({ part, state, addon, note }) => <li key={part} data-state={state}>
+                <span>{text(part)}{note && <small>{text(note, { cms: chosen.name })}</small>}</span>
+                <b>{state === "addon" ? text("export.stateAddon", { name: addon ?? "" }) : text(state === "in" ? "export.stateIn" :
+                  state === "out" ? "export.stateOut" : state === "live" ? "export.stateLive" : "export.stateNoLive")}</b>
+              </li>)}
             </ul>
-          </details>
-        </div>
-      )}
-      {error && (
-        <p className="banner error" role="alert">
-          {error}
-        </p>
-      )}
+          </section>}
+        </>}
+        {issues && <ExportIssueReport doc={props.doc} target={chosen} issues={issues} onJump={props.onJump} />}
+        {props.doc && <CapabilityMatrix doc={props.doc} targets={props.targets} />}
+      </section>
     </ToolDialog>
   );
 }

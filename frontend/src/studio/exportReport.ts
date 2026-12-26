@@ -25,6 +25,7 @@ function issueFeature(location: Location): string {
 export function buildExportReport(doc: Doc | null | undefined, capabilities: readonly CapabilityEntry[], issues: readonly ReportIssue[]) {
   const byFeature = new Map(capabilities.map((capability) => [capability.feature, capability]));
   const setup = new Map<string, ReportEntry>();
+  const differs = new Map<string, ReportEntry>();
   const omitted = new Map<string, ReportEntry>();
   const affected = new Set<string>();
   let omittedOwner = false;
@@ -32,10 +33,12 @@ export function buildExportReport(doc: Doc | null | undefined, capabilities: rea
     const location = locationOf(doc, issue.path);
     const feature = issueFeature(location);
     affected.add(feature);
-    const isOmitted = !issue.blocking && (issue.disposition === "omitted" || !!issue.code ||
+    // What arrives in another shape is neither missing nor a task.
+    const isDifferent = !issue.blocking && issue.disposition === "fallback";
+    const isOmitted = !issue.blocking && !isDifferent && (issue.disposition === "omitted" ||
       byFeature.get(feature)?.support === "none");
     if (isOmitted && location.owner && !location.node && !location.path.includes("/")) omittedOwner = true;
-    const bucket = isOmitted ? omitted : setup;
+    const bucket = isDifferent ? differs : isOmitted ? omitted : setup;
     const key = issue.code || issue.message;
     const entry = bucket.get(key) ?? { issue, count: 0, locations: [] };
     if (!entry.locations.some((item) => item.path === location.path)) {
@@ -51,5 +54,5 @@ export function buildExportReport(doc: Doc | null | undefined, capabilities: rea
     ![...affected].some((feature) => feature === cap.feature || feature.startsWith(cap.feature + ".")))
     .map((cap) => cap.feature);
   const orderedSetup = [...setup.values()].sort((a, b) => Number(!!b.issue.blocking) - Number(!!a.issue.blocking));
-  return { setup: orderedSetup, omitted: [...omitted.values()], works };
+  return { setup: orderedSetup, differs: [...differs.values()], omitted: [...omitted.values()], works };
 }

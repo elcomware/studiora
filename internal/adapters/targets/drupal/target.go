@@ -45,7 +45,7 @@ func (t Target) Compatibility(src ports.Source) []design.Issue {
 		issues = append(issues, design.Issue{Path: "site.seo.baseUrl", Disposition: "fallback", Message: addressNote})
 	}
 
-	// The export report lists an issue with a code under what is left out.
+	// "omitted" is listed under what is left out, "fallback" under what arrives differently.
 	add := func(at, code, disposition, message string) {
 		issues = append(issues, design.Issue{Path: at, Code: code, Disposition: disposition, Message: message})
 	}

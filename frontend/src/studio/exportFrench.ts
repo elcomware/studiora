@@ -1,0 +1,36 @@
+// French for each destination and the report lines most sites meet. The exporters write their
+// notes in English; exportFrench.test.ts keeps each key equal to its source.
+export const exportFrench: Record<string, string> = {
+  "Install the theme, then import your pages. They stay editable in the WordPress editor.":
+    "Installez le thème, puis importez vos pages. Elles restent modifiables dans l’éditeur WordPress.",
+  "A finished website in plain HTML and CSS. Upload it to any web hosting; it needs no CMS.":
+    "Un site terminé en HTML et CSS. Déposez-le sur n’importe quel hébergement web, sans CMS.",
+  "The WordPress export plus shop, product, cart and checkout layouts. Products, orders and shop settings stay in WooCommerce.":
+    "L’export WordPress avec, en plus, les modèles de boutique, de produit, de panier et de paiement. Les produits, les commandes et les réglages restent dans WooCommerce.",
+  "For Drupal 11 and 12: a theme, and a module that brings in the pages, menus and pictures, ready to edit in Drupal.":
+    "Pour Drupal 11 et 12 : un thème et un module qui apporte les pages, les menus et les images, modifiables ensuite dans Drupal.",
+  "Visitors see the language set on the live site. Set the language in WordPress Settings → General → Site Language.":
+    "Les visiteurs voient la langue du site en ligne. Choisissez-la dans WordPress : Réglages → Général → Langue du site.",
+  "The live site's language sets the text direction. Choose a language with the intended direction in WordPress Settings → General.":
+    "La langue du site en ligne détermine le sens du texte. Choisissez une langue adaptée dans WordPress : Réglages → Général.",
+  "The adaptive card grid is an editable WordPress Grid Group. Older WordPress versions may leave empty tracks instead of expanding the remaining cards.":
+    "La grille de cartes devient un groupe Grille modifiable dans WordPress. Les versions plus anciennes peuvent laisser des espaces vides au lieu d’élargir les dernières cartes.",
+  "Details become editable core blocks inside native list items. In WordPress, the normal inserter cannot add another detail Group to those items; add new rich items in Studiora.":
+    "Les détails sont modifiables dans les blocs de liste importés. Pour ajouter un nouvel élément enrichi, utilisez Studiora.",
+  "Install WooCommerce and configure its shop, cart and checkout pages. Products, orders and store settings are not exported.":
+    "Installez WooCommerce et configurez ses pages de boutique, de panier et de paiement. Les produits, les commandes et les réglages ne sont pas exportés.",
+  "Put the theme's folder in Drupal's themes folder and the other one in its modules folder. Then switch on the module under Extend: it brings in the pages, menus and files, and uses the theme.":
+    "Placez le dossier du thème dans le dossier themes de Drupal et l’autre dans son dossier modules. Activez ensuite le module dans Extension : il importe les pages, les menus et les fichiers, et utilise le thème.",
+  "Put the folder in Drupal's themes folder and choose the theme under Appearance. Drupal's own pages and main menu appear in it.":
+    "Placez le dossier dans le dossier themes de Drupal et choisissez le thème dans Apparence. Les pages et le menu principal de Drupal s’y affichent.",
+  "Drupal uses the address it is installed at. A list of pages for search engines (sitemap) needs a module such as Simple XML Sitemap.":
+    "Drupal utilise l’adresse où il est installé. Une liste de pages pour les moteurs de recherche (sitemap) demande un module comme Simple XML Sitemap.",
+  "Drupal's own contact form sends the messages to the site's email address. Set that address in Drupal under Configuration, Basic site settings. Drupal 12 needs the Contact module from drupal.org for it.":
+    "Le formulaire de contact de Drupal envoie les messages à l’adresse e-mail du site. Réglez-la dans Drupal : Configuration, Paramètres de base du site. Drupal 12 demande pour cela le module Contact de drupal.org.",
+  "The list holds the pages that were published at the time of the export. Change it in Drupal by hand, or export again.":
+    "La liste contient les pages publiées au moment de l’export. Modifiez-la dans Drupal ou exportez à nouveau.",
+  "A theme holds no pages. Export a website project to bring its pages into Drupal.":
+    "Un thème ne contient pas de pages. Exportez un projet de site web pour importer ses pages dans Drupal.",
+  "A theme holds no menus. The first menu of the design shows Drupal's main menu.":
+    "Un thème ne contient pas de menus. Le premier menu du site affiche le menu principal de Drupal.",
+};
