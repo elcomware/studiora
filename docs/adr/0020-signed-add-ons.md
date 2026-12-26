@@ -1,0 +1,28 @@
+# 0020: Add-ons are signed packs whose code runs as WebAssembly
+
+**Context.** Some features are made and released apart from the app. Go code
+cannot be added to a built program in a way that works on every system, and
+the app must stay complete without any add-on.
+
+**Decision.** An add-on is one file in the user's add-ons folder. The app
+reads it whole into memory, checks an Ed25519 signature and the hash of every
+file, and only then uses it. Its code is WebAssembly, run by wazero: the same
+file works on every system, and it has no files, network, clock or
+environment. A signed licence file names the products, the computers and the
+day up to which releases are covered. Today's date is never asked, so what is
+covered once stays covered.
+
+The studio service asks add-ons after a target has compiled. Wrapping the
+targets instead would hide their optional interfaces.
+
+**Consequences.**
+
+- A pack that is missing, not covered, broken or too slow leaves the app as it
+  is without it. An export then says what it left out.
+- This build trusts no key yet, so it loads no add-on. Private keys are never
+  in a repository. Builds with the tag `addontestkeys` take test keys from the
+  environment; releases never use that tag.
+- The code is prepared in memory at each start, in the background. Keeping the
+  prepared code on disk would be faster, but it would run without a check.
+- `STUDIORA_ADDONS_DIR` and `STUDIORA_LICENCE_FILE` choose other places, for
+  servers.

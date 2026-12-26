@@ -10,13 +10,13 @@
     <Installer
         Path="studiora"
         Arguments=""
-        InstallLocation="C:\Program Files\Elcomware Inc.\My Product">
+        InstallLocation="C:\Program Files\Elcomware\My Product">
     </Installer>
     <PackageInformation
         PackageName="My Product"
         PackageDisplayName="My Product"
-        PublisherName="CN=Elcomware Inc."
-        PublisherDisplayName="Elcomware Inc."
+        PublisherName="CN=Elcomware"
+        PublisherDisplayName="Elcomware"
         Version="0.1.1.0"
         PackageDescription="A studiora application">
         <Capabilities>
@@ -42,7 +42,7 @@
         <Properties>
             <Framework>false</Framework>
             <DisplayName>My Product</DisplayName>
-            <PublisherDisplayName>Elcomware Inc.</PublisherDisplayName>
+            <PublisherDisplayName>Elcomware</PublisherDisplayName>
             <Description>A studiora application</Description>
             <Logo>Assets\AppIcon.png</Logo>
         </Properties>

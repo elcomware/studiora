@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"studiora/internal/adapters/addons"
 	"studiora/internal/adapters/archive"
 	"studiora/internal/adapters/fsstore"
 	"studiora/internal/adapters/pluginfs"
@@ -81,6 +83,7 @@ type Services struct {
 	Runtimes []interface{ StopAll(context.Context) error }
 	// CompanionDir is the extracted companion plugin (WordPress target).
 	CompanionDir string
+	AddOns       *addons.Set
 }
 
 // Build wires everything except the GUI implementations of windows/dialogs.
@@ -124,7 +127,10 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 
 	store := &fsstore.Store{}
 	clock := systemClock{}
-	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock,
+	packs := &addons.Set{Dir: envOr("STUDIORA_ADDONS_DIR", filepath.Join(p.Config, "addons")),
+		Licence:  envOr("STUDIORA_LICENCE_FILE", filepath.Join(p.Config, "licence.json")),
+		Computer: filepath.Join(p.Config, "computer"), Keys: trustedKeys()}
+	studioSvc := &studio.Service{Store: store, Designs: store, Targets: targets, Archiver: archive.Zip{}, Clock: clock, AddOns: packs,
 		Library: filepath.Join(p.Config, "library")}
 	projectSvc := &projects.Service{
 		Store:    store,
@@ -147,7 +153,26 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 			Storage: &writercheckpoint.Store{Dir: filepath.Join(p.Config, "writer-recovery")}},
 		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime, drupalRuntime},
 		CompanionDir: companionDir,
+		AddOns:       packs,
 	}, nil
+}
+
+func envOr(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return value
+	}
+	return fallback
+}
+
+// PrepareAddOns readies the add-ons' code in the background, so that the
+// first export does not wait for it, and logs the ones left out.
+func (s *Services) PrepareAddOns() {
+	go func() {
+		s.AddOns.Load(context.Background())
+		for _, problem := range s.AddOns.Problems() {
+			log.Printf("add-on %s is not used: %v", problem.File, problem.Err)
+		}
+	}()
 }
 
 // Handler serves the frontend, the canvas under /preview/ and the starter
@@ -179,5 +204,6 @@ func (s *Services) Shutdown() {
 		for _, rt := range s.Runtimes {
 			_ = rt.StopAll(ctx)
 		}
+		s.AddOns.Close(ctx)
 	})
 }

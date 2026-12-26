@@ -7,8 +7,11 @@ asked for one bar that belongs to Studiora and is the same on every system.
 **Decision.** On Linux and Windows the window has no system bar. The launcher
 shows a 36 px bar, and in Studio the project bar takes its place, so the
 workspace gains the height of the old bar. `ShellInfo.windowBar` tells the
-frontend to draw it. macOS keeps its system bar for now, and the browser shell
-has no window.
+frontend to draw it. macOS keeps its system bar for now.
+
+People who use Studiora in a web browser get the same bar, with the same parts
+in the same places. Only the window buttons and dragging are left out, because
+the browser's own window has them.
 
 The desktop still owns the window. The bar only asks for what a title bar asks:
 

@@ -142,6 +142,15 @@ type PluginTarget interface {
 	PersonalizePlugin(files map[string][]byte, name, slug string) (map[string][]byte, error)
 }
 
+// AddOns are signed packs that extend the app (ADR 0020). A pack that is
+// missing, not covered or broken never makes a call fail: the result is what
+// the app does without it, plus an issue the user can read.
+type AddOns interface {
+	// Bundles returns what add-ons add to an export, after the bundles the
+	// target compiled itself.
+	Bundles(ctx context.Context, target string, src Source, own []export.Bundle) ([]export.Bundle, []design.Issue)
+}
+
 // Targets is the registry of targets, available and planned.
 type Targets interface {
 	List() []TargetInfo
