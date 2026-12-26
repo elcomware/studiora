@@ -11,6 +11,20 @@ A **website** gives two archives; a **theme** project only the first:
 - `<name>-drupal-content-<date>.zip`: a module that brings the pages, menus
   and files into Drupal as Drupal's own content.
 
+## Live preview
+
+Choose **Drupal** under *Preview and default export* in New project. **Live
+preview** then runs the project in a real Drupal 11.5 on your computer. It
+needs Node.js 24.18 or newer, or Docker. The first start downloads Drupal (24
+MB) and takes about half a minute; later ones take a few seconds.
+
+- Saved changes show when you load a page again.
+- The site opens as visitors see it. **Drupal dashboard**, beside the preview
+  buttons, opens its administration, already signed in.
+- The design wins: changes made in the preview's Drupal to pages, menus and
+  shared areas last until the next saved change in Studiora.
+- The preview sends no mail. See [ADR 0025](adr/0025-drupal-live-preview.md).
+
 ## Install
 
 1. Extract the theme into Drupal's `themes` folder and the other one into its
@@ -21,6 +35,17 @@ A **website** gives two archives; a **theme** project only the first:
 
 It needs no other modules. It runs on every Drupal that still gets updates:
 11.4, 11.5 and 12.0.
+
+## What Drupal says about it
+
+**Appearance** shows the theme with a picture, its version, a description and
+its author. The picture is the one from Website settings, or one Studiora draws
+from the home page. Author and version come from Website settings too.
+
+**Extend** shows the module with its version, description and author. Its
+**Help** link leads to the pages, shared parts and menus. Drupal shows no
+picture for a module, and has no field for an author, so the name ends the
+description and is also in `composer.json`.
 
 ## What it becomes
 

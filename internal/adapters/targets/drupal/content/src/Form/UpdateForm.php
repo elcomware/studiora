@@ -24,7 +24,7 @@ final class UpdateForm extends FormBase {
     $form['replace'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Also replace what was changed in Drupal'),
-      '#description' => $this->t('Pages keep their earlier versions under Revisions. Menu changes are lost.'),
+      '#description' => $this->t('Pages keep their earlier versions under Revisions. Changes to the menus, the site name and the front page are lost.'),
     ];
     $form['actions'] = ['#type' => 'actions'];
     $form['actions']['submit'] = [

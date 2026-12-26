@@ -67,9 +67,8 @@ how Studiora answers it, so work from the audit.
 
 ## Beyond this handoff
 
-Joomla, a Drupal home CMS, payment setup, signed
-distributions and native Windows/macOS verification remain outside this
-handoff. Keep unbuilt controls explicit rather than activating a stub. See
+Joomla, payment setup, signed distributions and native Windows/macOS
+verification remain outside this handoff. Keep unbuilt controls explicit rather than activating a stub. See
 the [roadmap](ROADMAP.md) for the remaining milestone criteria.
 
 ## How a feature lands (the pattern that kept main green)
