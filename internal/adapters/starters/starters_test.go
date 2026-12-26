@@ -163,7 +163,11 @@ func TestStarterCardsDescribeTheirDesigns(t *testing.T) {
 		if s.Description == "" || s.Category == "" || s.Translations["fr"].Category == "" {
 			t.Errorf("%s needs a description and a category in both languages", s.ID)
 		}
-		for _, picture := range []string{s.ID, "large/" + s.ID} {
+		pictures := []string{s.ID, "large/" + s.ID}
+		if s.Pages > 1 {
+			pictures = append(pictures, "views/"+s.ID+"-1")
+		}
+		for _, picture := range pictures {
 			if _, err := os.Stat("../../../frontend/src/screens/starter-covers/" + picture + ".webp"); err != nil {
 				t.Errorf("%s has no gallery picture: %v", s.ID, err)
 			}

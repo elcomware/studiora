@@ -85,7 +85,7 @@ export default function Starters({ onStart }: { onStart: (starter: string) => vo
           </section>)}
         </div>
         <div className="desk-project-details desk-starter-details" role="region" tabIndex={-1} ref={details} aria-label={words.preview}>
-          <StarterPreview key={current.id} starter={current} heading="h2" onUse={() => onStart(current.id)} />
+          <StarterPreview starter={current} heading="h2" onUse={() => onStart(current.id)} />
         </div>
       </div>}
   </section>;

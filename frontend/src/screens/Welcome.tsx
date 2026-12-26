@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { errorMessage, type RecentEntry } from "../api";
+import { errorMessage, type RecentEntry, type StarterInfo } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
 import { StarterCover } from "./StarterCover";
@@ -12,7 +12,7 @@ const copy = {
     desk: "WEBSITE WORKSPACE", title: "Welcome to Studiora",
     intro: "Pick up a project, or begin with a complete website and make it your own.",
     starters: "Choose a starter", subtitle: "Complete websites. Every page stays editable.",
-    resume: (name: string) => `Continue ${name}`, preview: "Preview", previewHint: "The home page you start from.",
+    resume: (name: string) => `Continue ${name}`, preview: "Preview", previewHint: "Look through some of its pages.",
     allStarters: (count: string) => `See all ${count} starters`,
     bare: "Or start with less:", loadError: "Couldn’t load the starters.", opening: "Opening…",
   },
@@ -20,11 +20,19 @@ const copy = {
     desk: "ESPACE DE CRÉATION WEB", title: "Bienvenue dans Studiora",
     intro: "Reprenez un projet, ou partez d’un site complet et faites-en le vôtre.",
     starters: "Choisir un modèle", subtitle: "Des sites complets, modifiables page par page.",
-    resume: (name: string) => `Reprendre ${name}`, preview: "Aperçu", previewHint: "La page d’accueil dont vous partez.",
+    resume: (name: string) => `Reprendre ${name}`, preview: "Aperçu", previewHint: "Parcourez quelques-unes de ses pages.",
     allStarters: (count: string) => `Voir les ${count} modèles`,
     bare: "Ou partez de presque rien :", loadError: "Impossible de charger les modèles.", opening: "Ouverture…",
   },
 };
+
+/** The three starters in the banner: premium ones when there are any, whether
+ * or not they have been bought. The first of a longer list gives way to the
+ * next ones, as the first of all is already in the preview below. */
+function showcase(starters: StarterInfo[] = []) {
+  const rest = (items: StarterInfo[]) => items.length > 3 ? items.slice(1) : items;
+  return [...rest(starters.filter((item) => item.addOn)), ...rest(starters.filter((item) => !item.addOn))].slice(0, 3);
+}
 
 export default function Welcome({ onStart, onStarters, recent, onResume }: {
   onStart: (starter: string) => void;
@@ -61,8 +69,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
         {error && <p className="banner error" role="alert">{error}</p>}
       </div>
       <div className="launcher-showcase" aria-hidden="true">
-        {/* The first starter is already in the preview below. */}
-        {(starters && starters.length > 3 ? starters.slice(1, 4) : starters ?? []).map((item) => <div className="launcher-window" key={item.id}><StarterCover starter={item} /></div>)}
+        {showcase(starters).map((item) => <div className="launcher-window" key={item.id}><StarterCover starter={item} /></div>)}
       </div>
     </header>
     <div className="launcher-begin">
@@ -89,7 +96,7 @@ export default function Welcome({ onStart, onStarters, recent, onResume }: {
         <div className="desk-section-title">
           <div><h2 id="launcher-preview-title">{words.preview}</h2><p>{words.previewHint}</p></div>
         </div>
-        <StarterPreview key={starter.id} starter={starter} heading="h3" onUse={() => onStart(starter.id)} />
+        <StarterPreview starter={starter} heading="h3" onUse={() => onStart(starter.id)} />
       </section>}
     </div>
   </section>;

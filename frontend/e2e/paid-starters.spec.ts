@@ -26,8 +26,17 @@ test("paid starters show their plan, and a click to use one tells where to get i
   await page.goto("/");
   const cards = page.getByRole("region", { name: "Choose a starter" });
   await expect(cards.getByRole("button", { name: "Summit Ultimate", exact: true })).toBeVisible();
-  await cards.getByRole("button", { name: "Harbour Mini", exact: true }).click();
+  const banner = page.locator(".launcher-showcase img");
+  await expect(banner).toHaveCount(3);
+  expect(await banner.evaluateAll((all) => all.slice(0, 2).map((item) => item.getAttribute("src"))), "premium ones lead the banner")
+    .toEqual(["/starter-preview/harbour/cover.webp", "/starter-preview/summit/cover.webp"]);
   const preview = page.getByRole("region", { name: "Preview", exact: true });
+  await expect(preview, "a free starter has several pictures too").toContainText("Picture 1 of 4");
+  await preview.getByRole("button", { name: "Previous picture" }).click();
+  await expect(preview).toContainText("Picture 4 of 4");
+  await expect(preview.locator("img")).toHaveAttribute("src", /business-3/);
+  await expect.poll(() => preview.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1280);
+  await cards.getByRole("button", { name: "Harbour Mini", exact: true }).click();
   await expect(preview).toContainText("Only available with Mini or Ultimate, or on its own for $30.00 a year.");
   await preview.getByRole("button", { name: "Next picture" }).click();
   await expect(preview).toContainText("Picture 2 of 4");
@@ -53,6 +62,9 @@ test("paid starters show their plan, and a click to use one tells where to get i
   const names = await page.locator(".setup-strip-name").allInnerTexts();
   expect(names.indexOf("Summit"), "before the bare ones").toBeLessThan(names.indexOf("Basic site"));
   await page.getByRole("radio", { name: "Harbour Mini", exact: true }).check();
+  const stage = page.getByRole("region", { name: "Starter preview" });
+  await stage.getByRole("button", { name: "Next picture" }).click();
+  await expect(stage.locator(".setup-window img")).toHaveAttribute("src", "/starter-preview/harbour/view-1.webp");
   await page.getByRole("button", { name: "Create and open editor" }).click();
   await expect(card).toHaveAccessibleName("Harbour");
   await audit(page, "a new project with a starter that a plan adds");
