@@ -25,6 +25,8 @@ jobs:
         run: |
           (cd frontend && bun install --frozen-lockfile && bun run build)
           go build -o "$RUNNER_TEMP/studiora-native" .
+          # The same app, trusting test keys: only for the case with a paid tool.
+          go build -tags addontestkeys -o "$RUNNER_TEMP/studiora-native-tools" .
       - name: Start and stop real WordPress from the Wails WebKitGTK window
         env:
           STUDIORA_PLAYGROUND_ENGINE: node
@@ -47,7 +49,7 @@ jobs:
           cat >"$profile" <<PROFILE
           abi <abi/4.0>,
           include <tunables/global>
-          profile studiora-native-ci "$RUNNER_TEMP/studiora-native" flags=(unconfined) {
+          profile studiora-native-ci "$RUNNER_TEMP/studiora-native{,-tools}" flags=(unconfined) {
             userns,
           }
           PROFILE
@@ -65,9 +67,15 @@ jobs:
             export XDG_CONFIG_HOME="$root/$name/config" XDG_CACHE_HOME="$root/$name/cache"
             export STUDIORA_NATIVE_PROJECT_PARENT="$root/$name/projects"
             mkdir -p "$STUDIORA_NATIVE_PROJECT_PARENT"
-            go test -tags native_smoke -count=1 ./tests/native &&
+            app="$RUNNER_TEMP/studiora-native"
+            if [ "$name" = divider-gallery ]; then
+              app="$app-tools"
+              export STUDIORA_NATIVE_TOOLS_ENV="$root/$name/tools.env"
+            fi
+            go test -tags native_smoke -count=1 ./tests/native || exit 1
+            if [ -n "${STUDIORA_NATIVE_TOOLS_ENV:-}" ]; then . "$STUDIORA_NATIVE_TOOLS_ENV"; fi
             xvfb-run -a -s "-screen 0 1600x1000x24" dbus-run-session -- \
-              /usr/bin/python3 tests/native/close_smoke.py "$RUNNER_TEMP/studiora-native" "$root/$name.log" "$@"
+              /usr/bin/python3 tests/native/close_smoke.py "$app" "$root/$name.log" "$@"
           )
           failed=0
           for name in writer close window-button typed pointer failed-close section-library divider-gallery grid-picker nested-list signal-recovery expanded-shutdown expanded-hard-stop queued-native-keys; do
