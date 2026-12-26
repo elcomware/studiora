@@ -21,7 +21,7 @@ export function tokenUses(doc: Doc, list: TokenList, slug: string): number {
     for (const style of doc.listStyles ?? []) for (const level of style.levels)
       n += Number(level.bullets?.color === slug) + Number(level.numbers?.color === slug);
   }
-  if (list === "fonts") n += [b.font, b.headingFont].filter((v) => v === slug).length;
+  if (list === "fonts") n += [b.font, b.headingFont, ...(doc.site?.locales ?? []).map((locale) => locale.font)].filter((v) => v === slug).length;
   const word = { colors: "color", fonts: "font", fontSizes: "size", spacing: "" }[list];
   const keys = tokenProps[list];
   const count = (props: Record<string, string | undefined> | null | undefined) => {

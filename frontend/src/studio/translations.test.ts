@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canAddLanguage, describeLanguage, keepWord, languagesOn, nodeFields, pageWords, readWord, writeWord } from "./translations";
+import { canAddLanguage, describeLanguage, keepWord, languageFont, languagesOn, nodeFields, pageWords, readWord, writeWord } from "./translations";
 import { readCopy, writeCopy } from "./canvasCopy";
 import { canvasPayload } from "./canvasDraft";
 import { duplicatePage, missingLanguages } from "./pageCopies";
 import { getNode, setProp, type Doc } from "./doc";
 
+import { tokenUses } from "./tokenUses";
 const doc = {
   schema: 28, revision: 1, meta: { name: "Harbour", version: "1", description: "By the sea", author: "" }, tokens: {},
   site: { language: "en", locales: [{ tag: "fr", label: "Français", onPage: true }, { tag: "de", label: "Deutsch" }] },
@@ -100,4 +101,14 @@ describe("one page in several languages", () => {
     expect(describeLanguage("ar").direction).toBe("rtl");
     expect(describeLanguage("not a tag").label).toBe("");
   });
+});
+
+it("a language's font goes with its heading spacing", () => {
+  const arabic = { tag: "ar", label: "العربية", onPage: true };
+  const own = languageFont(arabic, "arabic", "1.25");
+  expect(own).toEqual({ ...arabic, font: "arabic", headingLineHeight: "1.25" });
+  expect(languageFont(own, "other").headingLineHeight).toBe("1.25");
+  expect(languageFont(own, "arabic", "")).toEqual({ ...arabic, font: "arabic" });
+  expect(languageFont(own)).toEqual(arabic);
+  expect(tokenUses({ tokens: { base: {} }, site: { locales: [own] } } as unknown as Doc, "fonts", "arabic")).toBe(1);
 });

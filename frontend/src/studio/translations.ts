@@ -161,6 +161,11 @@ export function pageWords(doc: Doc, page: Page, tag: string): Word[] {
   return out;
 }
 
+/** Gives a language a font of its own, or the site's fonts again. */
+export function languageFont({ font: _, headingLineHeight: __, ...locale }: ContentLocale, font = "", headings = __ ?? ""): ContentLocale {
+  return font ? { ...locale, font, ...(headings && { headingLineHeight: headings }) } : locale;
+}
+
 /** A language's own name for itself, and the way it reads. */
 export function describeLanguage(tag: string): { label: string; direction: "ltr" | "rtl" } {
   let label = "";

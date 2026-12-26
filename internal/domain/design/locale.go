@@ -2,6 +2,8 @@ package design
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -16,7 +18,30 @@ type ContentLocale struct {
 	OnPage bool `json:"onPage,omitempty"`
 	// Hidden is a language still being prepared: exports leave it out.
 	Hidden bool `json:"hidden,omitempty"`
+	// Font is the tokens.fonts slug that every text in this language uses, for
+	// letters the site's own fonts lack. HeadingLineHeight goes with it, for
+	// letters that need more room (schema 29).
+	Font              string `json:"font,omitempty"`
+	HeadingLineHeight string `json:"headingLineHeight,omitempty"`
 }
+
+// LanguageStyles lists the languages with a font or heading spacing of their own.
+func (d Document) LanguageStyles() []ContentLocale {
+	if d.languageStyles != nil {
+		return d.languageStyles
+	}
+	var out []ContentLocale
+	if d.Site != nil {
+		for _, locale := range d.Site.Locales {
+			if locale.Font != "" || locale.HeadingLineHeight != "" {
+				out = append(out, locale)
+			}
+		}
+	}
+	return out
+}
+
+var headingLineRe = regexp.MustCompile(`^[0-9](\.[0-9]{1,2})?$`)
 
 func (d Document) DefaultContentLanguage() string {
 	if d.Site != nil && d.Site.Language != "" {
@@ -117,6 +142,15 @@ func (v *validator) localizedPages() {
 			}
 			if locale.Hidden && !locale.OnPage {
 				v.add(at+".hidden", "only a language on the page can be prepared out of sight")
+			}
+			if (locale.Font != "" || locale.HeadingLineHeight != "") && v.doc.Schema < TranslationSchemaVersion {
+				v.add(at, "a font for one language requires schema %d", TranslationSchemaVersion)
+			}
+			if locale.Font != "" && !slices.ContainsFunc(v.doc.Tokens.Fonts, func(f Font) bool { return f.Slug == locale.Font }) {
+				v.add(at+".font", "unknown font %q", locale.Font)
+			}
+			if locale.HeadingLineHeight != "" && !headingLineRe.MatchString(locale.HeadingLineHeight) {
+				v.add(at+".headingLineHeight", "must be a number like 1.25, got %q", locale.HeadingLineHeight)
 			}
 			if strings.TrimSpace(locale.Label) == "" {
 				v.add(at+".label", "a visitor-facing label is required")

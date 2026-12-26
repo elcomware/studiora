@@ -386,6 +386,7 @@ a { color: inherit; text-decoration: underline; }
 	if consent.Uses(d) || consent.UsesRatio(d) {
 		b.WriteString(consent.CSS)
 	}
+	b.WriteString(stylecss.LanguageFontCSS(d, shell, "", func(slug string) string { return "var(--font-" + slug + ")" }))
 	stylecss.WriteEntranceKeyframes(&b, d)
 	for _, f := range d.Tokens.Fonts {
 		if face, ok := stylecss.FontSourceBySize(f, assetSize); ok {

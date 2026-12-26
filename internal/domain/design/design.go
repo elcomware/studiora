@@ -38,6 +38,9 @@ type Document struct {
 	ListStyleDefaults *ListStyleDefaults `json:"listStyleDefaults,omitempty"`
 	// origins maps the copies EachLanguage made to what they were made from.
 	origins map[string]string
+	// languageStyles keeps LanguageStyles when WithoutPageLanguages takes the
+	// languages themselves away.
+	languageStyles []ContentLocale
 }
 
 // Site holds website-wide settings every target applies (S5, atlas

@@ -39,6 +39,8 @@ written in several languages, seen while designing and in previews.
 own in a CMS, as separate versions already did, because a CMS edits those
 without knowing their origin. Exports grow with the number of languages. A
 theme's language switcher in WordPress links the versions Studiora published;
-addresses such as `/fr/` still need a translation plugin. A font for one
-language, elements shown in some languages only, and prices per currency are
-not part of this decision.
+addresses such as `/fr/` still need a translation plugin. A language can
+have a font of its own, and room for its headings (`:lang()` rules, so a
+plugin that shows every language on one page needs nothing for it). Elements
+shown in some languages only, and prices per currency, are not part of this
+decision.
