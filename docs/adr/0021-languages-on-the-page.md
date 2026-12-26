@@ -25,7 +25,12 @@ written in several languages, seen while designing and in previews.
    exports leave it out.
 6. Separate page versions stay, and win over translations for their page.
    They fit pages that must differ by more than their words.
-7. The design core sets no limit on the number of languages. The editor
+7. An add-on can bring a plugin that shows the languages on the website
+   itself. Then the pages stay whole: a target compiles only the original
+   words, and still knows nothing about translations. Without the add-on the
+   same design exports as above, and the export says so if the last one was
+   different.
+8. The design core sets no limit on the number of languages. The editor
    offers two on a page; opening, saving and exporting never ask.
 
 **Consequences.** Each language gets a layout, header, footer and menus of its

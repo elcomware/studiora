@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"studiora/internal/domain/addon"
+	"studiora/internal/domain/design"
 	"studiora/internal/domain/project"
 	"studiora/internal/ports"
 )
@@ -151,6 +152,11 @@ func TestAnAddOnLocksAfterItsYearAndOpensOnRenewal(t *testing.T) {
 		}
 		if !want && (len(bundles) != 0 || len(issues) != 1 || issues[0].Code != "addon-locked-site-notes" || len(locked) != 1 || locked[0].Name["en"] != "Site notes") {
 			t.Fatalf("%s: %d bundles, %v, locked %v", day, len(bundles), issues, locked)
+		}
+		// Without the add-on the languages of a page become pages again.
+		inside, issues := s.Languages(context.Background(), "wordpress", ports.Source{Kind: project.KindSite, Design: &design.Document{}})
+		if want != (len(inside) == 1) || want != (len(issues) == 0) {
+			t.Fatalf("%s: %d for languages, %v", day, len(inside), issues)
 		}
 	}
 	renew("2026-12-25")
