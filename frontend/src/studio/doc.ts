@@ -26,6 +26,7 @@ export interface DNode {
   props?: Props | null;
   children?: DNode[] | null;
   translations?: Translations | null; // schema 29
+  languages?: string[] | null; // a section only for these (schema 30)
 }
 export interface PageSEO {
   title?: string;
@@ -157,7 +158,7 @@ export interface SharedDividerStyle {
   fixedColor?: string;
 }
 // Mirrors Go’s MaxReadableSchemaVersion for frontend edit and recovery guards.
-export const maxReadableDesignSchema = 29;
+export const maxReadableDesignSchema = 30;
 
 export interface Doc {
   dividerStyles?: SharedDividerStyle[] | null;

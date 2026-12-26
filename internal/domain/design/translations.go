@@ -114,9 +114,9 @@ func (d Document) usesTranslations() bool {
 // Languages still being prepared come along only when wanted.
 func (d Document) EachLanguage(prepared bool) Document {
 	if d.Site == nil {
-		return d
+		return d.InOwnLanguage()
 	}
-	x := languageSplit{src: d, out: d, origins: map[string]string{}}
+	x := languageSplit{src: d, out: d, origins: map[string]string{}, shown: map[string][]int{}}
 	x.out.Pages = slices.Clone(d.Pages)
 	x.out.Parts = slices.Clone(d.Parts)
 	x.out.Templates = slices.Clone(d.Templates)
@@ -129,10 +129,10 @@ func (d Document) EachLanguage(prepared bool) Document {
 		}
 	}
 	if !split {
-		return d
+		return d.InOwnLanguage()
 	}
-	x.out.origins = x.origins
-	return x.out
+	x.out.origins, x.out.shown = x.origins, x.shown
+	return x.out.InOwnLanguage()
 }
 
 // HoldsLanguages reports whether pages hold words for visitors in more
@@ -152,7 +152,7 @@ func (d Document) WithoutPageLanguages() Document {
 	if d.Site == nil {
 		return d
 	}
-	d.languageStyles = d.LanguageStyles()
+	d.languageStyles, d.held = d.LanguageStyles(), d.HeldLanguages()
 	site := *d.Site
 	site.Locales = slices.DeleteFunc(slices.Clone(site.Locales), func(l ContentLocale) bool { return l.OnPage })
 	d.Site = &site
@@ -177,10 +177,11 @@ var ownerRe = regexp.MustCompile(`^(?:page|part|template|menu):[a-z0-9][a-z0-9_-
 
 // OriginPath is where the author finds what a path of a split design names.
 func (d Document) OriginPath(path string) string {
-	if len(d.origins) == 0 {
+	if len(d.origins) == 0 && len(d.shown) == 0 {
 		return path
 	}
 	owner := ownerRe.FindString(path)
+	path = d.shownPath(owner, path)
 	if origin, ok := d.origins[owner]; ok {
 		return origin + path[len(owner):]
 	}
@@ -194,6 +195,7 @@ type languageSplit struct {
 	src     Document
 	out     Document
 	origins map[string]string
+	shown   map[string][]int
 
 	tag    string
 	mirror bool
@@ -263,7 +265,11 @@ func (x *languageSplit) language(locale ContentLocale) {
 			copied.SEO = &PageSEO{Title: said.Words["seoTitle"], Description: said.Words["seoDescription"]}
 		}
 		copied.Template = x.template(x.src.TemplateFor(page))
-		copied.Nodes = x.nodes(page.Nodes)
+		sections, places := sectionsIn(page.Nodes, locale.Tag)
+		if places != nil {
+			x.shown["page:"+copied.ID] = places
+		}
+		copied.Nodes = x.nodes(sections)
 		x.out.Pages = append(x.out.Pages, copied)
 	}
 	x.relink(held)
@@ -608,7 +614,7 @@ func (d Document) UntranslatedIssues() []Issue {
 			out = append(out, Issue{Path: "site.locales", Disposition: "omitted",
 				Message: fmt.Sprintf("%s is still being prepared, so visitors do not get it. Turn it on in the language bar when it is ready.", locale.Label)})
 		default:
-			d.eachOriginal(func(said Translations, key, original string) {
+			d.eachOriginal(locale.Tag, func(said Translations, key, original string) {
 				at := said.in(locale.Tag)
 				if strings.TrimSpace(at.Words[key]) == "" {
 					missing++
@@ -630,8 +636,9 @@ func (d Document) UntranslatedIssues() []Issue {
 }
 
 // eachOriginal visits the words a translator has to write. An address and
-// formatting follow from others, so they never count as missing.
-func (d Document) eachOriginal(visit func(said Translations, key, original string)) {
+// formatting follow from others, so they never count as missing, and neither
+// do sections that visitors in this language never see or that are its own.
+func (d Document) eachOriginal(tag string, visit func(said Translations, key, original string)) {
 	say := func(said Translations, key, original string) {
 		if strings.TrimSpace(original) != "" {
 			visit(said, key, original)
@@ -656,7 +663,7 @@ func (d Document) eachOriginal(visit func(said Translations, key, original strin
 			say(p.Translations, "seoTitle", p.SEO.Title)
 			say(p.Translations, "seoDescription", p.SEO.Description)
 		}
-		nodes(p.Nodes)
+		nodes(slices.DeleteFunc(slices.Clone(p.Nodes), func(n Node) bool { return !n.ShownIn(tag) || strings.EqualFold(n.writtenIn(), tag) }))
 	}
 	for _, t := range d.Templates {
 		nodes(t.Nodes)

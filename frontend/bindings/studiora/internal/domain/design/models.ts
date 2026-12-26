@@ -290,6 +290,12 @@ export interface Node {
      * 29); its look, place and children are shared by all of them.
      */
     "translations"?: Translations;
+
+    /**
+     * Languages show a section of a page only in these languages (schema 30):
+     * their tags, and InOriginal for the page's own. None is every language.
+     */
+    "languages"?: string[] | null;
 }
 
 /**
