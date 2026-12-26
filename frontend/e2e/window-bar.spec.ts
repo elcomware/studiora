@@ -109,3 +109,29 @@ test("a window with the system's bar gets no second one", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Close window" })).toHaveCount(0);
   await expect(page.locator(".sidebar .brand")).toBeVisible();
 });
+
+test("a web browser shows the same bar without window buttons", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Same bar");
+  const studio = page.url();
+  const shell = "**/call/3966599026";
+  await page.route(shell, (route) => route.fulfill({ json: { browser: true } }));
+  await page.goto("/");
+  await expect(page.locator(".window-bar")).toBeVisible();
+  expect((await strip(page)).height).toBe(36);
+  await expect(page.locator(".window-button")).toHaveCount(0);
+  await page.goto(studio);
+  const bar = page.locator(".studio-project-bar");
+  await expect(bar).toBeVisible();
+  const places = () => bar.evaluate((header) => [".window-mark", ".back", ".project-editing-actions", ".project-identity strong"]
+    .map((part) => { const box = header.querySelector(part)!.getBoundingClientRect(); return [part, Math.round(box.x), Math.round(box.y)]; }));
+  const web = { bar: await strip(page), places: await places() };
+  await expect(page.locator(".window-button")).toHaveCount(0);
+  await expect(bar).toContainText("All changes saved");
+  await page.unroute(shell);
+  await ownBar(page);
+  await page.reload();
+  await expect(page.locator(".window-button")).toHaveCount(3);
+  await expect(bar).toBeVisible();
+  expect({ bar: await strip(page), places: await places() }).toEqual(web);
+});
