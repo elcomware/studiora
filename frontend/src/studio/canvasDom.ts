@@ -26,12 +26,12 @@ export function updateCanvas(doc: Document, markup: CanvasMarkup, editing = fals
   setStyle(doc, "canvas-custom", markup.customCss);
 }
 
-/** An expandable section that starts closed and floats over the page would hide
- * what is under it, so it opens only while it, or something in it, is selected. */
+/** An expandable section that starts closed would hide what is under it when it,
+ * or the content it opens, floats over the page, so it opens only while it, or something in it, is selected. */
 export function settleDisclosures(doc: Document, selected: string) {
   const chosen = selected ? doc.querySelector(`[data-studiora="${CSS.escape(selected)}"]`) : null;
   doc.querySelectorAll("details[data-studiora-shut]").forEach((el) => {
-    el.toggleAttribute("open", el.contains(chosen) || !floats(el));
+    el.toggleAttribute("open", el.contains(chosen) || !(floats(el) || Array.from(el.children).some(lifted)));
   });
 }
 
@@ -54,9 +54,10 @@ export function settleTabs(doc: Document, selected: string) {
   });
 }
 
+const lifted = (el: Element) => /^(absolute|fixed)$/.test(el.ownerDocument.defaultView?.getComputedStyle(el).position ?? "");
+
 function floats(el: Element | null): boolean {
-  for (; el; el = el.parentElement)
-    if (/^(absolute|fixed)$/.test(el.ownerDocument.defaultView?.getComputedStyle(el).position ?? "")) return true;
+  for (; el; el = el.parentElement) if (lifted(el)) return true;
   return false;
 }
 
