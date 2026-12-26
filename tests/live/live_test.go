@@ -140,6 +140,15 @@ func TestLivePreview(t *testing.T) {
 	if err := ss.StopLive(ctx, sum.Dir); err != nil {
 		t.Fatal(err)
 	}
+
+	// The same browser still has the first start's cookies.
+	if site, err = ss.StartLive(ctx, sum.Dir); err != nil {
+		t.Fatal(err)
+	}
+	if admin := get(t, site.AdminURL); !strings.Contains(admin, `id="adminmenu"`) {
+		t.Fatalf("the dashboard asks for a password after a second start:\n%.600s", admin)
+	}
+	t.Log("the dashboard opens after a second start")
 }
 
 // A website's pages reach the live site: the front page shows the home
