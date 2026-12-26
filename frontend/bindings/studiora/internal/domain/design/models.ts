@@ -84,6 +84,14 @@ export interface ContentLocale {
      * Hidden is a language still being prepared: exports leave it out.
      */
     "hidden"?: boolean;
+
+    /**
+     * Font is the tokens.fonts slug that every text in this language uses, for
+     * letters the site's own fonts lack. HeadingLineHeight goes with it, for
+     * letters that need more room (schema 29).
+     */
+    "font"?: string;
+    "headingLineHeight"?: string;
 }
 
 /**
@@ -282,6 +290,12 @@ export interface Node {
      * 29); its look, place and children are shared by all of them.
      */
     "translations"?: Translations;
+
+    /**
+     * Languages show a section of a page only in these languages (schema 30):
+     * their tags, and InOriginal for the page's own. None is every language.
+     */
+    "languages"?: string[] | null;
 }
 
 /**

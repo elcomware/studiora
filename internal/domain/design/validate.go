@@ -91,7 +91,9 @@ type validator struct {
 	parentGrid bool
 	// anchors holds the anchors seen in each scope (page:home, part:…),
 	// which must be unique there (S6b).
-	anchors map[string]map[string]bool
+	anchors map[string]map[string][]*Node
+	// section is the part of a page being checked.
+	section *Node
 	// postList counts the post-lists the node is inside (S7).
 	postList  int
 	listDepth int
@@ -218,7 +220,7 @@ func (v *validator) run() {
 		v.checkBelongsTo(p)
 		v.translations("page:"+p.ID, p.Translations)
 		v.pageSEO("page:"+p.ID+".seo", p.SEO)
-		v.nodes("page:"+p.ID, p.Nodes, scopePage)
+		v.sections("page:"+p.ID, p.Nodes)
 	}
 	if homes > 1 {
 		v.add("pages", "only one page can be the home page")
@@ -663,16 +665,16 @@ func (v *validator) node(path string, n Node, sc scope) {
 		scope, _, _ := strings.Cut(path, "/")
 		if !slugRe.MatchString(a) {
 			v.add(path, "anchor must be a slug like opening-hours, got %q", a)
-		} else if v.anchors[scope][a] {
+		} else if slices.ContainsFunc(v.anchors[scope][a], func(n *Node) bool { return meet(n, v.section) }) {
 			v.add(path, "anchor %q is already used in %s", a, scope)
 		} else {
 			if v.anchors == nil {
-				v.anchors = map[string]map[string]bool{}
+				v.anchors = map[string]map[string][]*Node{}
 			}
 			if v.anchors[scope] == nil {
-				v.anchors[scope] = map[string]bool{}
+				v.anchors[scope] = map[string][]*Node{}
 			}
-			v.anchors[scope][a] = true
+			v.anchors[scope][a] = append(v.anchors[scope][a], v.section)
 		}
 	}
 	if len(n.Children) > 0 && !spec.Container {
