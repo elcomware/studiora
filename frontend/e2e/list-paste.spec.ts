@@ -1,5 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
+
+test.beforeEach(({ page }) => withTools(page));
 
 const html = '<div><ol start="12" reversed type="I"><li><b>Alpha</b> <a href="https://example.com/about#detail">About &amp; more</a><ul><li>Nested list entry</li></ul></li><li>Beta native item</li></ol></div>';
 const plain = "• Plain first\n  ◦ Plain nested\n• Plain final";

@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import type { Doc } from "../src/studio/doc";
+
+test.beforeEach(({ page }) => withTools(page));
 
 const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAEUlEQVR4nGO44KDwH4QZYAwATdQIvRWQnNYAAAAASUVORK5CYII=", "base64");
 const modes = ["Image left", "Image right", "Image above", "Image below", "Image behind", "Image overlapping", "Text wraps image"];

@@ -10,18 +10,21 @@ const ribbon = (state: "open" | "locked" | "hidden", show: (tool: PaidTool) => v
   doc, page: doc.pages![0], selected: findFirst(doc, "page:home", "heading"), select: nothing, showPanel: nothing, edit: nothing, addPage: nothing,
   deletePage: nothing, duplicatePage: nothing, insertElement: nothing, openContainers: nothing, clipboard: null, copy: nothing, paste: nothing,
   saveToLibrary: nothing, openLibrary: nothing, postView: "", setPostView: nothing, openSectionArrangement: nothing, openDividerGallery: nothing,
+  openSectionLibrary: nothing,
   tools: { state, show },
 } as TabContext);
 const all = (tabs: ReturnType<typeof ribbon>) => tabs.flatMap((tab) => tab.groups.flatMap((group) => group.commands));
-const free = ["insert-table", "insert-details", "insert-contact-form", "insert-video", "insert-separator", "wave-divider", "add-hero",
-  "add-image-with-text", "widget-area", "library", "sticky", "body-image", "body-bg", "box-shadow", "box-hidden", "menu-submenu", "paste-list"];
+const free = ["insert-table", "insert-details", "insert-contact-form", "insert-video", "insert-separator", "wave-divider",
+  "section-library", "container-add", "insert-list", "insert-button", "insert-image", "insert-quote", "insert-choice", "insert-icon",
+  "header-add-container", "footer-add-container", "menu-presets", "widget-area", "library", "sticky", "body-image", "body-bg", "box-shadow", "box-hidden", "menu-submenu"];
 
 describe("the advanced tools of the paid plans", () => {
   it("lock on every ribbon tab, and tell what they are", () => {
     const show = vi.fn();
     const locked = all(ribbon("locked", show)).filter((command) => command.paid);
     expect(new Set(locked.map((command) => commandTool(command.id)))).toEqual(new Set(["site-css", "site-js", "mega-menu", "moving-backgrounds",
-      "motion", "forms", "tabs", "slideshow", "embeds", "shapes", "spreadsheet", "arrangement", "area-rows", "gradients"]));
+      "motion", "forms", "tabs", "slideshow", "embeds", "shapes", "spreadsheet", "arrangement", "area-rows", "gradients",
+      "hero-section", "image-text", "region-layouts", "footer-columns", "description-list", "download-list", "paste-list"]));
     for (const command of locked) { expect(command.disabled).toBeUndefined(); command.run!(); }
     expect(show.mock.calls.map(([tool]) => tool)).toEqual(locked.map((command) => commandTool(command.id)));
   });
@@ -45,6 +48,16 @@ describe("the advanced tools of the paid plans", () => {
     const doc: Doc = JSON.parse(simpleJSON), header = doc.parts!.find((part) => part.area === "header")!;
     const used = setProp(doc, findFirst(doc, `part:${header.id}`, "menu"), "submenu", "mega");
     expect(all(ribbon("locked", nothing, used)).find((command) => command.id === "menu-mega")?.paid).toBeUndefined();
+  });
+
+  it("leave what a footer already holds within reach", () => {
+    const doc: Doc = JSON.parse(simpleJSON), footer = doc.parts!.find((part) => part.area === "footer")!;
+    const columns = (nodes: Doc["parts"]) => all(ribbon("locked", nothing, { ...doc, parts: nodes })).find((command) => command.id === "footer-columns");
+    const others = doc.parts!.filter((part) => part !== footer);
+    expect(columns([...others, { ...footer, nodes: [{ type: "group", children: [] }] }])?.paid).toBe(true);
+    const there = columns([...others, { ...footer, nodes: [{ type: "columns", children: [{ type: "column", children: [] }] }] }]);
+    expect(there?.paid).toBeUndefined();
+    expect(there?.action).toBe("select");
   });
 
   it("open with the add-on", () => {

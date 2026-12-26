@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
 import type { Doc } from "../src/studio/doc";
+
+test.beforeEach(({ page }) => withTools(page));
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNw7wgBAAI9ASRwZc/nAAAAAElFTkSuQmCC", "base64");
 

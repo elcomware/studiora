@@ -4,7 +4,7 @@ import { createProject } from "./fixtures/create-project";
 import { withTools } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
-// Eighteen advanced tools come with the paid plans. Here nothing is bought.
+// The advanced tools come with the paid plans. Here nothing is bought.
 test.use({ actionTimeout: 10_000 });
 const onSale = async (page: Page) => {
   await page.route("**/call/2433714775", (route) => route.fulfill({ json: { available: true, online: true, page: "", licences: [], addOns: [], leftOut: [], problem: "" } }));
@@ -34,6 +34,21 @@ test("a locked tool says what it does and where to get it, in the ribbon and the
   await audit(page, "the plans");
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-command="insert-details"] .paid-mark')).toHaveCount(0);
+  // What free tools can make by hand locks too, and what makes it stays free.
+  for (const [id, name] of [["add-hero", "Hero section"], ["add-image-with-text", "Image with text"], ["header-presets", "Header and footer layouts"],
+    ["footer-columns", "Footer columns"]]) {
+    await clickRibbonCommand(page, id, id.startsWith("add-") ? "Ready-made sections" : "Site parts");
+    await expect(card).toHaveAccessibleName(name);
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+  }
+  await ribbonTab("Elements");
+  for (const [id, name] of [["insert-description-list", "Description list"], ["insert-download-list", "Download list"], ["paste-list", "Paste list"]]) {
+    await clickRibbonCommand(page, id, "Lists and quotes");
+    await expect(card).toHaveAccessibleName(name);
+    await page.keyboard.press("Escape");
+  }
+  await expect(page.locator('[data-command="insert-list"] .paid-mark')).toHaveCount(0);
 
   await page.frameLocator("iframe.canvas").getByRole("heading", { level: 1 }).first().click();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
