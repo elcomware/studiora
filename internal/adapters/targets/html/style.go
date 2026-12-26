@@ -162,14 +162,14 @@ a { color: inherit; text-decoration: underline; }
 .menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 1rem; }
 .menu:not(.is-vertical) > .menu-bar > ul { align-items: center; }
 .menu li { position: relative; }
-.menu li ul { display: none; position: absolute; top: 100%; left: 0; flex-direction: column; gap: .25rem; padding: .5rem; min-width: 12rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 10; }
+.menu li ul { display: none; position: absolute; top: 100%; inset-inline-start: 0; flex-direction: column; gap: .25rem; padding: .5rem; min-width: 12rem; color: var(--color-` + t.Base.Text + `); background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); z-index: 10; }
 .menu li:hover > ul, .menu li:focus-within > ul { display: flex; }
 .screen-reader-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .menu-overlay { position: relative; }
 .menu-overlay > summary { display: inline-flex; padding: .25rem; cursor: pointer; list-style: none; }
 .menu-overlay > summary::-webkit-details-marker { display: none; }
-.menu .menu-overlay > ul { position: absolute; right: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
-.menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; background: none; }
+.menu .menu-overlay > ul { position: absolute; inset-inline-end: 0; top: 100%; z-index: 30; flex-direction: column; flex-wrap: nowrap; gap: .75rem; min-width: 14rem; padding: 1rem; color: var(--color-` + t.Base.Text + `); background: var(--color-` + t.Base.Background + `); box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.menu .menu-overlay li ul { display: flex; position: static; min-width: 0; padding: .5rem 0 0 1rem; box-shadow: none; color: inherit; background: none; }
 /* A thin arrow, drawn so that no reader speaks it. It turns when open. */
 .menu-bar > ul > li:has(> ul) > a::after, .menu .has-submenu > details > summary::after, .menu .studiora-mega-disclosure > summary > span {
   content: ""; display: inline-block; box-sizing: border-box; inline-size: .36em; block-size: .36em; border: solid currentColor; border-width: 0 .085em .085em 0;
@@ -189,10 +189,11 @@ a { color: inherit; text-decoration: underline; }
   .overlay-tablet > .menu-bar { display: block; }
 }
 .menu.is-vertical .menu-bar > ul { flex-direction: column; gap: .5rem; }
-.menu.is-vertical .menu-bar li ul { top: 0; left: 100%; }
+.menu.is-vertical .menu-bar li ul { top: 0; inset-inline-start: 100%; }
 .menu .has-submenu > details > summary { cursor: pointer; list-style: none; }
 .menu .has-submenu > details > summary::-webkit-details-marker { display: none; }
 .menu .has-submenu > details[open] > ul { display: flex; }
+.menu .has-submenu > details > ul a { display: block; }
 .menu.studiora-mega-menu .menu-bar > ul > .has-studiora-mega > .studiora-mega-panel,
 .menu.studiora-mega-menu .menu-bar .studiora-mega-disclosure > .studiora-mega-panel,
 .menu.studiora-mega-menu .menu-overlay > ul {
@@ -291,6 +292,9 @@ a { color: inherit; text-decoration: underline; }
 	}
 	if d.ChoosesBackground() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, backdrop.CSS)
+	}
+	if css := stylecss.StickyHeaderCSS(d); css != "" {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, css)
 	}
 	if d.Any(tabs.Uses) {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, tabs.CSS("var(--block-gap)", "var(--color-"+t.Base.Text+")", "var(--color-"+t.Base.Background+")"))

@@ -186,6 +186,7 @@ func customCSS(d *design.Document) string {
 		b.WriteString(cardfilter.CSS)
 	}
 	b.WriteString(menuPanelCSS(d))
+	b.WriteString(stylecss.StickyHeaderCSS(d))
 	if d.MarksActiveMenuItems() {
 		b.WriteString(stylecss.MenuActiveCSS(menuActive))
 		// A Mega panel opens right under its item, so leave room for the line.

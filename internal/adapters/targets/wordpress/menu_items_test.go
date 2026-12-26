@@ -42,3 +42,29 @@ func TestMegaPanelColumnsStayCoreNavigationBlocks(t *testing.T) {
 		t.Error("functions.php does not say which page stands for the front page")
 	}
 }
+
+func TestSubmenusOnAClickKeepTheLinkOfTheirLabel(t *testing.T) {
+	d := loadStarter(t, "simple")
+	about := d.Pages[1]
+	d.Menus[0].Items = []design.MenuItem{
+		{Label: "Portals", Page: about.ID, Items: []design.MenuItem{{Label: "Families", Page: about.ID, Anchor: "families"}}},
+		{Label: "Contact", Page: about.ID, Items: []design.MenuItem{{Label: "Map", URL: "/map/"}}},
+	}
+	part := func(submenu string) string {
+		d.Parts[0].Nodes = []design.Node{{Type: design.NodeMenu, Props: map[string]string{"menu": d.Menus[0].ID, "submenu": submenu}}}
+		bundles, err := Target{}.Compile(ports.Source{Kind: project.KindTheme, Name: "Bakery", Slug: "my-site", Design: d})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := string(bundles[0].Files["my-site/parts/"+d.Parts[0].ID+".html"])
+		checkBlocks(t, "part", out)
+		return out
+	}
+	click := part("click")
+	if strings.Count(click, `"label":"Contact"`) != 2 || strings.Count(click, `"label":"Portals"`) != 1 {
+		t.Errorf("only a page the submenu does not lead to needs its link inside:\n%s", click)
+	}
+	if hover := part("hover"); strings.Count(hover, `"label":"Contact"`) != 1 {
+		t.Errorf("a label that is a link needs no second one:\n%s", hover)
+	}
+}

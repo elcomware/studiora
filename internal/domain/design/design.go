@@ -9,7 +9,10 @@
 // as unsupported through its compatibility check.
 package design
 
-import "fmt"
+import (
+	"fmt"
+	"slices"
+)
 
 // SchemaVersion is the document format for ordinary projects.
 const SchemaVersion = 1
@@ -240,6 +243,13 @@ type MenuItem struct {
 	Items      []MenuItem `json:"items,omitempty"`
 	// Translations say the item in the languages of its page (schema 29).
 	Translations Translations `json:"translations,omitempty"`
+}
+
+// InSubmenu reports whether the item's own submenu already leads to its page
+// or address. Where a click on the label opens the submenu, any other item
+// needs its link repeated inside.
+func (it MenuItem) InSubmenu() bool {
+	return slices.ContainsFunc(it.Items, func(sub MenuItem) bool { return sub.Page == it.Page && sub.URL == it.URL })
 }
 
 // Node is one element of a layout. Props are strings so the document stays

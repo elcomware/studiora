@@ -27,6 +27,7 @@ type blockWriter struct {
 	publicGallery  bool                // native lightbox only for published portable pages
 	menuCurrent    map[string]int      // the section marked for each page, in a menu that marks
 	menuSection    int                 // the top-level menu item being written
+	menuClick      bool                // submenus of this menu open on a click
 	inGallery      bool                // inside a configured gallery, whose photos may have a crop
 	downloadSource *ports.Source
 	downloadURL    func(string) string
@@ -552,6 +553,7 @@ func (w *blockWriter) menu(n design.Node) {
 	if n.MarksActiveItem() {
 		w.menuCurrent = w.doc.MenuCurrentSections(m.Items)
 	}
+	w.menuClick = n.Prop("submenu") == "click"
 	w.menuBranch(m.Items, true, n.Prop("submenu") == "mega")
 	w.close("navigation")
 }

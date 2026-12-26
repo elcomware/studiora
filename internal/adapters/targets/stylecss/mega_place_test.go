@@ -19,7 +19,7 @@ func TestMegaPlacement(t *testing.T) {
 		}
 	}
 	css := MegaPlaceCSS(".item", " > .panel", "70rem")
-	for _, want := range []string{"inset: 100% max(var(--studiora-menu-edge, 1rem), calc((100% - 70rem) / 2)) auto", "inset-inline: 0; border-inline: 0; padding-inline: max(var(--studiora-menu-edge, 1rem)", ":where(header:has("} {
+	for _, want := range []string{"inset: 100% max(var(--studiora-menu-edge, 1rem), calc((100% - 70rem) / 2)) auto", "inset-inline: 0; border-inline: 0; padding-inline: max(var(--studiora-menu-edge, 1rem)", ":where(header:not(.is-sticky):has("} {
 		if !strings.Contains(css, want) {
 			t.Errorf("missing %q in %s", want, css)
 		}
@@ -39,5 +39,19 @@ func TestMenuEdgeCSS(t *testing.T) {
 	menu.Props["panelPlacement"] = ""
 	if got := (Options{}).MenuEdgeCSS(d); got != "" {
 		t.Errorf("a menu that opens panels under its words needs no edge: %s", got)
+	}
+}
+
+func TestStickyHeaderStaysInViewAndLeavesRoom(t *testing.T) {
+	if css := MegaPlaceCSS(".item", " > ul", "70rem"); !strings.Contains(css, "header:not(.is-sticky):has(") {
+		t.Error("a header with panels under it must keep its sticky position")
+	}
+	d := &design.Document{Parts: []design.Part{{ID: "header", Area: design.AreaHeader}}}
+	if StickyHeaderCSS(d) != "" {
+		t.Error("only a sticky header covers a section")
+	}
+	d.Parts[0].Sticky = true
+	if !strings.Contains(StickyHeaderCSS(d), "scroll-padding-block-start") {
+		t.Error("a link to a section stops behind the sticky header")
 	}
 }

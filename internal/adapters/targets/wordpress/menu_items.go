@@ -59,7 +59,13 @@ func (w *blockWriter) menuBranch(items []design.MenuItem, top, mega bool) {
 		case sections:
 			w.submenu(attrs, func() { w.megaSections(it) })
 		case len(it.Items) > 0:
-			w.submenu(attrs, func() { w.menuBranch(it.Items, false, false) })
+			w.submenu(attrs, func() {
+				if w.menuClick && !it.InSubmenu() {
+					// Core makes the label a button without its link, so that moves inside.
+					w.void("navigation-link", attrs)
+				}
+				w.menuBranch(it.Items, false, false)
+			})
 		default:
 			w.void("navigation-link", attrs)
 		}

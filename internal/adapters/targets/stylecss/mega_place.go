@@ -1,6 +1,7 @@
 package stylecss
 
 import (
+	"slices"
 	"strings"
 
 	"studiora/internal/domain/design"
@@ -34,7 +35,7 @@ func MegaPlaceCSS(item, panel, wide string) string {
 	const in = ":is(header ." + MegaUnderHeader + " *)"
 	item = ":root " + item
 	margin := "max(var(" + menuEdge + ", 1rem), calc((100% - " + wide + ") / 2))"
-	return ":where(header:has(." + MegaUnderHeader + ")) { position: relative; }\n" +
+	return ":where(header:not(.is-sticky):has(." + MegaUnderHeader + ")) { position: relative; }\n" +
 		":root header ." + MegaUnderHeader + ", " + item + in + " { position: static; }\n" +
 		item + in + panel + " { position: absolute; inset: 100% " + margin + " auto; margin-block-start: 0; }\n" +
 		item + ":is(header ." + MegaWindow + " *)" + panel + " { inset-inline: 0; border-inline: 0; padding-inline: " + margin + "; }\n" +
@@ -44,6 +45,16 @@ func MegaPlaceCSS(item, panel, wide string) string {
 // menuEdge is the side padding of the header row a menu sits in, so that its
 // panels start where the row's own content does.
 const menuEdge = "--studiora-menu-edge"
+
+// StickyHeaderCSS stops a link to a section below a header that stays in view,
+// not behind it. The browser cannot tell how tall that header is, so this
+// leaves room for a top bar above a menu.
+func StickyHeaderCSS(d *design.Document) string {
+	if !slices.ContainsFunc(d.Parts, func(p design.Part) bool { return p.Sticky }) {
+		return ""
+	}
+	return "html { scroll-padding-block-start: 8rem; }\n"
+}
 
 // MenuEdgeCSS hands the padding of the box around each menu with panels under
 // the header down to those panels, for every device.
