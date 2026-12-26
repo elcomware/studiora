@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Desktop } from "../api";
 import { Icon, type IconName } from "../studio/icons";
 import { updateCanvas, type CanvasMarkup } from "../studio/canvasDom";
+import "./project-cover.css";
 
 // A project's picture is its saved home page, drawn the way the editor's
 // canvas draws it: the compiled markup and styles are placed into a scriptless

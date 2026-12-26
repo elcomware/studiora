@@ -42,3 +42,37 @@ test("File replaces the workspace, keeps commands available, and returns focus",
   await expect(file).toHaveCount(0);
   await expect(page).toHaveURL(/northstar-arts/);
 });
+
+test("Export says what each destination gets before anything is written", async ({ page }) => {
+  await page.goto("/");
+  await createProject(page, "Honest Export");
+  await page.getByRole("button", { name: "File", exact: true }).click();
+  await page.getByRole("dialog", { name: "File" }).getByRole("menuitem", { name: /^Export…/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Export as…" });
+  const part = (name: string) => dialog.locator(".export-arrives li").filter({ hasText: name });
+
+  await dialog.getByRole("radio", { name: /^WordPress/ }).check();
+  await expect(part("Pages and what is on them")).toContainText("Included");
+  await expect(part("Live preview in Studiora")).toContainText("Available");
+
+  await dialog.getByRole("radio", { name: /^Drupal/ }).check();
+  await expect(part("Colours, fonts and spacing")).toContainText("Included");
+  for (const name of ["Pages and what is on them", "Header, menu and footer"]) await expect(part(name)).toContainText("Not included");
+  await expect(part("Live preview in Studiora")).toContainText("Not yet");
+  await expect(dialog.getByRole("radio", { name: /^Joomla/ })).toBeDisabled();
+
+  // How and where it is saved stays in reach, also on a small window.
+  for (const [width, height] of [[1280, 620], [560, 700]]) {
+    await page.setViewportSize({ width, height });
+    await expect(dialog.getByRole("radio", { name: "Zip" })).toBeInViewport();
+    await expect(dialog.getByRole("button", { name: "Export", exact: true })).toBeInViewport({ ratio: 1 });
+    expect(await dialog.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  }
+  await dialog.getByRole("radio", { name: /^WordPress/ }).focus();
+  await page.keyboard.press("ArrowDown");
+  await expect(dialog.getByRole("radio", { name: /^Static HTML/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "Export", exact: true }).click();
+  const ready = dialog.getByRole("region", { name: "Your files are ready" });
+  await expect(ready).toBeInViewport();
+  await expect(ready.getByRole("listitem").first()).toContainText("honest-export-html-site-0.1.0.zip");
+});

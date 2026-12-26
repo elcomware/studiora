@@ -18,4 +18,5 @@
 | [0014](0014-wordpress-theme-assets.md) | The WordPress theme ships design assets (image patterns, a theme stylesheet for backgrounds) | Accepted |
 | [0015](0015-posts-in-the-design.md) | Posts are designed with template nodes; their content stays in the CMS | Proposed |
 | [0016](0016-tool-led-ribbon.md) | The ribbon follows tools, and the selection brings its own tab | Accepted |
+| [0019](0019-agpl-licence.md) | The app is licensed under the AGPL, version 3; exports belong to their makers | Accepted |
 | [0020](0020-signed-add-ons.md) | Add-ons are signed packs whose code runs as WebAssembly | Accepted |

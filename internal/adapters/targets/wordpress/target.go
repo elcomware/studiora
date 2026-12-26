@@ -49,7 +49,7 @@ func (Target) Info() ports.TargetInfo {
 		ID: ID, Name: "WordPress", Status: ports.TargetAvailable, Live: true, Pins: DefaultPins,
 		Capabilities:         capabilities(),
 		CapabilityVersionPin: ID,
-		Description:          "Block theme (Site Editor ready) and plugins with blocks.",
+		Description:          "Install the theme, then import your pages. They stay editable in the WordPress editor.",
 		Kinds:                []project.Kind{project.KindSite, project.KindTheme, project.KindPlugin},
 	}
 }
@@ -78,7 +78,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 	if src.Kind == project.KindSite && !src.Live {
 		for _, name := range src.AssetNames() {
 			if themeAsset("assets/"+name) != "" && !export.Excluded(name) && !portableMedia(name) {
-				out = append(out, design.Issue{Path: "assets/" + name,
+				out = append(out, design.Issue{Path: "assets/" + name, Code: "asset-in-theme", Disposition: "fallback",
 					Message: fmt.Sprintf("%s stays in the theme, not in the WordPress Media Library import.", name)})
 			}
 		}
@@ -125,7 +125,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 						out = append(out, design.Issue{Disposition: "omitted", Path: np, Code: "download-button-published-content-only",
 							Message: "Only buttons on published pages carry their file, in the portable site content. Drafts, theme regions and live preview leave this button out."})
 					} else if !opens {
-						out = append(out, design.Issue{Path: np, Code: "download-button-theme-runtime", Message: downloadButtonNote})
+						out = append(out, design.Issue{Path: np, Code: "download-button-theme-runtime", Disposition: "fallback", Message: downloadButtonNote})
 					}
 				}
 				if n.ResourceMenu() {
@@ -136,19 +136,19 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					out = append(out, design.Issue{Path: np, Code: "form-delivery-plugin", Message: formEditingNote})
 				}
 				if choice.Uses(n) {
-					out = append(out, design.Issue{Path: np, Code: "choice-theme-runtime", Message: choiceEditingNote})
+					out = append(out, design.Issue{Path: np, Code: "choice-theme-runtime", Disposition: "fallback", Message: choiceEditingNote})
 				}
 				if tabs.Uses(n) {
-					out = append(out, design.Issue{Path: np, Code: "tabs-theme-runtime", Message: tabsEditingNote})
+					out = append(out, design.Issue{Path: np, Code: "tabs-theme-runtime", Disposition: "fallback", Message: tabsEditingNote})
 				}
 				if choosesBackground(n) {
-					out = append(out, design.Issue{Path: np, Code: "background-choice-theme-runtime", Message: backgroundEditingNote})
+					out = append(out, design.Issue{Path: np, Code: "background-choice-theme-runtime", Disposition: "fallback", Message: backgroundEditingNote})
 				}
 				if n.FiltersCards() {
-					out = append(out, design.Issue{Path: np, Code: "card-filter-theme-runtime", Message: cardFilterEditingNote})
+					out = append(out, design.Issue{Path: np, Code: "card-filter-theme-runtime", Disposition: "fallback", Message: cardFilterEditingNote})
 				}
 				if _, visitors := n.VisitorListOptions(); visitors {
-					out = append(out, design.Issue{Path: np, Code: "visitor-list-theme-runtime", Message: visitorListEditingNote})
+					out = append(out, design.Issue{Path: np, Code: "visitor-list-theme-runtime", Disposition: "fallback", Message: visitorListEditingNote})
 				}
 				if _, rich := n.ListItemDetails(); rich {
 					out = append(out, design.Issue{Path: np, Code: "rich-list-native-content", Disposition: "fallback", Message: richListEditingNote})
@@ -168,7 +168,7 @@ func (Target) Compatibility(src ports.Source) []design.Issue {
 					out = append(out, design.Issue{Path: np, Disposition: "fallback", Message: gridFallbackNote})
 				}
 				if _, ok := n.AdaptiveGridMin(); ok {
-					out = append(out, design.Issue{Path: np, Code: "adaptive-grid-native-track-fit",
+					out = append(out, design.Issue{Path: np, Code: "adaptive-grid-native-track-fit", Disposition: "fallback",
 						Message: "The adaptive card grid is an editable WordPress Grid Group. Older WordPress versions may leave empty tracks instead of expanding the remaining cards."})
 				}
 				if n.DividerRecipe() {
