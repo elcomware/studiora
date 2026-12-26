@@ -57,7 +57,7 @@ import { isPageItem, openItemKey, outlineItems, outlineLanguages, pageShowing, t
 import { useLive, type LiveProblem } from "./live";
 import { continuesDrag } from "./dragEdit";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
-import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
+import { closeSettleMs, nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { giveShutdownSaveOpportunity } from "./shutdownSave";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
@@ -516,7 +516,7 @@ export function Studio(props: StudioProps) {
       const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
       const nativeInput = origin === "native" && (recent() ||
         (active instanceof HTMLElement && active.matches('input, textarea, iframe, [contenteditable="true"]')));
-      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current))) {
+      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current, closeSettleMs))) {
         setCloseNotice(text("studio.nativeCloseWhileTyping"));
         return false;
       }
