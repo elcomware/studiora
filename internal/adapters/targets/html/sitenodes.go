@@ -126,7 +126,7 @@ func (r *renderer) menu(n design.Node, m, sc string) {
 	if overlay == "" {
 		overlay = "mobile"
 	}
-	classes := []string{"menu", "overlay-" + overlay, stylecss.MenuActiveClass(n), sc}
+	classes := []string{"menu", "overlay-" + overlay, stylecss.MenuActiveClass(n), stylecss.MenuRowsClass(n), sc}
 	if n.Prop("orientation") == "vertical" {
 		classes = append(classes, "is-vertical")
 	}

@@ -68,6 +68,20 @@ are indications:
 - Not run: the Docker engine with Drupal, a person's own Windows computer, and
   the native window.
 
+## Shortcut rails and headers that stay (26 December 2026)
+
+- A menu can be drawn as **shortcut rows** or **tiles**, an expandable section
+  can carry an icon, and an element can appear only after the visitor scrolls
+  ([contracts](contracts/README.md)). Together they make the shortcut boxes
+  that float at the side of a page. The back-to-top button also waits for
+  scrolling and stays under an open menu.
+- A header that stays in view no longer leaves a gap above the page in
+  WordPress when the design asks for none.
+- Looked at in Chromium at 1366 and 390 px in live previews of five sites, one
+  also in Arabic: closed, open, after scrolling, and under open menus.
+- Firefox has no scroll timelines switched on by default, so there the
+  elements show at once. Not tried there, in Safari or on a real phone.
+
 ## Menus in the WordPress preview (26 December 2026)
 
 - Mega panels have a heading area, small group titles, ruled links with

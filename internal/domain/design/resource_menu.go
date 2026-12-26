@@ -199,6 +199,13 @@ func (n Node) ResourceMenu() bool {
 	return n.Type == NodeMenu && n.Prop("menuDisplay") == "resources"
 }
 
+// MenuInRows is true for a menu drawn as a panel of shortcuts.
+func (n Node) MenuInRows() bool {
+	return n.Type == NodeMenu && (n.Prop("menuDisplay") == "rows" || n.Prop("menuDisplay") == "tiles")
+}
+
+func (d Document) UsesMenuRows() bool { return d.anyDesignNode(Node.MenuInRows, false) }
+
 func (d Document) UsesResourceMenus() bool {
 	return d.Schema >= ResourceMenuSchemaVersion && d.anyDesignNode(Node.ResourceMenu, false)
 }

@@ -66,3 +66,38 @@ func setMenus(n *design.Node, submenu, overlay string) {
 		setMenus(&n.Children[i], submenu, overlay)
 	}
 }
+
+// A shortcut rail is an expandable section with a menu in rows.
+func TestShortcutRail(t *testing.T) {
+	src := liveSource(t, project.KindSite, false)
+	d := src.Design
+	d.Schema = design.AuthoringControlsSchemaVersion
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeDetails, Props: map[string]string{"summary": "Guest desk", "labelIcon": "bell"},
+		Children: []design.Node{{Type: design.NodeMenu, Props: map[string]string{"menu": d.Menus[0].ID, "menuDisplay": "rows", "orientation": "vertical", "overlay": "never"}}}})
+	out, err := (Target{}).Compile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	header, css := string(out[0].Files["acme/parts/header.html"]), ""
+	for name, file := range out[0].Files {
+		if strings.HasSuffix(name, ".css") || strings.HasSuffix(name, "theme.json") {
+			css += string(file)
+		}
+	}
+	icon := labelIconClass(d.Parts[0].Nodes[len(d.Parts[0].Nodes)-1])
+	if !strings.Contains(header, `"className":"menu-in-rows menu-as-rows"`) || icon == "" || !strings.Contains(header, icon+`"><summary>Guest desk</summary>`) {
+		t.Errorf("rail lost its look: %s", header)
+	}
+	if !strings.Contains(css, "."+icon) || !strings.Contains(css, ".menu-in-rows .wp-block-navigation__container") {
+		t.Error("the theme has no rules for the rail")
+	}
+}
+
+// A sticky header sits in a wrapper; the page keeps its own gap after it.
+func TestStickyHeaderKeepsRegionGap(t *testing.T) {
+	src := liveSource(t, project.KindSite, false)
+	src.Design.Tokens.RegionGap = "0px"
+	if css := customCSS(src.Design); !strings.Contains(css, ":has(> header) + *") {
+		t.Error("a sticky header leaves a gap above the page")
+	}
+}

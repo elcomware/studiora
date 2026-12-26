@@ -1784,6 +1784,7 @@ export const specs: Spec[] = [
       { key: "menu", label: "Menu", kind: "menu", required: true },
       { key: "menuDisplay", label: "Menu display", kind: "select", options: [
         { value: "", label: "Navigation menu" }, { value: "resources", label: "Resource links" },
+        { value: "rows", label: "Shortcut rows" }, { value: "tiles", label: "Shortcut tiles" },
       ] },
       {
         key: "orientation",

@@ -138,7 +138,7 @@ func customCSS(d *design.Document) string {
 `)
 	}
 	b.WriteString(stylecss.FooterFlowCSS(".wp-site-blocks", ":is(main, .wp-block-post-content, .with-sidebar)", "var(--wp-admin--admin-bar--height, 0px)"))
-	b.WriteString(stylecss.RegionGapCSS(d.Tokens, ":root .wp-site-blocks > header + *, :root .wp-site-blocks > footer"))
+	b.WriteString(stylecss.RegionGapCSS(d.Tokens, ":root .wp-site-blocks > header + *, :root .wp-site-blocks > div:not(.studiora-header-overlay):has(> header) + *, :root .wp-site-blocks > footer"))
 	// WordPress's global root block gap should not detach an optional site strip from its immediate neighbor.
 	b.WriteString(stylecss.OuterStripFlowCSS(":root .wp-site-blocks"))
 	b.WriteString(depthLayoutCSS(d))

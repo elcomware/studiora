@@ -157,7 +157,8 @@ var Vocabulary = map[NodeType]Spec{
 		"languageNames": {"", "code"},
 	}},
 	NodeMenu: {Required: []string{"menu"}, Props: []string{"menu", "orientation", "overlay", "submenu", "menuDisplay", "activeStyle", "activeColor", "panelBackdrop", "panelPlacement", "itemGap"}, Allowed: map[string][]string{
-		"menuDisplay": {"", "resources"},
+		// menuDisplay: rows and tiles (schema 28) draw a panel of shortcuts.
+		"menuDisplay": {"", "resources", "rows", "tiles"},
 		"orientation": {"", "horizontal", "vertical"},
 		// overlay: when the menu collapses behind a toggle button.
 		// "tablet" (schema 28) collapses it on phones and tablets.
@@ -190,7 +191,7 @@ var Vocabulary = map[NodeType]Spec{
 		Allowed: map[string][]string{"descriptionLayout": {"", "stack", "columns", "table"}}},
 	NodeDescriptionItem: {Container: true, Parent: NodeDescriptionList, Children: NodeParagraph,
 		Required: []string{"text"}, Props: []string{"text"}},
-	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"sectionSample", "summary", "open", "toggleStyle", "toggleMark", "toggleColor"},
+	NodeDetails: {Container: true, Required: []string{"summary"}, Props: []string{"labelIcon", "labelIconGap", "labelIconSize", "sectionSample", "summary", "open", "toggleStyle", "toggleMark", "toggleColor"},
 		Allowed: map[string][]string{"toggleStyle": {"", "fill", "outline"}, "toggleMark": {"", "none", "arrow", "plus", "play"}, "sectionSample": {"", "true"}, "open": {"", "true"}}},
 
 	NodePublishedPageList: {Props: []string{"pageListLimit", "pageListOrder", "pageListHome", "pageListBadge", "pageListBadgePosition", "pageListEmpty"}},

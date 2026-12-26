@@ -142,6 +142,7 @@ export const styleSections: {
       { key: "offsetBottom", label: "Bottom offset", kind: "offset" },
       { key: "offsetLeft", label: "Left offset", kind: "offset" },
       { key: "zIndex", label: "Stacking order", kind: "stack" },
+      { key: "appears", label: "Appears", kind: "enum", values: ["always", "scrolled"] },
     ],
   },
   {
