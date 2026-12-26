@@ -73,6 +73,17 @@ export interface ContentLocale {
     "tag": string;
     "label": string;
     "direction"?: string;
+
+    /**
+     * OnPage keeps this language on the pages themselves, as translations of
+     * their words, instead of on a separate page version (schema 29).
+     */
+    "onPage"?: boolean;
+
+    /**
+     * Hidden is a language still being prepared: exports leave it out.
+     */
+    "hidden"?: boolean;
 }
 
 /**
@@ -214,6 +225,11 @@ export interface MenuItem {
     "groupTitle"?: string;
     "panel"?: MenuPanel | null;
     "items"?: MenuItem[] | null;
+
+    /**
+     * Translations say the item in the languages of its page (schema 29).
+     */
+    "translations"?: Translations;
 }
 
 /**
@@ -260,6 +276,12 @@ export interface Node {
     "type": NodeType;
     "props"?: { [_ in string]?: string } | null;
     "children"?: Node[] | null;
+
+    /**
+     * Translations hold the words of the element in other languages (schema
+     * 29); its look, place and children are shared by all of them.
+     */
+    "translations"?: Translations;
 }
 
 /**
@@ -583,6 +605,11 @@ export interface Page {
      */
     "belongsTo"?: string;
     "seo"?: PageSEO | null;
+
+    /**
+     * Translations say this page in the languages it holds (schema 29).
+     */
+    "translations"?: Translations;
     "nodes": Node[] | null;
 }
 
@@ -871,6 +898,26 @@ export interface Tokens {
      */
     "elements"?: { [_ in string]?: { [_ in string]?: string } | null } | null;
 }
+
+/**
+ * Translation is what one language says in place of the original words. It
+ * sits beside them, so it moves, copies and goes with what it belongs to.
+ */
+export interface Translation {
+    "words": { [_ in string]?: string } | null;
+
+    /**
+     * From keeps the original each word was written from. When the original
+     * no longer reads the same, the translation needs another look.
+     */
+    "from"?: { [_ in string]?: string } | null;
+}
+
+/**
+ * Translations are keyed by language tag. One for a language the site no
+ * longer has stays, unused, so that adding the language again brings it back.
+ */
+export type Translations = { [_ in string]?: Translation } | null;
 
 /**
  * WriterCopy is a local list entry. It never includes private draft text.

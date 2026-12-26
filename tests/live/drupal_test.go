@@ -142,7 +142,7 @@ func TestDrupalLivePreview(t *testing.T) {
 	}
 
 	// The site turns French and gets an English home page.
-	saved.Site = &design.Site{Language: "fr", Locales: []design.ContentLocale{{Tag: "en", Label: "English"}}}
+	saved.Site = &design.Site{Language: "fr", Locales: []design.ContentLocale{{Tag: "en", Label: "English", OnPage: true}}}
 	for _, p := range saved.Pages {
 		if p.Home {
 			saved.Pages = append(saved.Pages, design.Page{ID: "home-en", Slug: "home-en", Title: "Hello", Status: design.PagePublished,
@@ -150,6 +150,18 @@ func TestDrupalLivePreview(t *testing.T) {
 			break
 		}
 	}
+	// The About page and the footer hold their English words themselves.
+	english := func(key, words, from string) design.Translations {
+		return design.Translations{"en": {Words: map[string]string{key: words}, From: map[string]string{key: from}}}
+	}
+	for i := range saved.Pages {
+		if p := &saved.Pages[i]; p.Slug == "about" {
+			p.Translations = english("title", "Who we are", p.Title)
+			p.Nodes[len(p.Nodes)-1].Translations = english("text", "Bread for decades", "Baking since 1990")
+		}
+	}
+	footer := saved.Parts[1].Nodes
+	footer[len(footer)-1].Translations = english("text", "The English footer", "Edited in Studio")
 	save(t, e.ss, sum.Dir, saved)
 	if code, home := see(site.URL + "/"); code != http.StatusOK || !strings.Contains(home, `<html lang="fr"`) || !strings.Contains(home, "What we do") {
 		fail("the home page did not turn French", home)
@@ -159,6 +171,14 @@ func TestDrupalLivePreview(t *testing.T) {
 	}
 	if code, about := see(site.URL + "/about"); code != http.StatusOK || !strings.Contains(about, `<html lang="fr"`) || !strings.Contains(about, "Baking since 1990") {
 		fail("a page was lost when the language changed", about)
+	}
+
+	if code, about := see(site.URL + "/en/about"); code != http.StatusOK || !strings.Contains(about, `<html lang="en"`) || !strings.Contains(about, "Who we are") ||
+		!strings.Contains(about, "Bread for decades") || strings.Contains(about, "Baking since 1990") || !strings.Contains(about, "The English footer") {
+		fail("the About page does not speak English", about)
+	}
+	if _, about := see(site.URL + "/about"); strings.Contains(about, "Bread for decades") || !strings.Contains(about, "Edited in Studio") || strings.Contains(about, "The English footer") {
+		fail("the French About page does not keep its own words", about)
 	}
 
 	admin := visitor(t)

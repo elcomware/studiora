@@ -485,7 +485,7 @@ func (r *renderer) mark(scopePath string) string {
 	if !r.src.Preview {
 		return ""
 	}
-	return ` data-studiora="` + esc(scopePath) + `"`
+	return ` data-studiora="` + esc(r.doc.OriginPath(scopePath)) + `"`
 }
 
 func (r *renderer) nodes(base string, nodes []design.Node) {

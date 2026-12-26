@@ -38,6 +38,7 @@ import { describeStructureNode } from "./structureDescription";
 import { PropertySection } from "./PropertySection";
 import { ListTypeConversion } from "./ListTypeConversion";
 import { ListSort } from "./ListSort";
+import { nodeFields, primaryLabel } from "./translations";
 import { hasInspectorTypography, inspectorFieldTab } from "./inspectorCapabilities";
 import { BoxAlignmentControls, ItemAlignmentControls } from "./BoxAlignmentControls";
 import { arrangementOf, setSelectedAlignment, supportsItemAlignment } from "./boxAlignment";
@@ -76,6 +77,7 @@ import { BackgroundChoiceFields } from "./BackgroundChoiceFields";
 const GridSpanDialog = lazy(() => import("./GridSpanDialog"));
 const PublishedPageListFields = lazy(() => import("./PublishedPageListFields"));
 const SiteIdentity = lazy(() => import("./panels").then((panels) => ({ default: panels.SiteIdentity })));
+const LanguageWords = lazy(() => import("./LanguageWords"));
 const ChoiceEditing = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.ChoiceEditing })));
 const FormEditing = lazy(() => import("./FormEditing").then((module) => ({ default: module.FormEditing })));
 const SendChoicesField = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.SendChoicesField })));
@@ -102,6 +104,8 @@ export default function NodeInspector(props: {
   projectDir: string;
   doc: Doc;
   path: string;
+  // The language the canvas shows, when it is not the site's own.
+  language: string;
   onCanvasText: () => void;
   onSelect: (path: string) => void;
   onWritingChange: (text: string, rich: string) => void;
@@ -213,6 +217,9 @@ export default function NodeInspector(props: {
   // These follow the screen size chosen above them, like any style.
   const perDevice = (key: string) => ["group", "columns"].includes(node.type) && key === "gap" || node.type === "column" && key === "width";
   const deviceKey = (key: string) => perDevice(key) ? styleKey(key, props.view.device) : key;
+  // While another language shows, the original words say which they are.
+  const originals = props.language ? nodeFields(node) : [];
+  const fieldLabel = (f: Field) => `${caption(f.label)}${originals.includes(f.key) ? ` (${primaryLabel(doc)})` : ""}`;
   const renderField = (f: Field) => node.type === "embed" && f.key === "video" ? (
     <EmbedSourceField key={`${path}:embed`} video={node.props?.video ?? ""} provider={node.props?.provider ?? "youtube"}
       onCommit={(video, provider) => props.onChange(setProp(setProp(doc, path, "provider", provider), path, "video", video))} />
@@ -259,7 +266,7 @@ export default function NodeInspector(props: {
       <RichText
         key={`${path}:text`}
         id="f-text"
-        label={caption(f.label)}
+        label={fieldLabel(f)}
         text={node.props?.text ?? ""}
         rich={node.props?.rich ?? ""}
         {...wordTokens(doc)}
@@ -275,16 +282,16 @@ export default function NodeInspector(props: {
           }} />}
         onChange={props.onWritingChange}
       />
-      <div className="writing-launch">
+      {!props.language && <div className="writing-launch">
         {inlineTextTypes.has(node.type) && <button type="button" onClick={props.onCanvasText}>{text("writing.canvas")}</button>}
         <button type="button" onClick={props.onExpandText}>{text("writing.expand")}</button>
-      </div>
+      </div>}
     </div>
   ) : (
     <FieldControl
       key={f.key}
       changed={inspectorFieldTab(node.type, f.key) !== "content" && (node.props?.[deviceKey(f.key)] ?? "") !== (fresh?.[f.key] ?? "")}
-      field={f}
+      field={originals.includes(f.key) ? { ...f, label: fieldLabel(f) } : f}
       doc={doc}
       value={node.props?.[deviceKey(f.key)] ?? ""}
       inherited={perDevice(f.key) ? inheritedStyle(node, f.key, props.view.device) : ""}
@@ -408,6 +415,10 @@ export default function NodeInspector(props: {
     appearance: "inspector.appearanceTab", motion: "inspector.motionTab",
   } as const;
 
+  const languageWords = !!doc.site?.locales?.some((item) => item.onPage) && <Suspense fallback={null}>
+    <LanguageWords key={path} doc={doc} path={path} node={node} language={props.language} latest={props.latestDoc} onChange={props.onChange} />
+  </Suspense>;
+
   return (
     <Finding.Provider value={finding}>
     <div className="inspector-body" ref={body}>
@@ -514,6 +525,7 @@ export default function NodeInspector(props: {
             }}>{text("sections.keepCopy")}</button>
           </div>
         )}
+        {props.language && languageWords}
         {node.type === "slideshow" && (
           <SlideEditing show={path} owner={node} latest={props.latestDoc} change={props.onChange}
             select={props.onSelect} image={props.onInsertImage} background={() => setTab("appearance")} />
@@ -527,6 +539,7 @@ export default function NodeInspector(props: {
         </Suspense>}
         {node.type === "site-title" && <Suspense fallback={null}><SiteIdentity doc={doc} onChange={props.onChange} /></Suspense>}
         {contentFields.map(renderField)}
+        {!props.language && languageWords}
         {(node.type === "choice" || node.type === "choice-option") && <Suspense fallback={null}>
           <ChoiceEditing key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} onSelect={props.onSelect} />
         </Suspense>}

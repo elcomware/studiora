@@ -21,6 +21,7 @@
 | [0017](0017-own-window-bar.md) | Studiora draws its own window bar on Linux and Windows | Accepted |
 | [0019](0019-agpl-licence.md) | The app is licensed under the AGPL, version 3; exports belong to their makers | Accepted |
 | [0020](0020-signed-add-ons.md) | Add-ons are signed packs whose code runs as WebAssembly | Accepted |
+| [0021](0021-languages-on-the-page.md) | A page can hold its words in several languages; targets get one page for each | Accepted |
 | [0022](0022-drupal-content-module.md) | A module brings a website's content into Drupal | Accepted |
 | [0023](0023-drawn-theme-picture.md) | A theme's preview picture is drawn from the design, in Go | Accepted |
 | [0025](0025-drupal-live-preview.md) | Drupal's live preview runs in the WordPress preview's engine | Accepted |

@@ -40,6 +40,31 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
   picture under Appearance, the module's author under Extend and its Help page.
 - Not run: the Docker engine with Drupal, Windows, and the native window.
 
+## One page in several languages (25 December 2026)
+
+A page can hold its words in a second language, so its design exists once
+([ADR 0021](adr/0021-languages-on-the-page.md), schema 29).
+
+- **Website settings, Language** adds a language on the same page or, as before,
+  on separate pages. The code fills in the name and the reading direction.
+- A **language bar** above the page switches what the page shows, header, menu
+  and footer included. It counts what is left, goes to the next text and says
+  whether visitors see the language. Arabic and other languages that read the
+  other way are mirrored.
+- **Writing on the page** writes the language shown. Missing texts have a dotted
+  line and show the original; texts whose original changed have a wavy line. The
+  inspector shows the words of the selected element or menu in both languages,
+  and Page settings the title, address and search words.
+- **Static HTML** gets a folder per language and **WordPress** a page per
+  language. The language switcher now links those pages without Polylang, also
+  in the live preview. **Drupal** gets a translation of the page.
+- The editor offers two languages on a page. A project with more opens, saves and
+  exports whole. Not there yet: a font per language, elements shown in one
+  language only, joining separate page copies into one.
+- Checked by `internal/domain/design/translations_test.go`,
+  `internal/application/studio/translations_test.go` (canvas, static HTML and
+  WordPress content) and `frontend/e2e/page-languages.spec.ts` (Chromium).
+
 ## Authoring controls (24 December 2026)
 
 Closes gaps found while rebuilding real sites, and the export faults behind

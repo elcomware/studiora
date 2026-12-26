@@ -1,11 +1,11 @@
 import { postTemplate, templateFor, type DNode, type Doc, type PostView } from "./doc";
 
-export type CanvasDraft = { design: Doc; pageId: string; view: PostView };
+export type CanvasDraft = { design: Doc; pageId: string; view: PostView; language?: string };
 
 // Project the visible draft, not the saved document. Keep route and language
 // summaries for links to pages that do not belong to the visible tree.
 export function canvasPayload(draft: CanvasDraft): CanvasDraft {
-  const { design, pageId, view } = draft;
+  const { design, pageId, view, language } = draft;
   const activePage = design.pages?.find((page) => page.id === pageId);
   const layout = view ? postTemplate(design, view) : templateFor(design, activePage);
   const partsById = new Map((design.parts ?? []).map((part) => [part.id, part]));
@@ -32,7 +32,7 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
   if (!view) walk(activePage?.nodes);
 
   return {
-    pageId, view,
+    pageId, view, ...(language && { language }),
     design: {
       schema: design.schema, revision: design.revision,
       meta: design.meta,
@@ -46,7 +46,7 @@ export function canvasPayload(draft: CanvasDraft): CanvasDraft {
       } : design.site,
       pages: design.pages?.map((page) => (!view && page === activePage) ? page : ({
         id: page.id, slug: page.slug, title: page.title, status: page.status,
-        home: page.home, language: page.language, translationOf: page.translationOf, belongsTo: page.belongsTo, nodes: null,
+        home: page.home, language: page.language, translationOf: page.translationOf, belongsTo: page.belongsTo, translations: page.translations, nodes: null,
       })) ?? null,
       // The document validator still requires the reserved index template.
       templates: design.templates?.flatMap((item) => item === layout ? [item] :

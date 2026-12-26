@@ -92,7 +92,11 @@ const LabelIconSchemaVersion = 27
 // AuthoringControlsSchemaVersion protects the controls in authoring_controls.go.
 const AuthoringControlsSchemaVersion = 28
 
-const MaxReadableSchemaVersion = AuthoringControlsSchemaVersion
+// TranslationSchemaVersion protects pages that hold their words in several
+// languages. An older build would drop the translations when it saves.
+const TranslationSchemaVersion = 29
+
+const MaxReadableSchemaVersion = TranslationSchemaVersion
 
 const (
 	maxHeldSections   = 16
@@ -131,7 +135,7 @@ func (d Document) PublishedDesign() Document {
 	if d.Schema >= SharedDividerStyleSchemaVersion && d.Schema <= MaxReadableSchemaVersion {
 		d = stripDividerStyleReferences(d)
 	}
-	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion || d.Schema == AuthoringControlsSchemaVersion {
+	if d.Schema == ListStyleSchemaVersion || d.Schema == ListStyleDefaultSchemaVersion || d.Schema == PublishedPageListSchemaVersion || d.Schema == FixedDividerColorSchemaVersion || d.Schema == AdaptiveGridSchemaVersion || d.Schema == SharedDividerStyleSchemaVersion || d.Schema == PhotoLabelSchemaVersion || d.Schema == HorizontalStepSchemaVersion || d.Schema == SiteScrollbarSchemaVersion || d.Schema == TextureOpacitySchemaVersion || d.Schema == PhotoLabelBackgroundSchemaVersion || d.Schema == SlideshowNavigationSchemaVersion || d.Schema == ScrollToTopStyleSchemaVersion || d.Schema == LabelIconSchemaVersion || d.Schema == AuthoringControlsSchemaVersion || d.Schema == TranslationSchemaVersion {
 		d.Schema = d.protectedSchema(SchemaVersion, false)
 	} else if d.Schema == EditorTraySchemaVersion {
 		d.Schema = SchemaVersion
@@ -150,6 +154,9 @@ func hasTextureOpacity(props map[string]string) bool {
 // separately versioned features it contains. Existing versions are sticky.
 func (d Document) protectedSchema(floor int, private bool) int {
 	found := max(SchemaVersion, floor)
+	if d.usesTranslations() {
+		found = max(found, TranslationSchemaVersion)
+	}
 	if d.Tokens.ScrollToTopStyle != "" {
 		found = max(found, ScrollToTopStyleSchemaVersion)
 	}
@@ -159,7 +166,7 @@ func (d Document) protectedSchema(floor int, private bool) int {
 	if d.Tokens.usesAuthoringControls() || d.navigationUsesAuthoringControls() {
 		found = max(found, AuthoringControlsSchemaVersion)
 	}
-	if found >= MaxReadableSchemaVersion {
+	if found >= AuthoringControlsSchemaVersion {
 		return found
 	}
 	if private && len(d.DividerStyles) != 0 {
