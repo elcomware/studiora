@@ -149,7 +149,7 @@ func TestPackAddsItsPluginAndSeesNothingElse(t *testing.T) {
 func TestBrokenAnswersLeaveTheExportWithoutTheAddOn(t *testing.T) {
 	s := newSet(t)
 	addPack(t, s, "1.0.0", "2026-12-25", packKey)
-	for _, title := range []string{"crash", "memory", "nonsense", "outside", "other folder", "taken", "theme", "version", "endless"} {
+	for _, title := range []string{"crash", "memory", "nonsense", "outside", "other folder", "taken", "theme", "version", "activate", "endless"} {
 		if title == "endless" {
 			usual := callTime
 			callTime = time.Second
