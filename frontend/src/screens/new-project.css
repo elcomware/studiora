@@ -52,6 +52,8 @@
 .setup-fields :is(input:not([type="radio"]), select) { min-block-size: 42px; border-radius: 8px; }
 .setup-fields #setup-name { min-block-size: 50px; padding-inline: 14px; font-size: 18px; font-weight: 600; }
 .setup-fields #setup-name::placeholder { color: var(--muted); font-weight: 400; }
+.setup-target { display: flex; align-items: center; gap: 10px; }
+.setup-target select { flex: 1; min-inline-size: 0; }
 .setup-hint { color: var(--muted); font-size: 12px; line-height: 1.45; }
 
 .setup-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: var(--hover); }

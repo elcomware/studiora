@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { TargetChoice } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Message } from "../i18n/messages";
+import { CmsLogo } from "./CmsLogo";
 import { capabilityRows } from "./capabilities";
 import { spec, type Doc } from "./doc";
 import { styleProps } from "./styles";
@@ -68,7 +69,7 @@ export function CapabilityMatrix({ doc, targets }: { doc: Doc; targets: TargetCh
           <thead><tr>
             <th scope="col">{text("export.capabilityFeature")}</th>
             {result.targets.map((target) => <th key={target.id} scope="col">
-              {target.name}{target.targetVersion && <small className="muted">{target.targetVersion}</small>}
+              <span className="cms-name"><CmsLogo id={target.id} size={20} />{target.name}</span>{target.targetVersion && <small className="muted">{target.targetVersion}</small>}
             </th>)}
           </tr></thead>
           <tbody>{result.rows.map((row) => <tr key={row.feature}>

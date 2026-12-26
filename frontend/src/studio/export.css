@@ -15,9 +15,6 @@
 .export-targets strong { font-size: 13.5px; font-weight: 600; }
 .export-targets small { color: var(--muted); font-size: 12px; }
 .export-targets .export-home { color: var(--accent); font-weight: 500; }
-.export-mark { flex: none; display: grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 9px; background: var(--tool-soft); color: var(--accent); font-size: 13px; font-weight: 650; }
-.export-targets label:has(input:checked) .export-mark { background: var(--accent); color: var(--accent-text); }
-.export-targets label:not([data-usable]) .export-mark { background: var(--field); color: var(--muted); }
 
 .export-detail { min-inline-size: 0; display: grid; gap: 20px; }
 .export-detail > * { margin: 0; }
