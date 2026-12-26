@@ -12,7 +12,7 @@ import (
 // WordPress, where the companion plugin syncs them
 // (includes/class-studiora-content.php). Portable exports use WXR instead.
 // The format is a contract between this file and the companion plugin;
-// see docs/contracts/live-content.md.
+// see docs/contracts/wordpress-content.md.
 const (
 	// ContentFile is the file the companion plugin reads.
 	ContentFile = "pages.json"
@@ -45,11 +45,13 @@ type liveContent struct {
 	// Title is the site title; the plugin sets it when it changes.
 	Title string     `json:"title,omitempty"`
 	Pages []LivePage `json:"pages"`
+	// Media are the website's own files, for the Media Library.
+	Media []LiveMedia `json:"media,omitempty"`
 }
 
 func compileLiveContent(src ports.Source) (export.Bundle, error) {
 	d := src.Design
-	out := liveContent{Version: ContentVersion, Title: src.SiteTitle(), Pages: []LivePage{}}
+	out := liveContent{Version: ContentVersion, Title: src.SiteTitle(), Pages: []LivePage{}, Media: liveMedia(src)}
 	for _, p := range d.Pages {
 		w := newBlockWriter(src)
 		w.language = d.PageLanguage(p)

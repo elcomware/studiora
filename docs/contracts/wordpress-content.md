@@ -24,6 +24,19 @@ Reading options or connect the imported menu to an existing template; do
 this explicitly in WordPress after reviewing the content. Do not overwrite
 existing posts, menus, or Reading options on theme activation.
 
+### Media in the live preview
+
+pages.json lists the website's own files under `media`: `file` (in the theme,
+relative to wp-content), `title`, `alt` and `stamp`, which changes with the
+file. The companion plugin keeps one Media Library item for each, a copy in
+the uploads folder, in the order the pages show them. It takes the same file
+types as the portable content, so the library shows what an import brings. It
+makes the small versions of pictures when the library first shows them, for a
+few seconds in each request. Pages in the preview still read their pictures
+from the theme. A file that leaves the design leaves the library; media added
+in WordPress is not touched. The field is additive: an older companion plugin
+ignores it.
+
 ### Published photo-only galleries
 
 A managed gallery on a published site page can import as an editable native

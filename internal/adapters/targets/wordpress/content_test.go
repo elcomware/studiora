@@ -85,3 +85,53 @@ func TestLiveContentPages(t *testing.T) {
 		t.Fatal("home page has no content")
 	}
 }
+
+// The Media Library gets the website's own files, those of the home page
+// first, with their descriptions. Files WordPress refuses stay in the theme.
+func TestLiveContentMedia(t *testing.T) {
+	src := liveSource(t, project.KindSite, true)
+	picture := func(name, alt string) design.Node {
+		return design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/" + name, "alt": alt}}
+	}
+	src.Design.Pages = []design.Page{
+		{ID: "about", Slug: "about", Title: "About", Status: design.PagePublished},
+		{ID: "contact", Slug: "contact", Title: "Contact", Status: design.PagePublished, Nodes: []design.Node{picture("team.webp", "The team"), picture("bread.webp", "Bread")}},
+		{ID: "home", Slug: "home", Title: "Home", Home: true, Status: design.PagePublished, Nodes: []design.Node{
+			{Type: design.NodeGroup, Props: map[string]string{"backgroundImage": "assets/bread.webp"}, Children: []design.Node{picture("logo.svg", "Logo")}}}},
+	}
+	src.Assets = map[string][]byte{"a-spare.png": []byte("spare"), "bread.webp": []byte("bread"), "team.webp": []byte("team"), "logo.svg": []byte("<svg/>"), "font.woff2": []byte("font")}
+	media := func() []LiveMedia {
+		t.Helper()
+		bundles, err := Target{}.Compile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got liveContent
+		if err := json.Unmarshal(bundles[1].Files["acme-content/"+ContentFile], &got); err != nil {
+			t.Fatal(err)
+		}
+		return got.Media
+	}
+	got := media()
+	want := []LiveMedia{
+		{File: "themes/acme/assets/bread.webp", Title: "bread", Alt: "Bread"},
+		{File: "themes/acme/assets/team.webp", Title: "team", Alt: "The team"},
+		{File: "themes/acme/assets/a-spare.png", Title: "a-spare"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("media = %+v", got)
+	}
+	for i, m := range got {
+		if m.Stamp == "" {
+			t.Errorf("%s has no stamp", m.File)
+		}
+		m.Stamp = ""
+		if m != want[i] {
+			t.Errorf("media %d = %+v, want %+v", i, m, want[i])
+		}
+	}
+	src.Assets["bread.webp"] = []byte("fresh bread")
+	if again := media(); again[0].Stamp == got[0].Stamp || again[1].Stamp != got[1].Stamp {
+		t.Error("only a changed file gets another stamp")
+	}
+}
