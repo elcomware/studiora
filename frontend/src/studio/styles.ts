@@ -101,7 +101,6 @@ export const styleSections: {
       { key: "color", label: "Colour", kind: "color" },
       { key: "fontFamily", label: "Font", kind: "font" },
       { key: "fontSize", label: "Size", kind: "fontSize" },
-      { key: "maxFontSize", label: "Largest size", kind: "length" },
       {
         key: "fontWeight",
         label: "Weight",
@@ -114,6 +113,7 @@ export const styleSections: {
       { key: "textDecoration", label: "Underline", kind: "enum", values: ["none", "underline"] },
       { key: "textWrap", label: "Line lengths", kind: "enum", values: ["wrap", "balance"] },
       { key: "textAlign", label: "Alignment", kind: "enum", values: ["left", "center", "right"] },
+      { key: "maxFontSize", label: "Largest size", kind: "length" },
     ],
   },
   {
