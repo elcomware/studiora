@@ -66,6 +66,9 @@ func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
 	default:
 		m = append(m, Mount{Host: built, Guest: wpContent + "/themes/" + spec.Slug})
 	}
+	for _, p := range spec.Plugins {
+		m = append(m, Mount{Host: filepath.Join(spec.BuildDir, p.Root), Guest: wpContent + "/plugins/" + p.Root})
+	}
 	return m
 }
 
@@ -170,24 +173,32 @@ func blueprintPath(l project.Layout, target string) string {
 // SiteURL is the loopback URL of a site on port.
 func SiteURL(port int) string { return fmt.Sprintf("http://127.0.0.1:%d", port) }
 
-// adminPath is where the running site is managed. The server signs the browser
-// in on its first visit (--login).
-const adminPath = "/wp-admin/"
+// adminPath is where the running site is managed. It asks for a new sign-in:
+// --login only signs a browser in once, and its cookies are shared by every
+// preview on this computer, so a second start or project would ask for a
+// password nobody was given.
+const adminPath = "/wp-admin/?playground_force_auto_login_as_user=admin"
 
 type step map[string]any
 
 // Blueprint returns the boot blueprint. Steps that would overwrite the
 // user's choices (theme, site title) run only on first boot; activating the
-// companion plugin and the plugin being built runs every boot.
+// companion plugin, the plugin being built and the add-ons' runs every boot.
 func Blueprint(spec ports.SiteSpec, firstBoot bool) ([]byte, error) {
 	steps := []step{
-		{"step": "defineWpConfigConsts", "consts": map[string]any{"STUDIORA_DESKTOP": true}},
+		{"step": "defineWpConfigConsts", "consts": map[string]any{
+			"STUDIORA_DESKTOP":                    true,
+			"PLAYGROUND_FORCE_AUTO_LOGIN_ENABLED": true, // for adminPath
+		}},
 		{"step": "activatePlugin", "pluginPath": CompanionSlug + "/studiora.php"},
 	}
 	landing := "/"
 	if spec.Kind == project.KindPlugin {
 		steps = append(steps, step{"step": "activatePlugin", "pluginPath": wordpress.ActivationPath(spec.Slug)})
 		landing = "/wp-admin/plugins.php"
+	}
+	for _, p := range spec.Plugins {
+		steps = append(steps, step{"step": "activatePlugin", "pluginPath": p.Activate})
 	}
 	if firstBoot {
 		if spec.Kind != project.KindPlugin {

@@ -771,8 +771,11 @@ a JSON answer on standard output, within 10 seconds and 256 MiB.
 The hook `bundles` receives `contract`, `hook`, `target`, `kind`, `live`,
 `name`, `slug`, `siteTitle` and `design`. It answers
 `{"bundles": [{"kind": "plugin", "root", "version", "files"}]}`, with file
-paths under `root` and contents in base64. Only exports call it so far; the
-live preview does not.
+paths under `root` and contents in base64. Exports call it, and so does the live
+preview (`live` is true), at its start and after each save. A plugin with
+`"activate": "<root>/<file>.php"` is put in the preview's WordPress and switched
+on at each start; one without it is left out there. An add-on that is new or
+removed shows at the next start.
 
 The hook `starters` makes no call and needs no `addon.wasm`. Its designs are
 laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
@@ -780,6 +783,23 @@ laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
 `cover-large.webp` (1280x720). They join the gallery after the built-in
 starters, which they cannot replace. A project made from one is an ordinary
 project: it opens and exports without the add-on.
+
+The hook `panel` adds a screen to the Studio and needs no `addon.wasm`. The pack
+holds `ui.js`, a JavaScript module, and `ui.css` if it wants one, served from
+memory at `/add-on/<id>/<version>/`. The manifest's `place` says where the
+Studio offers it; `languages`, beside the language bar, is the only place so
+far, and an unknown place is not shown. The module's default export receives a
+host object with `contract`, `React`, `Icon`, `WordEditor`,
+`saveFile(title, name, text)` and `words` (reading and writing translations),
+and returns a React component. `writeWord` takes an optional `from`, the
+original the words were written for; an empty one says that they are not
+finished, so they wait under "Check again". That component receives `doc`, `page`, `language`, `locale`, `edit(change)` and
+`open(page, language, word)`. It imports nothing from the app
+(`frontend/src/studio/AddOnPanel.tsx`). A screen that fails is closed off and
+the Studio goes on.
+
+`permissions` in the manifest lifts a limit of the editor. `languages` lets a
+page hold more than two. It is asked only when a language is added.
 
 The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `/v1/activate` (`key`, `computer`), `/v1/refresh` and `/v1/deactivate` (also

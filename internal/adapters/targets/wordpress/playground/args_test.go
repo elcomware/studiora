@@ -89,6 +89,22 @@ func TestPluginProjectMountsIntoPlugins(t *testing.T) {
 	}
 }
 
+func TestAddOnPluginsAreMountedAndSwitchedOnAtEveryStart(t *testing.T) {
+	s := spec()
+	s.Plugins = []ports.LivePlugin{{Root: "site-notes", Activate: "site-notes/site-notes.php"}}
+	mounts := Mounts(s, "")
+	want := Mount{Host: filepath.Join(s.BuildDir, "site-notes"), Guest: "/wordpress/wp-content/plugins/site-notes"}
+	if last := mounts[len(mounts)-1]; last != want {
+		t.Fatalf("mounts = %+v", mounts)
+	}
+	for _, first := range []bool{true, false} {
+		data, err := Blueprint(s, first)
+		if err != nil || !strings.Contains(string(data), `"pluginPath": "site-notes/site-notes.php"`) {
+			t.Fatalf("first %t: %v\n%s", first, err, data)
+		}
+	}
+}
+
 type blueprint struct {
 	LandingPage string           `json:"landingPage"`
 	Steps       []map[string]any `json:"steps"`

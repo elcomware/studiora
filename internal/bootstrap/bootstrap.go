@@ -149,6 +149,7 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 		Studio:   studioSvc,
 		Windows:  windows,
 		Dialogs:  dialogs,
+		Panels:   packs,
 		Activation: &activation.Service{Store: packs, Clock: clock,
 			Trusted: len(packs.Keys.Packs) > 0 && len(packs.Keys.Licences) > 0},
 	}
@@ -185,8 +186,9 @@ func (s *Services) PrepareAddOns() {
 	}()
 }
 
-// Handler serves the frontend, the canvas under /preview/ and the starter
-// gallery's thumbnails under /starter-preview/.
+// Handler serves the frontend, the canvas under /preview/, the starter
+// gallery's thumbnails under /starter-preview/ and add-on screens under
+// /add-on/.
 func (s *Services) Handler(assets http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, desktop.PreviewPrefix) {
@@ -195,6 +197,10 @@ func (s *Services) Handler(assets http.Handler) http.Handler {
 		}
 		if strings.HasPrefix(r.URL.Path, desktop.StarterPreviewPrefix) {
 			s.Starters.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, desktop.AddOnPrefix) {
+			desktop.AddOnHandler{Panels: s.AddOns}.ServeHTTP(w, r)
 			return
 		}
 		assets.ServeHTTP(w, r)

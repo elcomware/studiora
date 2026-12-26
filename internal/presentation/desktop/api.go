@@ -41,6 +41,8 @@ type API struct {
 	Dialogs  Dialogs
 	// Activation puts paid add-ons in use.
 	Activation *activation.Service
+	// Panels are the screens add-ons bring; nil when there are none.
+	Panels ports.AddOnPanels
 	// Browser is true when the app is served to a web browser (Wails server
 	// mode) instead of running in native windows.
 	Browser      bool

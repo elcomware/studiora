@@ -57,6 +57,13 @@ describe("one page in several languages", () => {
     expect(getNode(keepWord(doc, "home", "page:home/0", "text", "fr"), "page:home/0")!.translations!.fr.words).toEqual({ text: "Fresh fish", rich: "<strong>Fresh</strong> fish" });
   });
 
+  it("keeps words that are not finished for another look", () => {
+    expect(readWord(doc, "home", "page:home/0", "text", "fr")?.styled).toBe("<strong>Fresh</strong> fish");
+    const begun = writeWord(doc, "home", "page:home/0", "text", "fr", { text: "Fresh fish, 9 €", from: "" });
+    expect(readWord(begun, "home", "page:home/0", "text", "fr")).toMatchObject({ state: "check", from: "" });
+    expect(readWord(keepWord(begun, "home", "page:home/0", "text", "fr"), "home", "page:home/0", "text", "fr")).toMatchObject({ state: "ready", text: "Fresh fish, 9 €" });
+  });
+
   it("translates menus and the page title, but not the name of the site", () => {
     const menu = writeCopy(doc, "home", "", "menu:main/0:panel.title", { text: "Préparer", rich: "" }, "fr");
     expect(menu.menus![0].items![0]).toMatchObject({ panel: { title: "Plan" }, translations: { fr: { words: { "panel.title": "Préparer" } } } });
@@ -67,6 +74,7 @@ describe("one page in several languages", () => {
 
   it("holds two languages on a page and leaves separate versions alone", () => {
     expect(canAddLanguage(doc)).toBe(false);
+    expect(canAddLanguage(doc, ["languages"])).toBe(true);
     expect(canAddLanguage({ ...doc, site: { language: "en", locales: [{ tag: "de", label: "Deutsch" }] } })).toBe(true);
     expect(missingLanguages(doc, home).map(({ tag }) => tag)).toEqual(["de"]);
     const apart = { ...doc, pages: [...doc.pages!, { id: "accueil", slug: "accueil", title: "Accueil", status: "draft", language: "fr", translationOf: "home", nodes: [] }] } as Doc;

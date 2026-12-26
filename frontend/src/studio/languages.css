@@ -1,5 +1,5 @@
 /* The languages of the open page, above the canvas. */
-.language-bar { display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-block-size: 36px; padding: 4px 12px; border-block-end: 1px solid var(--line); background: var(--surface); font-size: 12px; }
+.language-bar { container-type: inline-size; display: flex; flex: none; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-block-size: 36px; padding: 4px 12px; border-block-end: 1px solid var(--line); background: var(--surface); font-size: 12px; }
 .language-tabs { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 6px; background: #f0f2f5; }
 .studio .language-tabs > button { display: flex; align-items: center; gap: 6px; min-block-size: 24px; padding: 0 10px; border: 0; border-radius: 4px; background: none; color: var(--text); font: inherit; }
 .studio .language-tabs > button:hover { background: #e3e7ee; }
@@ -7,8 +7,12 @@
 .studio .language-tabs > .language-add { padding: 0 6px; color: var(--muted); }
 .language-tabs small { min-inline-size: 18px; padding: 0 5px; border-radius: 9px; background: #e9e5fb; color: #4b3a9c; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
 .language-todo { display: flex; align-items: center; gap: 5px; color: #57534e; }
+/* The language's own button shows the same number: with little room, the sentence goes first. */
+@container (max-width: 900px) { .language-todo { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); } .studio .language-bar .language-next { padding: 0 3px; } }
 .studio .language-next { display: flex; align-items: center; gap: 5px; min-block-size: 24px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--accent); font: inherit; font-weight: 600; }
 .studio .language-next:hover { background: var(--hover); }
+.language-visible + .language-panel { margin-inline-start: 0; }
+.language-panel { margin-inline-start: auto; }
 .language-visible { display: flex; align-items: center; gap: 6px; margin-inline-start: auto; color: #57534e; cursor: pointer; }
 .language-visible > input { appearance: none; position: relative; flex: none; inline-size: 28px; block-size: 16px; margin: 0; border-radius: 8px; background: #a8a29e; cursor: pointer; transition: background .12s; }
 .language-visible > input::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; inline-size: 12px; block-size: 12px; border-radius: 50%; background: #fff; transition: inset-inline-start .12s; }
