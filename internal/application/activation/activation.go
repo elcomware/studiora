@@ -336,3 +336,11 @@ func (s *Service) AddFile(data []byte) State {
 
 // ComputerCode is what the request file for another computer holds.
 func (s *Service) ComputerCode() (string, error) { return s.Store.ComputerCode() }
+
+// Offer is what can be bought now. Prices and words are the shop's.
+func (s *Service) Offer(ctx context.Context) (ports.AddOnOffer, error) {
+	if err := s.ready(); err != nil {
+		return ports.AddOnOffer{}, err
+	}
+	return s.Shop.Offer(ctx)
+}

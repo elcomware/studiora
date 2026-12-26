@@ -14,6 +14,17 @@ export interface AddOnExtras {
 }
 
 /**
+ * AddOnOffer is what the shop sells.
+ */
+export interface AddOnOffer {
+    /**
+     * Currency is an ISO 4217 code.
+     */
+    "currency": string;
+    "plans": AddOnPlan[] | null;
+}
+
+/**
  * AddOnPanel is a screen a pack adds.
  */
 export interface AddOnPanel {
@@ -22,6 +33,39 @@ export interface AddOnPanel {
     "version": string;
     "place": string;
     "styled": boolean;
+}
+
+/**
+ * AddOnPlan is one thing on sale. Its texts come from the shop.
+ */
+export interface AddOnPlan {
+    "id": string;
+    "title": string;
+    "description": string;
+
+    /**
+     * for one year
+     */
+    "price": number;
+
+    /**
+     * Computers is how many may use one key, null without limit.
+     */
+    "computers": number | null;
+    "features": AddOnPlanFeature[] | null;
+
+    /**
+     * Buy is the page to pay on.
+     */
+    "buy": string;
+}
+
+/**
+ * AddOnPlanFeature is a line about a plan. Value may be "".
+ */
+export interface AddOnPlanFeature {
+    "title": string;
+    "value": string;
 }
 
 /**

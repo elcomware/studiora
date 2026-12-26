@@ -806,7 +806,9 @@ The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `install`), `/v1/packs` and `/v1/packs/<file>` (`licence`). The first two
 answer `install` and `licence`. Each key has its own licence, and the app keeps
 several. A refusal is a status below 500 with
-`{"error": "<code>"}`.
+`{"error": "<code>"}`. `GET /v1/plans` lists what is on sale: `currency` and
+`plans` with `id`, `title`, `description`, yearly `price`, `computers`,
+`features` and the `https` page to `buy` on. The app holds no price or plan.
 
 ## History
 | Date | Change |
