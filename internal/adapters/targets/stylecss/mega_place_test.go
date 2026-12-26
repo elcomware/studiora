@@ -19,9 +19,25 @@ func TestMegaPlacement(t *testing.T) {
 		}
 	}
 	css := MegaPlaceCSS(".item", " > .panel", "70rem")
-	for _, want := range []string{"inset: 100% max(1rem, calc((100% - 70rem) / 2)) auto", "inset-inline: 0; padding-inline: max(1rem", ":where(header:has("} {
+	for _, want := range []string{"inset: 100% max(var(--studiora-menu-edge, 1rem), calc((100% - 70rem) / 2)) auto", "inset-inline: 0; border-inline: 0; padding-inline: max(var(--studiora-menu-edge, 1rem)", ":where(header:has("} {
 		if !strings.Contains(css, want) {
 			t.Errorf("missing %q in %s", want, css)
 		}
+	}
+}
+
+// Panels start where the header row's own content does, on every device.
+func TestMenuEdgeCSS(t *testing.T) {
+	menu := design.Node{Type: design.NodeMenu, Props: map[string]string{"menu": "main", "submenu": "mega", "panelPlacement": "window"}}
+	row := design.Node{Type: design.NodeGroup, Children: []design.Node{menu}}
+	bar := design.Node{Type: design.NodeGroup, Props: map[string]string{"paddingX": "1rem", "paddingX@desktop": "5vw"}, Children: []design.Node{row}}
+	d := &design.Document{Parts: []design.Part{{ID: "header", Nodes: []design.Node{bar}}}}
+	want := ":root ." + Class(bar) + " { --studiora-menu-edge: 1rem; }\n@media (min-width: 1024px) {\n:root ." + Class(bar) + " { --studiora-menu-edge: 5vw; }\n}\n"
+	if got := (Options{}).MenuEdgeCSS(d); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	menu.Props["panelPlacement"] = ""
+	if got := (Options{}).MenuEdgeCSS(d); got != "" {
+		t.Errorf("a menu that opens panels under its words needs no edge: %s", got)
 	}
 }

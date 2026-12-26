@@ -97,6 +97,10 @@ a { color: inherit; text-decoration: underline; }
 	b.WriteString(`.studiora-language-switcher ul { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; list-style: none; padding: 0; margin: 0; }
 .studiora-language-switcher a { display: inline-block; padding: .35em .55em; }
 .studiora-language-switcher a[aria-current] { font-weight: 700; text-decoration: none; }
+.studiora-language-switcher.is-codes ul { gap: 0; flex-wrap: nowrap; }
+.studiora-language-switcher.is-codes a { text-decoration: none; }
+.studiora-language-switcher.is-codes a:not([aria-current]) { opacity: .75; }
+.studiora-language-switcher.is-codes a:not([aria-current]):is(:hover, :focus-visible) { opacity: 1; text-decoration: underline; }
 .skip-link {
   position: absolute; inset-inline-start: 1rem; inset-block-start: 1rem;
   inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;

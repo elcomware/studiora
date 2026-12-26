@@ -87,6 +87,8 @@ older builds then reject the project rather than drop the setting.
   `tokens.elements` keys `button-text` and `button-text:hover`.
 - *Menus.* `overlay: "tablet"` collapses below 1024px; `itemGap` is the space
   between top-level items.
+- *Language switcher.* `languageNames: "code"` shows each language's code (EN,
+  FR) instead of its name, which stays the link's accessible name.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
   `cardHeights: "equal"` makes the only element of each column as tall as the
   row.

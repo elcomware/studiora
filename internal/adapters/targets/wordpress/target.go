@@ -374,6 +374,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		CardFilter:  d.FiltersCards(),
 		Choice:      usesNode(d, choice.Uses),
 		Tabs:        usesNode(d, tabs.Uses),
+		FoldedMenus: foldsMenus(d),
 		Downloads:   usesNode(d, design.Node.SavesDownload),
 		VisitorList: usesNode(d, func(n design.Node) bool { _, active := n.VisitorListOptions(); return active }),
 		PricingBilling: usesNode(d, func(n design.Node) bool {
@@ -394,6 +395,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	}
 	if f.Tabs {
 		put(tabs.Script, []byte(tabs.JS))
+	}
+	if f.FoldedMenus {
+		put(menuScript, menuJS)
 	}
 	if f.CardFilter {
 		put(cardfilter.Script, []byte(cardfilter.JS))

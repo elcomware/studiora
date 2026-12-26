@@ -1997,7 +1997,12 @@ export const specs: Spec[] = [
   {
     type: "language-switcher",
     label: "Language switcher",
-    fields: [{ key: "label", label: "Accessible label", kind: "text" }],
+    fields: [
+      { key: "languageNames", label: "Show languages as", kind: "select", options: [
+        { value: "", label: "Names" }, { value: "code", label: "Short codes (EN, FR)" },
+      ] },
+      { key: "label", label: "Accessible label", kind: "text" },
+    ],
     make: () => ({ type: "language-switcher" }),
   },
   // S7 (R19, ADR 0015): posts are designed in templates; their content

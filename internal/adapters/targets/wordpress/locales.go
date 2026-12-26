@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 
+	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/domain/design"
 	"studiora/internal/ports"
 )
@@ -92,12 +93,7 @@ func versionOf(src ports.Source, page design.Page) pageVersion {
 	if v.Direction == "" {
 		v.Direction = "ltr"
 	}
-	v.Name = v.Tag
-	for _, l := range d.Site.Locales {
-		if strings.EqualFold(l.Tag, v.Tag) && l.Label != "" {
-			v.Name = l.Label
-		}
-	}
+	v.Name = d.LanguageName(v.Tag)
 	// A translated home page has the home page's layout, as in Static HTML.
 	primary, ok := d.Page(page.TranslationOf)
 	v.Home = ok && primary.Home && page.Template == ""
@@ -140,6 +136,12 @@ func (w *blockWriter) languageSwitcher(n design.Node) {
 	shortcode := "[studiora_language_switcher"
 	if label != "" {
 		shortcode += ` label="` + base64.StdEncoding.EncodeToString([]byte(label)) + `"`
+	}
+	if n.Prop("languageNames") == "code" {
+		shortcode += ` names="code"`
+	}
+	if class := stylecss.Class(n); class != "" {
+		shortcode += ` class="` + class + `"`
 	}
 	w.open("shortcode", nil)
 	w.raw(shortcode + "]")
