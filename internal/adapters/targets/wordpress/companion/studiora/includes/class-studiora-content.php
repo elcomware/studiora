@@ -3,7 +3,7 @@
  * Live content sync: puts a website's pages into the local preview site.
  *
  * Studio compiles a site's pages into wp-content/studiora-content/pages.json
- * (format: docs/contracts/live-content.md). On the local preview site only
+ * (format: docs/contracts/wordpress-content.md). On the local preview site only
  * (STUDIORA_DESKTOP), this class makes WordPress match that file whenever it
  * changes: one page per design page, found by its design id, the front page
  * set, and pages removed from the design deleted. It never touches
@@ -82,6 +82,7 @@ class Studiora_Content {
 		try {
 			$this->apply( $data['pages'] );
 			$this->title( $data['title'] ?? '' );
+			( new Studiora_Media() )->apply( is_array( $data['media'] ?? null ) ? $data['media'] : array() );
 			update_option( self::HASH, $hash, false );
 		} finally {
 			kses_init();

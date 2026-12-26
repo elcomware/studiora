@@ -10,12 +10,17 @@
 package live
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -328,5 +333,106 @@ func TestLivePreviewPortInUse(t *testing.T) {
 	t.Logf("failed after %s: %.300s", time.Since(start).Round(time.Second), err)
 	if !strings.Contains(err.Error(), "already in use") || time.Since(start) > 5*time.Second {
 		t.Fatalf("error does not explain the port clash: %v", err)
+	}
+}
+
+// The website's own pictures are in the preview's Media Library, and follow
+// the design. What a person adds in WordPress stays.
+func TestLivePreviewMedia(t *testing.T) {
+	ctx := context.Background()
+	e := setup(t)
+	sum, err := e.ps.Create(ctx, projects.CreateRequest{Kind: project.KindSite, Name: "Live Media", Target: "wordpress", StarterID: "business", ParentDir: e.tmp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := e.ss.StartLive(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	get(t, site.URL+"/")
+	get(t, site.AdminURL)
+	type item struct {
+		ID         int
+		Filename   string
+		URL        string
+		Sizes      map[string]struct{ URL string }
+		SizeInByte int `json:"filesizeInBytes"`
+	}
+	library := func() map[string]item {
+		t.Helper()
+		start := time.Now()
+		resp, err := client.PostForm(site.URL+"/wp-admin/admin-ajax.php", url.Values{"action": {"query-attachments"}, "query[posts_per_page]": {"200"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var answer struct {
+			Success bool
+			Data    []item
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&answer); err != nil || !answer.Success {
+			t.Fatalf("the Media Library does not answer: %v", err)
+		}
+		t.Logf("%d media files in %s", len(answer.Data), time.Since(start).Round(time.Millisecond))
+		found := map[string]item{}
+		for _, i := range answer.Data {
+			found[i.Filename] = i
+		}
+		return found
+	}
+	assets, err := e.ss.Assets(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, pictures := library(), 0
+	for _, a := range assets {
+		if strings.HasSuffix(a.Name, ".svg") || strings.HasSuffix(a.Name, ".woff2") {
+			continue // WordPress takes neither
+		}
+		pictures++
+		i, ok := got[a.Name]
+		if !ok {
+			t.Fatalf("%s is not in the Media Library: %v", a.Name, got)
+		}
+		if len(get(t, i.URL)) != i.SizeInByte {
+			t.Errorf("%s does not open", i.URL)
+		}
+	}
+	if pictures == 0 || len(got) != pictures {
+		t.Fatalf("%d media files for %d pictures", len(got), pictures)
+	}
+	small := false
+	for _, i := range got {
+		small = small || i.Sizes["medium"].URL != ""
+	}
+	if !small {
+		t.Error("the library shows only full size pictures")
+	}
+
+	// A new picture arrives, a second save adds nothing twice.
+	var picture bytes.Buffer
+	if err := png.Encode(&picture, image.NewRGBA(image.Rect(0, 0, 8, 8))); err != nil {
+		t.Fatal(err)
+	}
+	added, err := e.ss.AddAsset(ctx, sum.Dir, "new-photo.png", picture.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := e.ss.Load(ctx, sum.Dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := *w.Design
+	d.Pages[0].Nodes = append(d.Pages[0].Nodes, design.Node{Type: design.NodeImage, Props: map[string]string{"src": "assets/" + added.Name, "alt": "New"}})
+	save(t, e.ss, sum.Dir, d)
+	get(t, site.URL+"/")
+	after := library()
+	if _, ok := after[added.Name]; !ok || len(after) != pictures+1 {
+		t.Fatalf("after adding a picture: %v", after)
+	}
+	for name, i := range got {
+		if after[name].ID != i.ID {
+			t.Errorf("%s was added again", name)
+		}
 	}
 }

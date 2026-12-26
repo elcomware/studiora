@@ -25,6 +25,20 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
 - Looks were not compared on 11.4 and 12.0, nor in other browsers than
   Chromium. Not tried on a hosting provider or a large site.
 
+## Pictures in the preview's Media Library (26 December 2026)
+
+- The WordPress live preview left the Media Library empty: pictures were only
+  in the theme. The companion plugin now adds them (format in
+  [wordpress-content](contracts/wordpress-content.md)).
+- `TestLivePreviewMedia` starts a real preview of the Business starter, finds
+  every picture in the library with small versions, adds one in Studio and
+  checks that nothing is there twice. Passed locally on Node.js, not in Docker
+  or on Windows.
+- With two large designs, 50 and 276 files, the library's first answer took
+  4.8 and 1.9 seconds, later ones under a second.
+- SVG files stay in the theme, as in the content export: WordPress does not
+  accept them.
+
 ## Menus that open on a click (26 December 2026)
 
 - The words of a submenu under a dark header take the page's text colour. On
