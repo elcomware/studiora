@@ -10,6 +10,7 @@ import { canCreateProject, defaultStarter, folderOf, initialWizard, projectChoic
 import type { Kind as ProjectKind } from "../../bindings/studiora/internal/domain/project/models";
 import "./new-project.css";
 import { StarterCover } from "./StarterCover";
+import { StarterPictures } from "./StarterPreview";
 import { PlanBadge, usePaidStarters } from "./paidStarters";
 import { starterCopy, starterFacts } from "./starterCopy";
 
@@ -173,12 +174,12 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
 
       {catalog && <form onMouseDown={keepTyping} onSubmit={(event) => { event.preventDefault(); void createAndOpen(); }}>
         <section className="setup-stage" aria-label={words.stage} data-kind={kind}>
-          <div className="setup-show" aria-hidden="true">
+          <div className="setup-show">
             <div className="setup-window">
-              <div className="setup-window-bar"><span>{name || text("wizard.untitled")}</span></div>
+              <div className="setup-window-bar" aria-hidden="true"><span>{name || text("wizard.untitled")}</span></div>
               <div className="setup-window-page" key={starterId}>
                 {kind === "plugin" ? <span className="setup-plugin"><Icon name="part" size={64} /></span>
-                  : starter && starter.id !== "blank" ? <StarterCover starter={starter} large /> : <BlankPage />}
+                  : starter && starter.id !== "blank" ? <StarterPictures starter={starter} /> : <BlankPage />}
               </div>
             </div>
           </div>

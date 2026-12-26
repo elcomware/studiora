@@ -13,7 +13,7 @@
 .setup-window { --bar: 28px; inline-size: min(100cqi, (100cqb - var(--bar)) * 16 / 9); overflow: hidden; border-radius: 10px; background: #e9edf8; box-shadow: 0 0 0 1px #ffffff2e, 0 26px 60px #070c21a6; }
 .setup-window-bar { block-size: var(--bar); display: grid; place-items: center; padding-inline: 64px; color: #4a5470; font-size: 12px; background: radial-gradient(circle at 16px 50%, #a9b3cf 4px, transparent 4.6px), radial-gradient(circle at 31px 50%, #a9b3cf 4px, transparent 4.6px), radial-gradient(circle at 46px 50%, #a9b3cf 4px, transparent 4.6px); }
 .setup-window-bar span { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.setup-window-page { aspect-ratio: 16 / 9; background: #fff; }
+.setup-window-page { position: relative; aspect-ratio: 16 / 9; background: #fff; }
 .setup-plugin { block-size: 100%; display: grid; place-items: center; color: #7f8bb0; background: #f5f7fc; }
 @media (prefers-reduced-motion: no-preference) {
   .setup-window-page > * { animation: setup-appear .22s ease-out; }
