@@ -1,0 +1,104 @@
+/* Export: destinations on one side, what each one gets on the other. */
+.modal.studio-tool-gallery.export-dialog { --tool-width: 1000px; }
+.export-dialog .studio-tool-body { display: grid; grid-template-columns: 264px minmax(0, 1fr); align-items: start; gap: 0 28px; }
+.export-targets { position: sticky; inset-block-start: 0; display: grid; gap: 6px; min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.export-targets legend { padding: 0; margin-block-end: 10px; font-size: 13.5px; font-weight: 600; }
+.export-targets label { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid transparent; border-radius: 10px; cursor: pointer; }
+.export-targets label:hover { background: var(--field); }
+.export-targets label:has(input:checked) { border-color: var(--accent); background: var(--tool-soft); }
+.export-targets label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.export-targets input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.export-targets label:not([data-usable]) { cursor: default; background: none; }
+.export-targets label:not([data-usable]) :is(strong, small) { color: var(--muted); font-weight: 400; }
+.export-targets label > span:last-child { min-inline-size: 0; }
+.export-targets :is(strong, small) { display: block; line-height: 1.4; }
+.export-targets strong { font-size: 13.5px; font-weight: 600; }
+.export-targets small { color: var(--muted); font-size: 12px; }
+.export-targets .export-home { color: var(--accent); font-weight: 500; }
+.export-mark { flex: none; display: grid; place-items: center; inline-size: 36px; block-size: 36px; border-radius: 9px; background: var(--tool-soft); color: var(--accent); font-size: 13px; font-weight: 650; }
+.export-targets label:has(input:checked) .export-mark { background: var(--accent); color: var(--accent-text); }
+.export-targets label:not([data-usable]) .export-mark { background: var(--field); color: var(--muted); }
+
+.export-detail { min-inline-size: 0; display: grid; gap: 20px; }
+.export-detail > * { margin: 0; }
+.export-detail > header h3 { margin: 0; font-size: 19px; font-weight: 600; letter-spacing: -.012em; }
+.export-detail > header p { margin: 5px 0 0; max-inline-size: 74ch; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.export-detail h4 { margin: 0 0 8px; font-size: 13.5px; font-weight: 600; }
+.export-detail ul, .export-detail ol { margin: 0; padding: 0; list-style: none; }
+
+.export-arrives > ul { border: 1px solid var(--line); border-radius: 10px; }
+.export-arrives li { display: flex; align-items: center; gap: 6px 16px; padding: 9px 14px; font-size: 13px; }
+.export-arrives li + li { border-block-start: 1px solid var(--line); }
+.export-arrives li > span { flex: 1; min-inline-size: 0; }
+.export-arrives small { display: block; margin-block-start: 1px; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.export-arrives b { flex: none; display: flex; align-items: center; gap: 7px; color: #1d6a37; font-size: 12.5px; font-weight: 500; }
+.export-arrives b::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
+.export-arrives li[data-state="addon"] b { color: #8a5a14; }
+.export-arrives li:is([data-state="out"], [data-state="nolive"]) b { color: var(--muted); }
+.export-arrives li:is([data-state="out"], [data-state="nolive"]) b::before { background: none; box-shadow: inset 0 0 0 1.5px currentColor; }
+
+.export-report { display: grid; gap: 14px; }
+.export-report > * { margin: 0; }
+.export-clear { padding: 10px 14px; border-radius: 10px; background: var(--field); font-size: 13px; }
+.export-report-section { padding: 14px 16px; border-radius: 10px; background: var(--field); font-size: 13px; line-height: 1.5; }
+.export-report-section[data-kind="setup"] { background: #fdf6e6; }
+.export-report-entries > li + li { margin-block-start: 10px; padding-block-start: 10px; border-block-start: 1px solid rgb(18 24 31 / 9%); }
+.export-report-entries small { font-size: 12px; }
+.export-report-section .export-report-locations { display: flex; flex-wrap: wrap; gap: 5px; margin-block-start: 6px; font-size: 12px; }
+.export-report-locations li > * { display: block; padding: 2px 9px; border-radius: 10px; background: var(--surface); color: var(--muted); font-size: 12px; text-decoration: none; }
+.export-report-locations button.link { color: var(--accent); }
+.export-report-locations button.link:hover { text-decoration: underline; }
+.export-detail details > summary { display: flex; align-items: center; gap: 8px; list-style: none; font-size: 13px; font-weight: 500; cursor: pointer; }
+.export-detail details > summary::before { content: ""; flex: none; inline-size: 6px; block-size: 6px; margin: 0 3px; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); }
+.export-detail details[open] > summary::before { transform: rotate(45deg); }
+.export-report-works > ul { columns: 180px; margin-block-start: 8px; padding-inline-start: 20px; color: var(--muted); font-size: 12.5px; line-height: 1.7; }
+
+.export-capability-filter { display: flex; align-items: center; gap: 8px; margin-block: 10px; font-size: 12.5px; }
+.export-capability-scroll { max-inline-size: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.export-capability-table { inline-size: 100%; border-collapse: collapse; font-size: 12.5px; }
+.export-capability-table :is(th, td) { padding: 8px 12px; text-align: start; vertical-align: top; }
+.export-capability-table tbody tr > * { border-block-start: 1px solid var(--line); }
+.export-capability-table thead th { background: var(--field); font-weight: 600; }
+.export-capability-table tbody th { font-weight: 500; }
+.export-capability-table small { display: block; }
+
+.export-ready { position: relative; padding: 16px 18px; border: 1px solid #b9dcc4; border-radius: 10px; background: #f2faf4; font-size: 13px; }
+.export-ready h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: #1d6a37; font-size: 15px; font-weight: 600; }
+.export-ready h3 .icon { color: currentColor; }
+.export-ready h3 .icon-fill { display: none; }
+.export-ready > ul > li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding-block: 6px; }
+.export-ready > ul strong { font-weight: 600; }
+.export-ready > ul code { min-inline-size: 0; padding: 0; background: none; font-size: 12px; overflow-wrap: anywhere; }
+/* The folder stands below; each file still names its whole path to a reader. */
+.export-ready > ul code span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+.export-ready > ul code b { font-weight: 500; }
+.export-ready small { color: var(--muted); font-size: 12px; }
+.export-folder { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-block: 10px 16px; padding: 8px 8px 8px 14px; border-radius: 8px; background: var(--surface); }
+.export-folder code { flex: 1; min-inline-size: min(100%, 180px); padding: 0; background: none; overflow-wrap: anywhere; }
+.export-folder button { flex: none; min-block-size: 32px; padding: 4px 12px; border-color: var(--field-edge); }
+.export-ready ol { counter-reset: step; display: grid; gap: 7px; }
+.export-ready ol > li { counter-increment: step; display: flex; align-items: baseline; gap: 10px; line-height: 1.45; }
+.export-ready ol > li::before { content: counter(step); flex: none; inline-size: 20px; block-size: 20px; border-radius: 50%; background: #d8eedf; color: #1d6a37; font-size: 11.5px; font-weight: 600; line-height: 20px; text-align: center; }
+
+/* How and where, always in reach beside Export. */
+.export-dialog .studio-tool-status { flex: 1; min-inline-size: 0; color: var(--text); }
+.export-how { display: flex; align-items: center; gap: 6px 14px; min-inline-size: 0; font-size: 12.5px; }
+.export-how fieldset { flex: none; display: flex; margin: 0; padding: 3px; border: 0; border-radius: 8px; background: var(--field); }
+.export-how label { position: relative; padding: 5px 13px; border-radius: 6px; cursor: pointer; }
+.export-how label:has(input:checked) { background: var(--surface); color: var(--accent); font-weight: 600; box-shadow: 0 1px 3px rgb(18 24 31 / 18%); }
+.export-how label:has(input:focus-visible) { outline: 2px solid var(--accent); }
+.export-how input { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.export-where { min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.export-where small { color: var(--muted); font-size: inherit; }
+.export-where code { padding: 0; background: none; }
+.export-how button.link { flex: none; color: var(--accent); font-size: 12.5px; }
+
+@media (max-width: 800px) {
+  .export-dialog .studio-tool-body { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .export-targets { position: static; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .export-dialog .studio-tool-footer { flex-wrap: wrap; }
+  .export-dialog .studio-tool-status { flex-basis: 100%; }
+  .export-how { flex-wrap: wrap; }
+  .export-ready > ul > li { grid-template-columns: minmax(0, 1fr) auto; }
+  .export-ready > ul code { grid-area: 2 / 1 / auto / span 2; }
+}

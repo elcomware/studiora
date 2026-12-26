@@ -15,7 +15,7 @@ import (
 
 func TestDrupalTargetMakesThemeOnlyScopeClearBeforeExport(t *testing.T) {
 	info := (Target{}).Info()
-	if !info.ExportOnly || !strings.Contains(info.Description, "Theme only") || !strings.Contains(info.Description, "Pages and menus stay in Drupal.") {
+	if !info.ExportOnly || !strings.Contains(info.Description, "Theme only") || !strings.Contains(info.Description, "Pages and menus are not in it, so you make those in Drupal.") {
 		t.Fatalf("export choice does not disclose the theme-only scope: exportOnly=%v description=%q", info.ExportOnly, info.Description)
 	}
 }
