@@ -34,6 +34,11 @@ written in several languages, seen while designing and in previews.
    different.
 8. The design core sets no limit on the number of languages. The editor
    offers two on a page; opening, saving and exporting never ask.
+9. A section of a page can show only in chosen languages (`languages`, schema
+   30), so pages that differ by whole sections still are one page. Only the
+   sections themselves, not elements inside them: taking a cell out of a grid
+   or a tab out of its row would break what holds it. The page's own language
+   is written `original`, so that its tag can change.
 
 **Consequences.** Each language gets a layout, header, footer and menus of its
 own in a CMS, as separate versions already did, because a CMS edits those
@@ -41,6 +46,5 @@ without knowing their origin. Exports grow with the number of languages. A
 theme's language switcher in WordPress links the versions Studiora published;
 addresses such as `/fr/` still need a translation plugin. A language can
 have a font of its own, and room for its headings (`:lang()` rules, so a
-plugin that shows every language on one page needs nothing for it). Elements
-shown in some languages only, and prices per currency, are not part of this
-decision.
+plugin that shows every language on one page needs nothing for it). Prices per
+currency are not part of this decision.

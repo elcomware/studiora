@@ -35,3 +35,9 @@
 .word-original > span { color: var(--muted); }
 .word-original > span::after { content: ":"; }
 .studio .word-keep { justify-self: start; align-self: flex-start; }
+
+/* The languages a section shows in. */
+.show-in { display: flex; flex-wrap: wrap; gap: 4px 14px; min-inline-size: 0; margin: 0 0 12px; padding: 0; border: 0; font-size: 12px; }
+.show-in > legend { padding: 0 0 4px; color: var(--muted); }
+.show-in > label { display: flex; align-items: center; gap: 6px; min-block-size: 24px; cursor: pointer; }
+.show-in input { margin: 0; accent-color: var(--accent); }

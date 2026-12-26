@@ -122,3 +122,28 @@ func TestCanvasProjectsFirstGridSpanBeforeAutosave(t *testing.T) {
 		t.Fatalf("draft render changed the primary bytes: %v", err)
 	}
 }
+
+func TestCanvasShowsTheSectionsOfItsLanguage(t *testing.T) {
+	e := newEnv()
+	w, err := e.studio.Load(ctx, e.create(t, project.KindSite, "simple"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := *w.Design
+	doc.Schema = design.SectionLanguagesSchemaVersion
+	doc.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français", OnPage: true}}}
+	section := func(text string, languages ...string) design.Node {
+		return design.Node{Type: design.NodeParagraph, Props: map[string]string{"text": text}, Languages: languages}
+	}
+	doc.Pages[0].Nodes = []design.Node{section("Bonjour", "fr"), section("Hello", design.InOriginal)}
+	for language, want := range map[string][2]string{"": {"Hello", "/1"}, "fr": {"Bonjour", "/0"}} {
+		frame, err := e.studio.RenderCanvas(ctx, w.Manifest.ID, doc, doc.Pages[0].ID, "", language)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(frame.Body, "Bonjour") == strings.Contains(frame.Body, "Hello") || !strings.Contains(frame.Body, want[0]) ||
+			!strings.Contains(frame.Body, `data-studiora="page:`+doc.Pages[0].ID+want[1]+`"`) {
+			t.Errorf("%q does not show just %s, at its own place", language, want[0])
+		}
+	}
+}

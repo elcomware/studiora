@@ -51,9 +51,13 @@ func (s *Service) RenderCanvas(ctx context.Context, projectID string, doc design
 		doc = doc.ForWrite()
 	}
 	active := doc.PublishedDesign()
-	if language != "" && view == "" {
+	switch {
+	case view != "":
+	case language != "":
 		active = active.EachLanguage(true)
 		pageID = active.PageIn(pageID, language)
+	default:
+		active = active.InOwnLanguage()
 	}
 	downloads, err := s.downloadMetadata(ctx, project.Layout{Root: dir}, active)
 	if err != nil {

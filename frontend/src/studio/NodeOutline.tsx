@@ -156,7 +156,8 @@ function OutlineNode({ node, path, paths, depth = 0, said, spread, selected, onS
   const hintId = useId();
   const words = useMemo(() => content ? "" : containerHint(node), [node, content]);
   // A box inside another says something only when it differs.
-  const hint = words === said ? "" : words;
+  const only = depth ? "" : (node.languages ?? []).map((tag) => tag === "original" ? "Original" : tag.toUpperCase()).join(", ");
+  const hint = [only, words === said ? "" : words].filter(Boolean).join(" · ");
   return <li>
     <div className="outline-node-line" data-descendant={activeDescendant || undefined} style={{ "--depth": depth } as CSSProperties}
       draggable={dragMove && !paths ? true : undefined}
