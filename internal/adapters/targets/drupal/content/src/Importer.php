@@ -95,10 +95,10 @@ final class Importer {
     $this->contact();
 
     $config = $this->container->get('config.factory')->getEditable('system.site');
-    if ($first) {
+    if ($first || $replace) {
       $config->set('name', $this->site['name'])->set('slogan', $this->site['slogan']);
     }
-    if ($first && ($home = $this->homeNode())) {
+    if (($first || $replace) && ($home = $this->homeNode())) {
       $config->set('page.front', '/node/' . $home);
     }
     $config->save();

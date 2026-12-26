@@ -72,16 +72,24 @@ func Mounts(spec ports.SiteSpec, companionDir string) []Mount {
 // Args builds the npx argument list for `server`. It is pure so the exact
 // command line is covered by tests.
 func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint string) []string {
-	// Prefer cached npm packages, and report transport failures without
-	// npm's default minute of retries. The literal --debug includes the
-	// underlying network error in the pinned CLI's output.
-	args := []string{"--yes", "--prefer-offline", "--fetch-retries=0", "--loglevel=http", pkg, "server",
-		"--port=" + strconv.Itoa(port),
-		"--site-url=" + SiteURL(port),
-		"--login",
-		"--debug",
-		"--blueprint=" + blueprint,
-	}
+	return append(npxArgs(pkg), wordPressArgs(spec, mounts, port, blueprint)...)
+}
+
+// npxArgs prefer cached npm packages, and report transport failures without
+// npm's default minute of retries.
+func npxArgs(pkg string) []string {
+	return []string{"--yes", "--prefer-offline", "--fetch-retries=0", "--loglevel=http", pkg}
+}
+
+// ServerArgs start every site the same way. The literal --debug includes the
+// underlying network error in the pinned CLI's output.
+func ServerArgs(port int, blueprint string, flags ...string) []string {
+	args := append([]string{"server", "--port=" + strconv.Itoa(port), "--site-url=" + SiteURL(port)}, flags...)
+	return append(args, "--debug", "--blueprint="+blueprint)
+}
+
+func wordPressArgs(spec ports.SiteSpec, mounts []Mount, port int, blueprint string) []string {
+	args := ServerArgs(port, blueprint, "--login")
 	if v := spec.Pins["wordpress"]; v != "" {
 		if url := pinnedReleaseURL(v); url != "" {
 			v = url
@@ -91,6 +99,11 @@ func Args(pkg string, spec ports.SiteSpec, mounts []Mount, port int, blueprint s
 	if v := spec.Pins["php"]; v != "" {
 		args = append(args, "--php="+v)
 	}
+	return append(args, MountArgs(mounts)...)
+}
+
+// MountArgs lists the mounts, those needed before the installation first.
+func MountArgs(mounts []Mount) (args []string) {
 	// host:guest cannot carry a host path with a colon, as every Windows path
 	// has. One form serves all mounts, so their order stays the same.
 	colon := slices.ContainsFunc(mounts, func(m Mount) bool { return strings.Contains(m.Host, ":") })
@@ -136,8 +149,10 @@ func fixedReleaseVersion(pin string) string {
 }
 
 // BlueprintPath is where the boot blueprint is written for a project.
-func BlueprintPath(l project.Layout) string {
-	return filepath.Join(l.Internal(), "runtime", TargetID+"-blueprint.json")
+func BlueprintPath(l project.Layout) string { return blueprintPath(l, TargetID) }
+
+func blueprintPath(l project.Layout, target string) string {
+	return filepath.Join(l.Internal(), "runtime", target+"-blueprint.json")
 }
 
 // SiteURL is the loopback URL of a site on port.

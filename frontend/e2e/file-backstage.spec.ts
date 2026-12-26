@@ -58,7 +58,7 @@ test("Export says what each destination gets before anything is written", async 
   await dialog.getByRole("radio", { name: /^Drupal/ }).check();
   await expect(part("Colours, fonts and spacing")).toContainText("Included");
   for (const name of ["Pages and what is on them", "Header, menu and footer"]) await expect(part(name)).toContainText("Included");
-  await expect(part("Live preview in Studiora")).toContainText("Not yet");
+  await expect(part("Live preview in Studiora")).toContainText("Available");
   await expect(dialog.getByRole("radio", { name: /^Joomla/ })).toBeDisabled();
 
   // How and where it is saved stays in reach, also on a small window.

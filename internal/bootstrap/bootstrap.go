@@ -21,6 +21,7 @@ import (
 	"studiora/internal/adapters/recents"
 	"studiora/internal/adapters/starters"
 	"studiora/internal/adapters/targets/drupal"
+	"studiora/internal/adapters/targets/drupal/preview"
 	"studiora/internal/adapters/targets/html"
 	"studiora/internal/adapters/targets/registry"
 	"studiora/internal/adapters/targets/woocommerce"
@@ -96,19 +97,27 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 	if err != nil {
 		return nil, fmt.Errorf("prepare Studiora companion plugin: %w", err)
 	}
-	wpRuntime := &playground.Runtime{CompanionDir: companionDir, CacheDir: filepath.Join(p.Cache, "npm")}
-	if pkg := os.Getenv("STUDIORA_PLAYGROUND_PACKAGE"); pkg != "" {
-		wpRuntime.Package = pkg
+	drupalSite, err := preview.Site()
+	if err != nil {
+		return nil, err
 	}
-	if e := os.Getenv("STUDIORA_PLAYGROUND_ENGINE"); e != "" { // node or docker
-		wpRuntime.Engine = playground.Engine(e)
+	drupalSiteDir, err := pluginfs.Extract(drupalSite, filepath.Join(p.Cache, "drupal"))
+	if err != nil {
+		return nil, fmt.Errorf("prepare the Drupal preview: %w", err)
+	}
+	wpRuntime := &playground.Runtime{CompanionDir: companionDir, CacheDir: filepath.Join(p.Cache, "npm")}
+	drupalRuntime := &playground.Runtime{CacheDir: filepath.Join(p.Cache, "npm"),
+		Kit: &preview.Kit{CacheDir: filepath.Join(p.Cache, "drupal"), SiteDir: drupalSiteDir}}
+	for _, rt := range []*playground.Runtime{wpRuntime, drupalRuntime} {
+		rt.Package = os.Getenv("STUDIORA_PLAYGROUND_PACKAGE")
+		rt.Engine = playground.Engine(os.Getenv("STUDIORA_PLAYGROUND_ENGINE")) // node or docker
 	}
 
 	targets := registry.New().
 		Add(wordpress.Target{}, wpRuntime).
 		Add(html.Target{}, nil).
 		Add(woocommerce.Target{}, nil).
-		Add(drupal.Target{}, nil)
+		Add(drupal.Target{}, drupalRuntime)
 	for _, planned := range registry.Planned {
 		targets.Plan(planned)
 	}
@@ -136,7 +145,7 @@ func Build(p Paths, windows desktop.Windows, dialogs desktop.Dialogs) (*Services
 		Targets: targets,
 		NativeWriter: &studio.WriterCheckpoints{Studio: studioSvc,
 			Storage: &writercheckpoint.Store{Dir: filepath.Join(p.Config, "writer-recovery")}},
-		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime},
+		Runtimes:     []interface{ StopAll(context.Context) error }{wpRuntime, drupalRuntime},
 		CompanionDir: companionDir,
 	}, nil
 }

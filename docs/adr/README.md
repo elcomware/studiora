@@ -20,3 +20,4 @@
 | [0016](0016-tool-led-ribbon.md) | The ribbon follows tools, and the selection brings its own tab | Accepted |
 | [0019](0019-agpl-licence.md) | The app is licensed under the AGPL, version 3; exports belong to their makers | Accepted |
 | [0020](0020-drupal-content-module.md) | A module brings a website's content into Drupal | Accepted |
+| [0021](0021-drupal-live-preview.md) | Drupal's live preview runs in the WordPress preview's engine | Accepted |

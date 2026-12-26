@@ -25,6 +25,19 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
 - Looks were not compared on 11.4 and 12.0, nor in other browsers than
   Chromium. Not tried on a hosting provider or a large site.
 
+## Drupal live preview and home CMS (26 December 2026)
+
+- `tests/live` creates a Drupal project from a starter and runs it in the
+  Drupal 11.5.1 downloaded from drupal.org: pages, a renamed site, an added
+  and a removed page, a changed main language with a translation, the
+  administration signed in, and a restart. A theme project shows its example
+  pages. Passed on Linux with Node.js 24: about 28 s for a new site, 5 s for a
+  saved change, 5 s for a later start.
+- Done once by hand in Chromium in the browser shell: a new Drupal project
+  from the Restaurant starter, its first live preview and Drupal's list of
+  pages.
+- Not run: the Docker engine with Drupal, Windows, and the native window.
+
 ## Authoring controls (24 December 2026)
 
 Closes gaps found while rebuilding real sites, and the export faults behind
@@ -727,8 +740,7 @@ distribution, the owner's machine, or other native operating systems.
   host networking (Linux; Docker Desktop needs host networking enabled).
 - Cold offline errors were verified in the runtime and the Chromium Studio
   error panel. The offline panel was not exercised in native WebKitGTK.
-- A Drupal live preview and home workspace, and Joomla export, are not
-  delivered yet. WooCommerce payments and live orders were
+- Joomla export is not delivered yet. WooCommerce payments and live orders were
   intentionally not exercised.
 
 ## Bugs found by verification and fixed

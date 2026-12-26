@@ -28,6 +28,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await expect(page.getByRole("radio", { name: "Website", exact: true })).toBeChecked();
   const platform = page.getByLabel("Preview and default export", { exact: true });
   await expect(platform).toHaveValue("wordpress");
+  await expect(platform.getByRole("option", { name: "Drupal", exact: true })).toBeEnabled();
   await expect(platform.getByRole("option", { name: /Coming in M9/ })).toBeDisabled();
   const starter = page.getByRole("radiogroup", { name: "Starting point", exact: true });
   for (const name of ["Blank", "Basic site", "One page", "Side menu", "Business", "Agency", "Portfolio", "Restaurant"])

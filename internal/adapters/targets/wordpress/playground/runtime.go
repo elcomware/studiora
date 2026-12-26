@@ -91,7 +91,7 @@ func (w *lineWatcher) Seen() bool {
 
 // ErrNodeMissing is returned by Check when neither Node.js 24.18+ nor
 // Docker is available.
-var ErrNodeMissing = errors.New("the WordPress live preview needs Node.js 24.18 or newer, or Docker")
+var ErrNodeMissing = errors.New("the live preview needs Node.js 24.18 or newer, or Docker")
 
 // Process is a started runtime process. The real implementation wraps
 // os/exec; tests substitute a fake.
@@ -125,6 +125,9 @@ type Runtime struct {
 	CacheDir string
 	// DockerCheck reports whether Docker answers; default runs it.
 	DockerCheck func(ctx context.Context) error
+
+	// Kit is the CMS to run; none runs WordPress.
+	Kit Kit
 
 	// CompanionDir is the host folder of the Studiora companion plugin,
 	// mounted into every site. Empty skips it.
@@ -167,7 +170,8 @@ func (r *Runtime) defaults() {
 		r.Launch = execLauncher
 	}
 	if r.Ready == nil {
-		r.Ready = httpReady
+		probe := r.kit().Probe()
+		r.Ready = func(ctx context.Context, url string) bool { return httpReady(ctx, url+probe) }
 	}
 	if r.NodeVersion == nil {
 		version := func(ctx context.Context, node string) (string, error) {
@@ -251,7 +255,7 @@ func (r *Runtime) Preflight(ctx context.Context, spec ports.SiteSpec) (ports.Liv
 	proven := r.prepared[r.previewKey(engine, pin)]
 	r.mu.Unlock()
 	archive, legacy := r.archivePaths(engine, pin)
-	if proven {
+	if proven && r.kit().Ready(spec) {
 		// Aliases use the engine's resolver and do not have a predictable
 		// URL-cache path. A successful start is the best local evidence.
 		if archive == "" && pinnedReleaseURL(pin) == "" {
@@ -328,10 +332,11 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 			return ports.Site{}, err
 		}
 	}
-	l := spec.Layout
-	state := l.RuntimeState(TargetID)
-	firstBoot := !exists(filepath.Join(state, "database", ".ht.sqlite"))
-	bp, err := Blueprint(spec, firstBoot)
+	l, kit := spec.Layout, r.kit()
+	target := kit.Target()
+	state := l.RuntimeState(target)
+	firstBoot := kit.New(spec)
+	bp, err := kit.Blueprint(spec)
 	if err != nil {
 		return ports.Site{}, err
 	}
@@ -340,11 +345,11 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 			return ports.Site{}, err
 		}
 	}
-	bpPath := BlueprintPath(l)
+	bpPath := blueprintPath(l, target)
 	if err := os.WriteFile(bpPath, bp, 0o644); err != nil {
 		return ports.Site{}, err
 	}
-	logFile, err := os.Create(l.RuntimeLog(TargetID))
+	logFile, err := os.Create(l.RuntimeLog(target))
 	if err != nil {
 		return ports.Site{}, err
 	}
@@ -359,6 +364,13 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	logW := io.MultiWriter(rawLog, booted)
 	readyCtx, cancel := context.WithTimeout(ctx, r.ReadyTimeout)
 	defer cancel()
+	if err := kit.Prepare(readyCtx, spec, rawLog); err != nil {
+		logFile.Close()
+		if ctx.Err() != nil {
+			return ports.Site{}, fmt.Errorf("Live preview startup canceled: %w", ctx.Err())
+		}
+		return ports.Site{}, fmt.Errorf("Prepare %s for the live preview: %w", kit.Name(), err)
+	}
 	download := r.watchArchive(engine, spec.Pins["wordpress"])
 	unlockArchive, err := download.lock(readyCtx)
 	if err != nil {
@@ -367,7 +379,7 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	}
 	booted.RecordProgress()
 	npm := r.watchNpmTransfer(engine, l.Root)
-	args := Args(r.Package, spec, Mounts(spec, r.CompanionDir), port, bpPath)
+	args := append(npxArgs(r.Package), kit.Args(spec, port, bpPath)...)
 	// Register the launch under the same lock that StopAll uses for its
 	// snapshot. It can invalidate starts that were waiting on an archive.
 	r.mu.Lock()
@@ -386,10 +398,7 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	}
 	var proc Process
 	if engine == EngineDocker {
-		binds := []string{l.Internal()}
-		if r.CompanionDir != "" {
-			binds = append(binds, r.CompanionDir)
-		}
+		binds := append([]string{l.Internal()}, kit.Binds()...)
 		fmt.Fprintf(logW, "studiora: running Playground in Docker (%s)\n", r.Image)
 		proc, err = r.launchDocker(ContainerName(spec.ProjectID), args, binds, l.Root, logW)
 	} else {
@@ -402,7 +411,7 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		return ports.Site{}, fmt.Errorf("start Playground: %w", err)
 	}
 	s := &site{
-		state: ports.Site{ProjectID: spec.ProjectID, Target: TargetID, State: ports.SiteStarting, URL: SiteURL(port)},
+		state: ports.Site{ProjectID: spec.ProjectID, Target: target, State: ports.SiteStarting, URL: SiteURL(port)},
 		proc:  proc,
 		done:  make(chan struct{}),
 	}
@@ -430,7 +439,7 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 			log := tail.String()
 			if exitErr != nil && !booted.Seen() && networkDownloadFailure.MatchString(log) {
 				if firstBoot {
-					return r.fail(s, fmt.Errorf("The first live preview needs an internet connection to download WordPress and its runtime. Connect and try again: %s", log))
+					return r.fail(s, fmt.Errorf("The first live preview needs an internet connection to download %s and its runtime. Connect and try again: %s", kit.Name(), log))
 				}
 				return r.fail(s, fmt.Errorf("Live preview needs an internet connection to download missing runtime files. Connect and try again: %s", log))
 			}
@@ -628,7 +637,7 @@ func (r *Runtime) StopAll(ctx context.Context) error {
 }
 
 func httpReady(ctx context.Context, url string) bool {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url+"/wp-login.php", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return false
 	}

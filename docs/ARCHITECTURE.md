@@ -51,7 +51,8 @@ Dependencies point inward: `presentation → application → ports ← adapters`
 | `application/projects` | Create (checks kind × target × starter), open, recents, catalogues. |
 | `application/studio` | Load and save the design (validated, revision-checked), canvas preview (cached per revision), compatibility, Export as, live site (build, start, rebuild on save). |
 | `adapters/targets/wordpress` | Design → block theme (`theme.json` v3, templates, parts, inline Navigation); plugin packaging and personalisation; WordPress file headers. |
-| `adapters/targets/wordpress/playground` | Live WordPress via `@wp-playground/cli` (ADR 0003). Decides all WordPress mounts. |
+| `adapters/targets/wordpress/playground` | Live WordPress via `@wp-playground/cli` (ADR 0003). Decides all WordPress mounts. Runs another CMS when given a `Kit`. |
+| `adapters/targets/drupal/preview` | The kit for a live Drupal (ADR 0021). |
 | `adapters/targets/html` | Design → static site (mobile-first CSS from tokens, relative links, skip link). With `Preview`, marks nodes with `data-studiora` and includes drafts. |
 | `adapters/targets/registry` | Available and planned targets. |
 | `adapters/fsstore` | Project folders: safe create, atomic writes, design revisions, in-place tree sync. |

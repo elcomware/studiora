@@ -209,16 +209,61 @@ func TestEveryStarterExports(t *testing.T) {
 
 func TestCompileRefusesWhatItCannotDo(t *testing.T) {
 	for name, change := range map[string]func(*ports.Source){
-		"live preview": func(s *ports.Source) { s.Live = true },
-		"plugin":       func(s *ports.Source) { s.Kind = project.KindPlugin },
-		"no design":    func(s *ports.Source) { s.Design = nil },
-		"bad slug":     func(s *ports.Source) { s.Slug = "../x" },
+		"plugin":    func(s *ports.Source) { s.Kind = project.KindPlugin },
+		"no design": func(s *ports.Source) { s.Design = nil },
+		"bad slug":  func(s *ports.Source) { s.Slug = "../x" },
 	} {
 		src := website()
 		change(&src)
 		if _, err := (Target{}).Compile(src); err == nil {
 			t.Errorf("%s: want an error", name)
 		}
+	}
+}
+
+func TestLivePreviewSeesEveryChange(t *testing.T) {
+	mark := func(src ports.Source) string {
+		t.Helper()
+		src.Live = true
+		bundles, err := (Target{}).Compile(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		last := bundles[len(bundles)-1]
+		paths := last.Paths()
+		if len(paths) != 1 || paths[0] != "version/build" {
+			t.Fatalf("the last bundle holds %v, want the mark", paths)
+		}
+		for _, b := range bundles[:len(bundles)-1] {
+			for _, p := range b.Paths() {
+				if p >= paths[0] {
+					t.Errorf("%s is written after the mark", p)
+				}
+			}
+		}
+		return string(last.Files[paths[0]])
+	}
+	first := mark(website())
+	if again := mark(website()); again != first {
+		t.Error("the same design counts as a change")
+	}
+	word := website()
+	word.Design.Pages[2].Nodes[0].Props["text"] = "New price"
+	picture := website()
+	picture.Assets["pot.png"] = []byte("new")
+	if mark(word) == first || mark(picture) == first {
+		t.Error("a change is not seen")
+	}
+	theme := website()
+	theme.Kind = project.KindTheme
+	mark(theme)
+	theme.Live = true
+	if bundles, err := (Target{}).Compile(theme); err != nil || len(bundles) != 3 {
+		t.Fatalf("a theme's preview has %d bundles (%v), want its example pages too", len(bundles), err)
+	}
+	bundles, err := (Target{}).Compile(website())
+	if err != nil || len(bundles) != 2 {
+		t.Fatalf("an export has %d bundles (%v), want the theme and the content", len(bundles), err)
 	}
 }
 
