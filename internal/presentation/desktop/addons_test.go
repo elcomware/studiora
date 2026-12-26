@@ -44,13 +44,13 @@ func TestRequestFileHoldsTheCodeAndReplacesNothing(t *testing.T) {
 
 type offers struct{ ports.LicenceService }
 
-func (offers) Offer(context.Context) (ports.AddOnOffer, error) {
+func (offers) Offer(context.Context, [][]byte) (ports.AddOnOffer, error) {
 	return ports.AddOnOffer{Currency: "usd", Plans: []ports.AddOnPlan{{ID: "7", Buy: "https://shop.example/7"}}}, nil
 }
 
 func TestBuyingOpensOnlyWhatTheShopSells(t *testing.T) {
 	ui := &fakeUI{}
-	api := &API{Activation: &activation.Service{Shop: offers{}, Trusted: true}, Windows: ui}
+	api := &API{Activation: &activation.Service{Store: &addons.Set{}, Shop: offers{}, Trusted: true}, Windows: ui}
 	if err := api.BuyAddOnPlan(context.Background(), "https://elsewhere.example"); err == nil || len(ui.browser) > 0 {
 		t.Fatalf("opened %v, %v", ui.browser, err)
 	}

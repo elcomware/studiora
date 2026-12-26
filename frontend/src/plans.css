@@ -37,6 +37,8 @@
 .plans-alone > li:not(:has(img:not([hidden]))) > div { grid-column: 1 / 3; padding-inline-start: 6px; }
 .plans-alone div > * { display: block; }
 .plans-alone span { color: var(--muted); font-size: 13px; line-height: 1.4; }
+.plans .plans-off { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.plans-off b { color: #166534; }
 .plans-notes { color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 @container (min-width: 640px) {
   .plans-lead { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); }

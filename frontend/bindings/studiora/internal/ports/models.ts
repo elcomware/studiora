@@ -60,6 +60,13 @@ export interface AddOnPlan {
     "price": number;
 
     /**
+     * Usual is the price without a discount for this buyer, 0 when there is
+     * none. FirstYear tells that the next years cost the usual price again.
+     */
+    "usual"?: number;
+    "firstYear"?: boolean;
+
+    /**
      * Computers is how many may use one key, null without limit.
      */
     "computers": number | null;

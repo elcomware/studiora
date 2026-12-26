@@ -44,6 +44,7 @@ func (s *store) Place(id string) (ports.LicencePlace, bool) {
 	}
 	return *s.licences[id], true
 }
+func (s *store) LicenceFiles() [][]byte { return nil }
 func (s *store) Installed() (out ports.InstalledAddOns) {
 	for _, id := range slices.Sorted(maps.Keys(s.licences)) {
 		out.Licences = append(out.Licences, addon.Licence{ID: id, Products: []string{"notes"}, UpdatesUntil: cmp.Or(s.until, "2027-12-25"), CheckBy: s.checkBy, Issued: s.issued})
@@ -87,7 +88,9 @@ func (s *shop) ShowcasePack(_ context.Context, file string) ([]byte, error) {
 	s.asked = append(s.asked, "pack "+file)
 	return []byte(file), s.packErr
 }
-func (s *shop) Offer(context.Context) (ports.AddOnOffer, error) { return ports.AddOnOffer{}, s.err }
+func (s *shop) Offer(context.Context, [][]byte) (ports.AddOnOffer, error) {
+	return ports.AddOnOffer{}, s.err
+}
 func (s *shop) Deactivate(_ context.Context, p ports.LicencePlace, _ string) error {
 	s.asked = append(s.asked, "free "+p.Install)
 	return s.err

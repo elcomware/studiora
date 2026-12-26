@@ -86,6 +86,10 @@ type licenceRequest struct {
 	Licence json.RawMessage `json:"licence"`
 }
 
+type offerRequest struct {
+	Licences []json.RawMessage `json:"licences"`
+}
+
 func (c Client) licence(ctx context.Context, path string, body placeRequest) (string, []byte, error) {
 	data, err := c.post(ctx, path, maxAnswer, answerTime, body)
 	if err != nil {
@@ -154,8 +158,18 @@ func (c Client) ShowcasePack(ctx context.Context, file string) ([]byte, error) {
 }
 
 // Offer implements ports.LicenceService.
-func (c Client) Offer(ctx context.Context) (ports.AddOnOffer, error) {
-	data, err := c.ask(ctx, http.MethodGet, "/v1/plans", maxAnswer, answerTime, nil)
+func (c Client) Offer(ctx context.Context, licences [][]byte) (ports.AddOnOffer, error) {
+	var data []byte
+	var err error
+	if len(licences) == 0 {
+		data, err = c.ask(ctx, http.MethodGet, "/v1/plans", maxAnswer, answerTime, nil)
+	} else {
+		request := offerRequest{}
+		for _, licence := range licences {
+			request.Licences = append(request.Licences, licence)
+		}
+		data, err = c.post(ctx, "/v1/plans", maxAnswer, answerTime, request)
+	}
 	if err != nil {
 		return ports.AddOnOffer{}, err
 	}
