@@ -1,6 +1,7 @@
 package html
 
 import (
+	"slices"
 	"strings"
 
 	"studiora/internal/domain/design"
@@ -25,6 +26,20 @@ func localeGroups(d *design.Document, preview bool) map[string][]design.Page {
 		}
 	}
 	return out
+}
+
+// canvasLocales also knows the languages a page holds itself. The canvas draws
+// one page of an unsplit design, and splitting only a list of its pages keeps
+// typing on a large site fast.
+func canvasLocales(d *design.Document) map[string][]design.Page {
+	list := *d
+	list.Pages = slices.Clone(d.Pages)
+	for i := range list.Pages {
+		list.Pages[i].Nodes = nil
+	}
+	list.Parts, list.Templates, list.Menus = nil, nil, nil
+	list = list.EachLanguage(true)
+	return localeGroups(&list, true)
 }
 
 func translationRoot(p design.Page) string {

@@ -88,3 +88,28 @@ func TestLocalizedHTMLPathsAndReciprocalLinks(t *testing.T) {
 		t.Fatal("canvas paths must remain editor-compatible and include draft preview only")
 	}
 }
+
+// The original of a page that holds its languages itself offers them on the
+// canvas too, as each language does.
+func TestCanvasOffersTheLanguagesAPageHolds(t *testing.T) {
+	d := loadStarter(t, "simple")
+	d.Schema = design.TranslationSchemaVersion
+	d.Site = &design.Site{Language: "en", Locales: []design.ContentLocale{{Tag: "fr", Label: "Français", OnPage: true}, {Tag: "ar", Label: "العربية", Direction: "rtl", OnPage: true, Hidden: true}}}
+	d.Parts[0].Nodes = append(d.Parts[0].Nodes, design.Node{Type: design.NodeLanguageSwitcher})
+	split := d.EachLanguage(true)
+	for language, doc := range map[string]*design.Document{"en": d, "fr": &split} {
+		pages := len(doc.Pages)
+		frame, err := (Target{}).RenderCanvas(ports.Source{Design: doc, Preview: true}, split.PageIn("about", language), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tag := range []string{"en", "fr", "ar"} {
+			if !strings.Contains(frame.Body, `lang="`+tag+`"`) {
+				t.Errorf("the %s page does not offer %s", language, tag)
+			}
+		}
+		if strings.Contains(frame.Body, "No translations are linked") || len(doc.Pages) != pages {
+			t.Errorf("the %s page says that it has no translations, or the design changed", language)
+		}
+	}
+}

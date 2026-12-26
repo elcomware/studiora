@@ -20,7 +20,7 @@ func (Target) RenderCanvas(src ports.Source, pageID, view string) (ports.CanvasF
 	if err := d.Validate(); err != nil {
 		return ports.CanvasFrame{}, err
 	}
-	r := renderer{src: src, doc: d, locales: localeGroups(d, true)}
+	r := renderer{src: src, doc: d, locales: canvasLocales(d)}
 	p, ok := d.Page(pageID)
 	if !ok {
 		return ports.CanvasFrame{}, fmt.Errorf("html: canvas page not found")
