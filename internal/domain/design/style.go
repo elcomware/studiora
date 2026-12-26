@@ -113,6 +113,7 @@ var StyleProps = map[string]StyleProp{
 	"rowGap":        {Kind: KindLength},
 	"columnGap":     {Kind: KindLength},
 	"fontSize":      {Kind: KindFontSize},
+	"maxFontSize":   {Kind: KindLength}, // stops a fontSize in vw on wide windows
 	"fontFamily":    {Kind: KindFont},
 	"fontWeight":    {Kind: KindEnum, Values: []string{"100", "200", "300", "400", "500", "600", "700", "800", "900"}},
 	"lineHeight":    {Kind: KindNumber},

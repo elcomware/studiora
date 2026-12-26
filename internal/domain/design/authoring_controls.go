@@ -9,7 +9,7 @@ import "strings"
 // needsAuthoringControls reports a style value only schema 28 understands.
 func needsAuthoringControls(base, value string) bool {
 	return value != "" && (ImageFrameProp(base) || SlideshowStyleProp(base) || base == "backgroundWidth" || base == "backgroundInset" || base == "backgroundRepeat" ||
-		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || base == "textWrap" || base == "appears" || needsGradientControls(base, value))
+		(base == "backgroundPosition" || base == "borderWidth") && strings.Contains(value, " ") || base == "borderSides" || base == "textDecoration" || base == "textWrap" || base == "maxFontSize" || base == "appears" || needsGradientControls(base, value))
 }
 
 func propsNeedAuthoringControls(props map[string]string) bool {

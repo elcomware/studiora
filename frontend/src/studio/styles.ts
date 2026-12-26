@@ -101,6 +101,7 @@ export const styleSections: {
       { key: "color", label: "Colour", kind: "color" },
       { key: "fontFamily", label: "Font", kind: "font" },
       { key: "fontSize", label: "Size", kind: "fontSize" },
+      { key: "maxFontSize", label: "Largest size", kind: "length" },
       {
         key: "fontWeight",
         label: "Weight",

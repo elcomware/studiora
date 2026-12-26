@@ -323,7 +323,7 @@ function siteName(doc: Doc, prop: StyleProp, value: string): string | undefined 
 const pictureProps = ["backgroundSize", "backgroundWidth", "backgroundRepeat", "backgroundPosition", "backgroundInset", "backgroundAttachment"];
 
 // Short settings that belong together share a line.
-const halfWidth = new Set(["boxWidth", "boxHeight", "minWidth", "maxWidth", "minHeight", "maxHeight", "fontSize", "fontWeight", "lineHeight", "letterSpacing",
+const halfWidth = new Set(["boxWidth", "boxHeight", "minWidth", "maxWidth", "minHeight", "maxHeight", "fontSize", "maxFontSize", "fontWeight", "lineHeight", "letterSpacing",
   "borderWidth", "borderStyle", "offsetTop", "offsetRight", "offsetBottom", "offsetLeft"]);
 
 function StyleControl(props: {

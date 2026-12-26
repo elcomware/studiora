@@ -97,6 +97,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 		"fontWeight":               {"800", "font-weight: 800"},
 		"lineHeight":               {"1.9", "line-height: 1.9"},
 		"letterSpacing":            {"2px", "letter-spacing: 2px"},
+		"maxFontSize":              {"6rem", "font-size: min(7vw, 6rem)"},
 		"borderSides":              {"bottom", "border-width: 0 0 1px 0"},
 		"textDecoration":           {"underline", "text-decoration: underline"},
 		"textWrap":                 {"balance", "text-wrap: balance"},
@@ -170,6 +171,8 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 						props = map[string]string{"backgroundOverlay": src.Design.Tokens.Base.Text, "backgroundOverlayOpacity": "45"}
 					case "textureOpacity":
 						props = map[string]string{"texture": "lines", "textureTone": "light", "textureOpacity": s.value}
+					case "maxFontSize":
+						props["fontSize"] = "7vw"
 					case "texture", "textureTone":
 						props = map[string]string{"texture": "lines", "textureTone": "light"}
 					}
@@ -185,7 +188,7 @@ func TestEveryStylePropIsCompiledOrReported(t *testing.T) {
 					page := &src.Design.Pages[0]
 					nodePath := designPath(page, len(page.Nodes))
 					page.Nodes = append(page.Nodes, node)
-					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || field == "textWrap" || field == "appears" || design.SlideshowStyleProp(field) ||
+					if field == "textureOpacity" || field == "borderSides" || field == "textDecoration" || field == "textWrap" || field == "maxFontSize" || field == "appears" || design.SlideshowStyleProp(field) ||
 						field == "backgroundWidth" || field == "backgroundRepeat" || field == "backgroundInset" || node.Type == design.NodeImage || strings.HasPrefix(field, "gradient") {
 						*src.Design = src.Design.ForWrite()
 					}

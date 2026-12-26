@@ -572,7 +572,7 @@ const elementChoices: Record<string, { key: string; label: string }[]> = {
   ],
 };
 
-const buttonText = new Set(["fontFamily", "fontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform"]);
+const buttonText = new Set(["fontFamily", "fontSize", "maxFontSize", "fontWeight", "lineHeight", "letterSpacing", "textTransform"]);
 
 function ElementDefaults({
   doc,

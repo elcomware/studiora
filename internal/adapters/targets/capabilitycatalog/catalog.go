@@ -110,6 +110,7 @@ func Styles(support ports.CapabilitySupport, note string) []ports.Capability {
 		"style.imagePosition",
 		"style.imageRatio",
 		"style.letterSpacing",
+		"style.maxFontSize",
 		"style.lineHeight",
 		"style.margin",
 		"style.marginBottom",

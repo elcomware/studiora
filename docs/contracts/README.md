@@ -351,6 +351,7 @@ Defined in `internal/domain/design/style.go`. Plan: `docs/STUDIO-RIBBON.md` (R1-
 | `margin` | as padding, plus `auto` and negative lengths |
 | `borderWidth`, `boxWidth`, `boxHeight`, `minWidth`, `maxWidth`, `minHeight`, `maxHeight` | CSS length. Box dimensions are CSS overrides, separate from a column basis or a media size. |
 | `letterSpacing` | CSS length, may be negative |
+| `maxFontSize` | CSS length (schema 28): the largest `fontSize`, for one that grows with the window (`vw`). It does nothing without a `fontSize`, and holds for wider screen sizes too until one sets its own. |
 | `borderStyle` | `none` `solid` `dashed` `dotted` |
 | `shadow` | `none` `small` `medium` `large` (CSS values fixed in `design.Shadows`) |
 | `fontSize` | `tokens.fontSizes` slug or CSS length |
@@ -886,6 +887,7 @@ page to `buy` on. The app holds no price or plan.
 | 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
 | 2026-12-26 | Additive: a separate page version links to the same language of pages that hold it themselves (`EachLanguage`); add-on screens receive `pages`, and are offered on pages with separate versions too. No schema change. |
 | 2026-12-26 | Design schema 30 (protected): `languages` on the sections of a page. WordPress classes `studiora-only`, `studiora-in-<tag>`. |
+| 2026-12-26 | Additive to schema 28: style property `maxFontSize`. |
 | 2026-12-26 | Additive to schema 29: `font` and `headingLineHeight` on `site.locales` entries. |
 
 ### Box alignment (schema 1, optional)
