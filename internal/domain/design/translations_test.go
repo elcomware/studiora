@@ -140,6 +140,55 @@ func TestSeparatePageVersionWinsOverTheTranslation(t *testing.T) {
 	}
 }
 
+func TestSeparateVersionLeadsToTheLanguageOnOtherPages(t *testing.T) {
+	d := bilingual(t)
+	d.Parts = append(d.Parts, Part{ID: "footer-fr", Name: "Pied de page", Area: "footer", Nodes: []Node{
+		{Type: NodeButton, Props: map[string]string{"text": "À propos", "page": "about"}},
+		{Type: NodeMenu, Props: map[string]string{"menu": "menu-fr"}},
+	}})
+	d.Menus = append(d.Menus, Menu{ID: "menu-fr", Name: "Menu FR", Items: []MenuItem{
+		{Label: "Plus", Page: "about", Panel: &MenuPanel{Caption: "À propos", CaptionPage: "about"}, Items: []MenuItem{{Label: "À propos", Page: "about"}}},
+	}})
+	shared := d.TemplateFor(d.Pages[0])
+	d.Templates = append(d.Templates, Template{ID: "layout-fr", Name: "FR", Nodes: append(slices.Clone(shared.Nodes), Node{Type: NodePart, Props: map[string]string{"ref": "footer-fr"}})})
+	d.Pages = append(d.Pages, Page{ID: "home-fr", Slug: "home-fr", Title: "Accueil", Status: PagePublished, Language: "fr", TranslationOf: "home", Template: "layout-fr", BelongsTo: "about",
+		Nodes: []Node{{Type: NodeGroup, Children: []Node{{Type: NodeButton, Props: map[string]string{"text": "À propos", "page": "about"}}}}}})
+	if got := issues(t, d); len(got) != 0 {
+		t.Fatalf("invalid test design: %s", got)
+	}
+	split := d.EachLanguage(false)
+	if got := issues(t, split); len(got) != 0 {
+		t.Fatalf("the split design does not validate: %s", got)
+	}
+	about := split.PageIn("about", "fr")
+	version, _ := split.Page("home-fr")
+	footer, _ := split.Part("footer-fr")
+	menu, _ := split.Menu("menu-fr")
+	for place, got := range map[string]string{
+		"page": version.Nodes[0].Children[0].Prop("page"), "place in menus": version.BelongsTo, "footer": footer.Nodes[0].Prop("page"),
+		"menu": menu.Items[0].Items[0].Page, "menu panel": menu.Items[0].Panel.CaptionPage,
+	} {
+		if about == "about" || got != about {
+			t.Errorf("%s of the French version leads to %q, want %q", place, got, about)
+		}
+	}
+	// What the other languages show too keeps leading to the original.
+	for i, m := range d.Menus[:len(d.Menus)-1] {
+		if split.Menus[i].Items[0].Page != m.Items[0].Page {
+			t.Errorf("the shared menu %s changed", m.ID)
+		}
+	}
+	if d.Parts[len(d.Parts)-1].Nodes[0].Prop("page") != "about" || d.Pages[len(d.Pages)-1].Nodes[0].Children[0].Prop("page") != "about" {
+		t.Error("splitting changed the original design")
+	}
+	// A layout both languages show leads to the original, as before.
+	d.Pages[1].Template = "layout-fr"
+	footer, _ = d.EachLanguage(false).Part("footer-fr")
+	if got := footer.Nodes[0].Prop("page"); got != "about" {
+		t.Errorf("a footer that English pages show too leads to %q", got)
+	}
+}
+
 func TestTranslatedAddressesStayApart(t *testing.T) {
 	d := bilingual(t)
 	d.Pages[1].Translations["fr"].Words["slug"] = d.Pages[0].Slug

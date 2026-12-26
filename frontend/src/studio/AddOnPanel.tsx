@@ -4,12 +4,13 @@ import { Desktop } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import type { ExtraPanel } from "./addOnExtras";
 import { shell } from "../shell";
-import { getNode, type Doc, type Page } from "./doc";
+import { getNode, templateFor, type Doc, type Page } from "./doc";
 import { Icon } from "./icons";
 import { useWordLabel, WordField } from "./LanguageWords";
+import { mirrorSides } from "./mirrorSides";
 import { richTypes } from "./richtext";
 import { ToolDialog } from "./ToolDialog";
-import { describeLanguage, keepWord, languagesOn, menuWords, onPageLanguages, pageWords, primaryLabel, readWord, writeWord, type Word } from "./translations";
+import { describeLanguage, keepWord, languagesOn, menuWords, nodeFields, onPageLanguages, pageWords, primaryLabel, readWord, separateVersion, writeWord, type Word } from "./translations";
 
 const copy = {
   en: { failed: "This screen could not open. Your project is safe, and everything else keeps working.", loading: "Loading…" },
@@ -41,6 +42,7 @@ async function saveFile(title: string, name: string, text: string): Promise<stri
 const host = {
   contract: 1, React, Icon, WordEditor, saveFile,
   words: { describeLanguage, keepWord, languagesOn, menuWords, onPageLanguages, pageWords, primaryLabel, readWord, writeWord },
+  pages: { mirrorSides, nodeFields, separateVersion, templateFor },
 };
 export type PanelHost = typeof host;
 
