@@ -26,6 +26,11 @@ const Contract = 1
 // HookBundles adds export bundles after a target has compiled.
 const HookBundles = "bundles"
 
+// HookLanguages adds the bundles that show the languages of a page. The app
+// asks it before a target compiles: with an answer, each page stays one page,
+// and without one it becomes a page for each language.
+const HookLanguages = "languages"
+
 // HookStarters adds the pack's designs/ folder to the starter gallery. It is
 // the only hook that needs no code.
 const HookStarters = "starters"

@@ -777,6 +777,17 @@ preview (`live` is true), at its start and after each save. A plugin with
 on at each start; one without it is left out there. An add-on that is new or
 removed shows at the next start.
 
+The hook `languages` receives and answers the same, with its plugins, before a
+target compiles. It is asked only when pages hold words in other languages, and
+the design still holds them all. With an answer, each page stays one page in
+its own language and the plugin shows the others; without one, a page is made
+for each language, as when no add-on is there. The same happens while a page
+has a separate version in a language (`translationOf`). `design.site.locales`
+names languages still being prepared (`hidden`) too: the plugin shows them only
+when `live` is true. After an export with such a plugin, the file
+`.studiora/state/languages-inside-<target>` lets the next export say so when
+the plugin is no longer available.
+
 The hook `starters` makes no call and needs no `addon.wasm`. Its designs are
 laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
 `starter.json`, `assets/`, `downloads/`, `cover.webp` (640x360) and

@@ -180,18 +180,42 @@ func (s *Service) saveDesign(ctx context.Context, dir string, doc design.Documen
 	return SaveResult{Design: saved}, nil
 }
 
-// source gathers what targets compile. The author's own previews also show the
-// languages still being prepared.
-func (s *Service) source(ctx context.Context, m project.Manifest, dir string, preview, prepared bool) (ports.Source, error) {
+// material is what a target compiles, and what add-ons said before it does.
+type material struct {
+	ports.Source
+	// languages are the bundles that show the languages of the pages.
+	languages []export.Bundle
+	issues    []design.Issue
+	// splits says that pages became one page for each language.
+	splits bool
+}
+
+// source gathers what a target compiles. The author's own previews also show
+// the languages still being prepared.
+func (s *Service) source(ctx context.Context, m project.Manifest, dir, target string, preview, prepared bool) (material, error) {
 	l := project.Layout{Root: dir}
-	src := ports.Source{ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview, Year: s.Clock.Now().Year()}
+	src := material{Source: ports.Source{ProjectID: m.ID, Kind: m.Kind, Name: m.Name, Slug: m.Slug, Preview: preview, Year: s.Clock.Now().Year()}}
 	if m.Kind.HasDesign() {
 		d, err := s.Designs.LoadDesign(ctx, l)
 		if err != nil {
 			return src, err
 		}
-		active := d.PublishedDesign().EachLanguage(prepared)
+		active := d.PublishedDesign()
 		src.Design = &active
+		if s.AddOns != nil && !preview && active.HoldsLanguages(prepared) {
+			asked := src.Source
+			asked.Live = prepared
+			src.languages, src.issues = s.AddOns.Languages(ctx, target, asked)
+			if len(src.languages) > 0 && active.HasPageVersions() {
+				src.languages, src.issues = nil, append(src.issues, design.Issue{Path: "site.locales", Disposition: "fallback", Message: pageVersionsMessage})
+			}
+		}
+		if len(src.languages) > 0 {
+			active, src.LanguagesInside = active.WithoutPageLanguages(), true
+		} else {
+			src.splits = active.HoldsLanguages(prepared)
+			active = active.EachLanguage(prepared)
+		}
 		src.Version = d.Meta.Version
 		if src.AssetMetadata, err = s.Store.ListMedia(ctx, l); err != nil {
 			return src, err
@@ -299,7 +323,7 @@ func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]by
 	c, hit := s.preview[projectID]
 	s.mu.Unlock()
 	if !hit || c.revision != d.Revision {
-		src, err := s.source(ctx, m, dir, true, true)
+		src, err := s.source(ctx, m, dir, PreviewTarget, true, true)
 		if err != nil {
 			return nil, err
 		}
@@ -307,7 +331,7 @@ func (s *Service) PreviewFile(ctx context.Context, projectID, name string) ([]by
 		if err != nil {
 			return nil, err
 		}
-		bundles, err := target.Compile(src)
+		bundles, err := target.Compile(src.Source)
 		if err != nil {
 			return nil, err
 		}
@@ -342,12 +366,11 @@ func (s *Service) Compatibility(ctx context.Context, dir, targetID string) ([]de
 	if err != nil {
 		return nil, err
 	}
-	issues := s.issues(ctx, dir, target, src)
-	return issues, nil
+	return s.issues(ctx, dir, target, src), nil
 }
 
 // issues names the author's own pages, however many languages each became.
-func (s *Service) issues(ctx context.Context, dir string, target ports.Target, src ports.Source) []design.Issue {
+func (s *Service) issues(ctx context.Context, dir string, target ports.Target, src material) []design.Issue {
 	out := []design.Issue{}
 	seen := map[design.Issue]bool{}
 	add := func(found []design.Issue) {
@@ -361,7 +384,11 @@ func (s *Service) issues(ctx context.Context, dir string, target ports.Target, s
 			}
 		}
 	}
-	add(target.Compatibility(src))
+	add(target.Compatibility(src.Source))
+	add(src.issues)
+	if src.splits && exportedWithLanguagesInside(dir, target.Info().ID) {
+		add([]design.Issue{{Path: "site.locales", Disposition: "fallback", Message: onePageMessage}})
+	}
 	if src.Design != nil {
 		if d, err := s.Designs.LoadDesign(ctx, project.Layout{Root: dir}); err == nil {
 			add(d.PublishedDesign().UntranslatedIssues())
@@ -370,24 +397,24 @@ func (s *Service) issues(ctx context.Context, dir string, target ports.Target, s
 	return out
 }
 
-func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Manifest, ports.Target, ports.Source, error) {
+func (s *Service) prepare(ctx context.Context, dir, targetID string) (project.Manifest, ports.Target, material, error) {
 	m, err := s.Store.Load(ctx, dir)
 	if err != nil {
-		return m, nil, ports.Source{}, err
+		return m, nil, material{}, err
 	}
 	for _, c := range s.choices(m) {
 		if c.ID == targetID && !c.Usable {
-			return m, nil, ports.Source{}, fmt.Errorf("%w: %s", ports.ErrNotAvailable, c.Reason)
+			return m, nil, material{}, fmt.Errorf("%w: %s", ports.ErrNotAvailable, c.Reason)
 		}
 	}
 	target, err := s.Targets.Get(targetID)
 	if err != nil {
-		return m, nil, ports.Source{}, err
+		return m, nil, material{}, err
 	}
-	src, err := s.source(ctx, m, dir, false, false)
+	src, err := s.source(ctx, m, dir, targetID, false, false)
 	src.TargetVersion = target.Info().EffectiveCapabilityVersion(m.Pins, m.Target == targetID)
 	if err == nil {
-		err = s.prepareInlineMedia(ctx, project.Layout{Root: dir}, target, &src)
+		err = s.prepareInlineMedia(ctx, project.Layout{Root: dir}, target, &src.Source)
 	}
 	return m, target, src, err
 }
@@ -439,25 +466,26 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 		}
 	}
 	layout := project.Layout{Root: dir}
-	if err := s.prepareCompileMedia(ctx, layout, target, &src); err != nil {
+	if err := s.prepareCompileMedia(ctx, layout, target, &src.Source); err != nil {
 		return res, err
 	}
-	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
+	if err := s.prepareImageExport(ctx, target, layout, &src.Source); err != nil {
 		return res, err
 	}
-	bundles, err := target.Compile(src)
+	bundles, err := target.Compile(src.Source)
 	if err != nil {
 		return res, err
 	}
+	bundles = append(bundles, src.languages...)
 	if s.AddOns != nil {
 		// An add-on that fails is reported and never stops the export.
-		extra, issues := s.AddOns.Bundles(ctx, targetID, src, bundles)
+		extra, issues := s.AddOns.Bundles(ctx, targetID, src.Source, bundles)
 		bundles, res.Issues = append(bundles, extra...), append(res.Issues, issues...)
 	}
 	inExports := out == layout.Exports()
 	for _, b := range bundles {
 		b.OpenMedia = func(ctx context.Context, name string) (io.ReadCloser, error) {
-			return s.openSourceMedia(ctx, layout, src, name)
+			return s.openSourceMedia(ctx, layout, src.Source, name)
 		}
 		if opt.Folder {
 			dest, n, err := s.Archiver.Folder(ctx, b, out, inExports)
@@ -480,6 +508,9 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 	}
 	if len(res.Artifacts) > 0 {
 		res.Folder = s.rememberExportFolder(dir, out)
+		if m.Kind.HasDesign() {
+			rememberLanguages(dir, targetID, len(src.languages) > 0)
+		}
 	}
 	return res, nil
 }
@@ -505,22 +536,22 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string, ear
 	if err != nil {
 		return nil, err
 	}
-	src, err := s.source(ctx, m, dir, false, true)
+	src, err := s.source(ctx, m, dir, m.Target, false, true)
 	if err != nil {
 		return nil, err
 	}
 	layout := project.Layout{Root: dir}
-	if err := s.prepareInlineMedia(ctx, layout, target, &src); err != nil {
+	if err := s.prepareInlineMedia(ctx, layout, target, &src.Source); err != nil {
 		return nil, err
 	}
 	src.Live = true
-	if err := s.prepareCompileMedia(ctx, layout, target, &src); err != nil {
+	if err := s.prepareCompileMedia(ctx, layout, target, &src.Source); err != nil {
 		return nil, err
 	}
-	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
+	if err := s.prepareImageExport(ctx, target, layout, &src.Source); err != nil {
 		return nil, err
 	}
-	bundles, err := target.Compile(src)
+	bundles, err := target.Compile(src.Source)
 	if err != nil {
 		return nil, err
 	}
@@ -530,7 +561,7 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string, ear
 		Files: map[string][]byte{},
 		Media: map[string]export.MediaRef{},
 		OpenMedia: func(ctx context.Context, name string) (io.ReadCloser, error) {
-			return s.openSourceMedia(ctx, layout, src, name)
+			return s.openSourceMedia(ctx, layout, src.Source, name)
 		},
 	}
 	for _, b := range bundles {
@@ -550,12 +581,13 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string, ear
 }
 
 // livePlugins asks the add-ons for the plugins a preview can switch on.
-func (s *Service) livePlugins(ctx context.Context, target string, src ports.Source, own, earlier []export.Bundle) []export.Bundle {
+func (s *Service) livePlugins(ctx context.Context, target string, src material, own, earlier []export.Bundle) []export.Bundle {
 	if s.AddOns == nil {
 		return nil
 	}
-	added, issues := s.AddOns.Bundles(ctx, target, src, own)
-	for _, issue := range issues {
+	added, issues := s.AddOns.Bundles(ctx, target, src.Source, slices.Concat(own, src.languages))
+	added = slices.Concat(src.languages, added)
+	for _, issue := range slices.Concat(src.issues, issues) {
 		log.Printf("live preview: %s", issue.Message)
 	}
 	plugins := slices.DeleteFunc(added, func(b export.Bundle) bool { return b.Activate == "" })

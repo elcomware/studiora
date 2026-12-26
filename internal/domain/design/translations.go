@@ -131,6 +131,29 @@ func (d Document) EachLanguage(prepared bool) Document {
 	return x.out
 }
 
+// HoldsLanguages reports whether pages hold words for visitors in more
+// languages than their own.
+func (d Document) HoldsLanguages(prepared bool) bool {
+	return d.Site != nil && slices.ContainsFunc(d.Site.Locales, func(l ContentLocale) bool { return l.OnPage && (prepared || !l.Hidden) })
+}
+
+// HasPageVersions reports whether a page has a separate version in a language.
+func (d Document) HasPageVersions() bool {
+	return slices.ContainsFunc(d.Pages, func(p Page) bool { return p.TranslationOf != "" })
+}
+
+// WithoutPageLanguages leaves only the original words of pages that hold
+// several languages, for an export where something else shows the others.
+func (d Document) WithoutPageLanguages() Document {
+	if d.Site == nil {
+		return d
+	}
+	site := *d.Site
+	site.Locales = slices.DeleteFunc(slices.Clone(site.Locales), func(l ContentLocale) bool { return l.OnPage })
+	d.Site = &site
+	return d
+}
+
 // PageIn is the page of a split design that shows a page in a language.
 func (d Document) PageIn(id, tag string) string {
 	page, ok := d.Page(id)

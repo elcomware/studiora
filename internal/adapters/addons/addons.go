@@ -93,7 +93,7 @@ func (s *Set) hold() (release func()) {
 func (s *Set) Load(ctx context.Context) {
 	defer s.hold()()
 	for _, p := range s.packs {
-		if slices.Contains(p.Hooks, addon.HookBundles) {
+		if slices.Contains(p.Hooks, addon.HookBundles) || slices.Contains(p.Hooks, addon.HookLanguages) {
 			_ = p.prepare(ctx)
 		}
 	}
@@ -307,6 +307,15 @@ type bundlesAnswer struct {
 
 // Bundles implements ports.AddOns.
 func (s *Set) Bundles(ctx context.Context, target string, src ports.Source, own []export.Bundle) ([]export.Bundle, []design.Issue) {
+	return s.ask(ctx, addon.HookBundles, target, src, own)
+}
+
+// Languages implements ports.AddOns.
+func (s *Set) Languages(ctx context.Context, target string, src ports.Source) ([]export.Bundle, []design.Issue) {
+	return s.ask(ctx, addon.HookLanguages, target, src, nil)
+}
+
+func (s *Set) ask(ctx context.Context, hook, target string, src ports.Source, own []export.Bundle) ([]export.Bundle, []design.Issue) {
 	defer s.hold()()
 	taken := map[string]bool{}
 	for _, b := range own {
@@ -315,10 +324,10 @@ func (s *Set) Bundles(ctx context.Context, target string, src ports.Source, own 
 	var out []export.Bundle
 	var issues []design.Issue
 	for _, p := range s.packs {
-		if !p.Runs(addon.HookBundles, target, src.Kind) {
+		if !p.Runs(hook, target, src.Kind) {
 			continue
 		}
-		added, err := p.bundles(ctx, target, src, taken)
+		added, err := p.bundles(ctx, hook, target, src, taken)
 		if err != nil {
 			issues = append(issues, design.Issue{Path: "add-on/" + p.ID, Code: "addon-failed-" + p.ID, Disposition: "omitted",
 				Message: fmt.Sprintf("The add-on %q could not finish, so the export leaves its files out (%v).", p.Name["en"], err)})
@@ -332,9 +341,9 @@ func (s *Set) Bundles(ctx context.Context, target string, src ports.Source, own 
 	return out, issues
 }
 
-func (p *pack) bundles(ctx context.Context, target string, src ports.Source, taken map[string]bool) ([]export.Bundle, error) {
+func (p *pack) bundles(ctx context.Context, hook, target string, src ports.Source, taken map[string]bool) ([]export.Bundle, error) {
 	var answer bundlesAnswer
-	err := p.call(ctx, request{Contract: addon.Contract, Hook: addon.HookBundles, Target: target, Kind: src.Kind, Live: src.Live,
+	err := p.call(ctx, request{Contract: addon.Contract, Hook: hook, Target: target, Kind: src.Kind, Live: src.Live,
 		Name: src.Name, Slug: src.Slug, SiteTitle: src.SiteTitle(), Design: src.Design}, &answer)
 	if err != nil {
 		return nil, err

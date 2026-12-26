@@ -316,7 +316,7 @@ func TestSourceCarriesTheClocksYear(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, preview := range []bool{false, true} {
-		src, err := e.studio.source(ctx, m, dir, preview, preview)
+		src, err := e.studio.source(ctx, m, dir, "wordpress", preview, preview)
 		if err != nil {
 			t.Fatal(err)
 		}
