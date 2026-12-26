@@ -54,7 +54,7 @@ describe("the advanced tools of the paid plans", () => {
   });
 
   it("name the style settings they hold", () => {
-    expect(styleProps.map(({ key }) => key).filter(styleTool)).toEqual(["position", "offsetTop", "offsetRight", "offsetBottom", "offsetLeft", "zIndex",
+    expect(styleProps.map(({ key }) => key).filter(styleTool)).toEqual(["position", "offsetTop", "offsetRight", "offsetBottom", "offsetLeft", "zIndex", "appears",
       "gradientType", "gradientFrom", "gradientFromStop", "gradientVia", "gradientViaStop", "gradientTo", "gradientToStop", "gradientAngle",
       "texture", "textureOpacity", "textureTone", "backgroundAttachment", "backgroundVideo", "rotate", "animation", "animationDelay"]);
   });

@@ -87,3 +87,24 @@ func TestEntranceKeyframesEmitOnlyUsedEffectsOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestAppearsAfterScrolling(t *testing.T) {
+	d := &design.Document{Pages: []design.Page{{Nodes: []design.Node{{Type: design.NodeGroup, Props: map[string]string{"appears": "scrolled", "appears@desktop": "always"}}}}}}
+	var css strings.Builder
+	WriteEntranceKeyframes(&css, d)
+	if !strings.Contains(css.String(), "@keyframes studiora-appear") {
+		t.Fatal("the keyframes are missing")
+	}
+	for _, preview := range []bool{false, true} {
+		var b strings.Builder
+		Options{Preview: preview}.Rules(&b, design.Tokens{}, design.NodeGroup, ".x", d.Pages[0].Nodes[0].Props)
+		for _, want := range []string{"@supports (animation-timeline: scroll()) { .x { " + AppearScrolled, "{ .x { animation: none; }"} {
+			if strings.Contains(b.String(), want) == preview {
+				t.Errorf("preview %v: %s", preview, b.String())
+			}
+		}
+		if strings.Count(b.String(), "{") != strings.Count(b.String(), "}") {
+			t.Errorf("unbalanced: %s", b.String())
+		}
+	}
+}

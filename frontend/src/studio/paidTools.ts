@@ -43,7 +43,7 @@ export const elementTool = (type: string): PaidTool | undefined => elements.get(
 /** The paid tool behind a style setting. The overlay colour, which keeps words readable, is free. */
 export const styleTool = (key: string): PaidTool | undefined =>
   /^(gradient|texture)/.test(key) ? "gradients" : /^background(Attachment|Video)$/.test(key) ? "moving-backgrounds" :
-  /^(position$|offset|zIndex$)/.test(key) ? "position" : /^(rotate$|animation)/.test(key) ? "motion" : undefined;
+  /^(position$|offset|zIndex$|appears$)/.test(key) ? "position" : /^(rotate$|animation)/.test(key) ? "motion" : undefined;
 
 /** The ribbon with its paid tools closed: a click tells which plans hold them. What is already on, such as a Mega menu, can go off. */
 export function lockTools(tabs: Tab[], { state, show }: ToolLock): Tab[] {

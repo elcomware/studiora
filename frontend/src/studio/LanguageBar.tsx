@@ -90,7 +90,7 @@ export default function LanguageBar({ doc, page, language, selected, onLanguage,
         }} />{say.visible}
       </label>
     </>}
-    {held.length > 0 && panels.map((panel) => <button key={panel.id} type="button" className="language-next language-panel" onClick={() => setOpen(panel.id)}>
+    {panels.map((panel) => <button key={panel.id} type="button" className="language-next language-panel" onClick={() => setOpen(panel.id)}>
       <Icon name="title" size={13} /> {panel.name[locale] ?? panel.name.en}</button>)}
   </div>
     {opened && <Suspense fallback={null}>

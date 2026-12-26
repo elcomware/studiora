@@ -71,6 +71,7 @@ func Styles(support ports.CapabilitySupport, note string) []ports.Capability {
 		"style.advancedCss",
 		"style.animation",
 		"style.animationDelay",
+		"style.appears",
 		"style.background",
 		"style.backgroundAttachment",
 		"style.backgroundImage",

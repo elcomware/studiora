@@ -60,6 +60,9 @@ func writeLabelIconCSS(b *strings.Builder, d *design.Document, assetSize func(st
 		if n.Type == design.NodeButton {
 			selector += " > .wp-block-button__link"
 		}
+		if n.Type == design.NodeDetails {
+			selector += " > summary"
+		}
 		side, margin := "::before", "margin-inline-end"
 		position, gap := n.Prop("labelIconPosition"), n.Prop("labelIconGap")
 		if position != "" {

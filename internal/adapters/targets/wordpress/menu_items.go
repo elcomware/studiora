@@ -117,6 +117,9 @@ var megaSelectors = stylecss.MegaSelectors{
 // menuPanelCSS adds the rules for the menu content a design really uses.
 func menuPanelCSS(d *design.Document) string {
 	css := ""
+	if d.UsesMenuRows() {
+		css += stylecss.MenuRowsCSS(stylecss.MenuRowsSelectors{List: ".wp-block-navigation__container", Item: ".wp-block-navigation-item", Link: ".wp-block-navigation-item__content", Icon: "::before"})
+	}
 	if d.UsesMenuDescriptions() {
 		css += stylecss.MenuDescriptionCSS(megaSelectors)
 	}

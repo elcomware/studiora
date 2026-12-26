@@ -85,6 +85,12 @@ older builds then reject the project rather than drop the setting.
   between top-level items.
 - *Language switcher.* `languageNames: "code"` shows each language's code (EN,
   FR) instead of its name, which stays the link's accessible name.
+- *Shortcuts.* `menuDisplay: "rows"` draws a menu as ruled rows and `"tiles"`
+  as icons above their words, each at least 44px high; `activeColor` also
+  colours their icons. A `details` may have a `labelIcon` before its summary.
+- *Floating things.* `appears: "scrolled"` keeps an element away until the
+  visitor has scrolled 500px, driven by CSS alone; browsers without scroll
+  timelines show it at once. The back-to-top button does the same.
 - *Columns.* `tabletColumns: "stack"` keeps a row stacked below 1024px.
   `cardHeights: "equal"` makes the only element of each column as tall as the
   row.
@@ -805,7 +811,8 @@ Studio offers it, and an unknown place is not shown.
 
 In the place `languages`, beside the language bar, the module's default export receives a
 host object with `contract`, `React`, `Icon`, `WordEditor`,
-`saveFile(title, name, text)` and `words` (reading and writing translations),
+`saveFile(title, name, text)`, `words` (reading and writing translations) and
+`pages` (`mirrorSides`, `nodeFields`, `separateVersion`, `templateFor`),
 and returns a React component. `writeWord` takes an optional `from`, the
 original the words were written for; an empty one says that they are not
 finished, so they wait under "Check again". That component receives `doc`, `page`, `language`, `locale`, `edit(change)` and
@@ -862,6 +869,7 @@ page to `buy` on. The app holds no price or plan.
 | 2026-12-25 | Additive: `data-studiora-text` canvas markers; optional `title` in live content format 1; `meta.name` is the site title on every target. Schemas unchanged. |
 | 2026-12-25 | Design schema 29 (protected): `translations` on nodes, pages and menu items; `onPage` and `hidden` on `site.locales` entries. Additive: `language` in the canvas request and on pages in live content format 1 (`tag`, `name`, `direction`, `group`, `home`); page meta `_studiora_page_group` and `_studiora_page_language_name` in the WordPress import. |
 | 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
+| 2026-12-26 | Additive: a separate page version links to the same language of pages that hold it themselves (`EachLanguage`); add-on screens receive `pages`, and are offered on pages with separate versions too. No schema change. |
 
 ### Box alignment (schema 1, optional)
 

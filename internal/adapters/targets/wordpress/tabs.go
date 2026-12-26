@@ -13,7 +13,7 @@ func (w *blockWriter) details(n design.Node, class, summary string, open bool) {
 	if open {
 		attrs["showContent"], state = true, " open"
 	}
-	c := strings.TrimSpace(join(classed(n, attrs), class))
+	c := strings.TrimSpace(join(join(classed(n, attrs), class), labelIconClass(n)))
 	if c != "" {
 		attrs["className"] = c
 	}

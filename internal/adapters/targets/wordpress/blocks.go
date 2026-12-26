@@ -537,6 +537,10 @@ func (w *blockWriter) menu(n design.Node) {
 		mega, _ := attrs["className"].(string)
 		attrs["className"] = strings.TrimSpace(mega + " " + active)
 	}
+	if rows := stylecss.MenuRowsClass(n); rows != "" {
+		prior, _ := attrs["className"].(string)
+		attrs["className"] = strings.TrimSpace(prior + " " + rows)
+	}
 	if n.Prop("overlay") == "tablet" {
 		prior, _ := attrs["className"].(string)
 		attrs["className"] = strings.TrimSpace(prior + " " + menuTabletClass)

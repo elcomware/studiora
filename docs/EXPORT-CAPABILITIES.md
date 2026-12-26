@@ -86,6 +86,7 @@ Generated from the application registry. This describes the destination export, 
 | `style.advancedCss` | emulated | native | emulated | native |
 | `style.animation` | emulated | native | emulated | native |
 | `style.animationDelay` | emulated | native | emulated | native |
+| `style.appears` | emulated | native | emulated | native |
 | `style.background` | emulated | native | emulated | native |
 | `style.backgroundAttachment` | emulated | native | emulated | native |
 | `style.backgroundImage` | emulated | native | emulated | native |

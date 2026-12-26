@@ -6,7 +6,7 @@ import "strings"
 // An absent or unshippable asset never replaces the element's written label.
 func (n Node) HasLabelIcon() bool {
 	switch n.Type {
-	case NodeButton, NodeHeading, NodeParagraph:
+	case NodeButton, NodeHeading, NodeParagraph, NodeDetails:
 		return validLabelIcon(n.Prop("labelIcon"))
 	}
 	return false
