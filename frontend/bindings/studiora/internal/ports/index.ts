@@ -16,6 +16,7 @@ export type {
     CanvasFrame,
     Capability,
     LivePreparation,
+    LockedAddOn,
     RecentEntry,
     Site,
     StarterInfo,

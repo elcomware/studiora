@@ -16,6 +16,11 @@ export interface AddOn {
 export interface LeftOut {
     "file": string;
     "problem": string;
+
+    /**
+     * Name is the add-on's own, when the file is a sound one.
+     */
+    "name": { [_ in string]?: string } | null;
 }
 
 /**
@@ -30,9 +35,20 @@ export interface Licence {
     "keyEnd": string;
 
     /**
-     * UpdatesUntil is the last release day covered, YYYY-MM-DD.
+     * UpdatesUntil is the last paid day, YYYY-MM-DD.
      */
     "updatesUntil": string;
+
+    /**
+     * Notice is "" or what the user should know: ends_soon, check_soon, ended
+     * or check.
+     */
+    "notice": string;
+
+    /**
+     * LastDay is the last day its add-ons run without news from the service.
+     */
+    "lastDay": string;
 
     /**
      * AddOns are the ids of the packs in use that it covers.

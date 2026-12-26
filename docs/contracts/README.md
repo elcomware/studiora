@@ -829,7 +829,9 @@ The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `/v1/activate` (`key`, `computer`), `/v1/refresh` and `/v1/deactivate` (also
 `install`), `/v1/packs` and `/v1/packs/<file>` (`licence`). The first two
 answer `install` and `licence`. Each key has its own licence, and the app keeps
-several. A refusal is a status below 500 with
+several. A licence names `updatesUntil`, the last paid day, and `checkBy`, the last
+day it counts without a newer one (left out for a computer without internet).
+Its packs run until seven days after the first and up to the second. A refusal is a status below 500 with
 `{"error": "<code>"}`. `GET /v1/plans` lists what is on sale: `currency` and
 `plans` with `id`, `title`, `description`, yearly `price`, `computers`,
 `products` (what the plan unlocks, `pro` for all), `features` and the `https`

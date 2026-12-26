@@ -170,6 +170,14 @@ type AddOnPanels interface {
 type AddOnExtras struct {
 	Panels      []AddOnPanel `json:"panels"`
 	Permissions []string     `json:"permissions"`
+	// Locked are the add-ons here whose licence is not open now.
+	Locked []LockedAddOn `json:"locked"`
+}
+
+// LockedAddOn is an add-on that waits for its licence.
+type LockedAddOn struct {
+	ID   string            `json:"id"`
+	Name map[string]string `json:"name"`
 }
 
 // AddOnPanel is a screen a pack adds.
@@ -213,6 +221,13 @@ type InstalledAddOns struct {
 type AddOnProblem struct {
 	File string
 	Err  error
+	// Pack is set when the file is a sound pack that may not run.
+	Pack *addon.Manifest
+}
+
+// Locked reports whether the pack only waits for its licence.
+func (p AddOnProblem) Locked() bool {
+	return p.Pack != nil && (errors.Is(p.Err, addon.ErrEnded) || errors.Is(p.Err, addon.ErrCheck))
 }
 
 // LicencePlace is one computer's place on a licence key.

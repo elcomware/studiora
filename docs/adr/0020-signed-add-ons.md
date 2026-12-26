@@ -9,8 +9,17 @@ reads it whole into memory, checks an Ed25519 signature and the hash of every
 file, and only then uses it. Its code is WebAssembly, run by wazero: the same
 file works on every system, and it has no files, network, clock or
 environment. A signed licence file names the products, the computers and the
-day up to which releases are covered. Today's date is never asked, so what is
-covered once stays covered.
+last paid day.
+
+**The paid year (changed 26 December 2026).** Add-ons are sold by the year, so
+they lock seven days after the last paid day and open again when a renewed
+licence arrives. A licence fetched online also names the day by which the app
+must have asked again; one made for a computer without internet does not. The
+free app is not touched: projects open, change and export with everything
+already in them, and exported websites check nothing. An export says which
+add-on it left out. The date comes from the computer's clock, and only a clock
+older than the licence itself is corrected; more would punish honest users with
+a wrong clock and stop nobody else.
 
 The studio service asks add-ons after a target has compiled. Wrapping the
 targets instead would hide their optional interfaces.

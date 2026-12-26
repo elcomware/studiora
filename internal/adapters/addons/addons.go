@@ -46,11 +46,15 @@ type Set struct {
 	// file with this computer's code.
 	Dir, Licences, Computer string
 	Keys                    addon.Keys
+	// Clock tells when a paid year ends; nil is the computer's own.
+	Clock ports.Clock
 
 	// mu is held for reading while packs run, and for writing while what is
 	// installed changes.
 	mu       sync.RWMutex
 	loaded   bool
+	closed   bool
+	lastDay  string // the first day on which a licence in use shuts, or ""
 	licences []addon.Licence
 	packs    []*pack
 	problems []ports.AddOnProblem
@@ -72,15 +76,29 @@ type pack struct {
 	err     error
 }
 
+func (s *Set) now() time.Time {
+	if s.Clock == nil {
+		return time.Now()
+	}
+	return s.Clock.Now()
+}
+
+// current reports whether what was read still holds: an app that stays open
+// must notice the day a licence shuts.
+func (s *Set) current() bool {
+	return s.closed || s.loaded && (s.lastDay == "" || s.now().UTC().Format(time.DateOnly) <= s.lastDay)
+}
+
 // hold reads what is installed, once, and keeps it in use until release.
 func (s *Set) hold() (release func()) {
 	s.mu.RLock()
-	if s.loaded {
+	if s.current() {
 		return s.mu.RUnlock
 	}
 	s.mu.RUnlock()
 	s.mu.Lock()
-	if !s.loaded {
+	if !s.current() {
+		s.free(context.Background())
 		s.read()
 	}
 	s.mu.Unlock()
@@ -124,7 +142,8 @@ func (s *Set) Installed() ports.InstalledAddOns {
 
 // read needs mu for writing.
 func (s *Set) read() {
-	s.loaded, s.licences, s.packs, s.problems = true, nil, nil, nil
+	s.loaded, s.licences, s.packs, s.problems, s.lastDay = true, nil, nil, nil, ""
+	now := s.now()
 	fail := func(file string, err error) {
 		s.problems = append(s.problems, ports.AddOnProblem{File: filepath.Base(file), Err: err})
 	}
@@ -145,6 +164,11 @@ func (s *Set) read() {
 		}
 		return
 	}
+	for _, l := range s.licences {
+		if day := l.LastDay(); l.Open(now) == nil && (s.lastDay == "" || day < s.lastDay) {
+			s.lastDay = day
+		}
+	}
 	newest := map[string]*pack{}
 	for _, file := range files {
 		contents, archive, err := readPack(file)
@@ -153,11 +177,12 @@ func (s *Set) read() {
 			continue
 		}
 		m, err := addon.VerifyFiles(contents, s.Keys)
-		if err == nil {
-			err = allowed(s.licences, m)
-		}
 		if err != nil {
 			fail(file, err)
+			continue
+		}
+		if err := allowed(s.licences, m, now); err != nil {
+			s.problems = append(s.problems, ports.AddOnProblem{File: filepath.Base(file), Err: err, Pack: &m})
 			continue
 		}
 		// An older version stays in use when the newer one is not covered.
@@ -200,12 +225,15 @@ func (s *Set) readLicences(fail func(file string, err error)) {
 	}
 }
 
-// allowed reports whether one of the licences covers a pack. An ended licence
-// for it says more than one that never had it.
-func allowed(licences []addon.Licence, m addon.Manifest) error {
+// allowed reports whether one of the licences lets a pack run. A licence that
+// had it says more than one that never did.
+func allowed(licences []addon.Licence, m addon.Manifest, now time.Time) error {
 	reason := addon.ErrNotCovered
 	for _, licence := range licences {
 		err := licence.Allows(m)
+		if err == nil {
+			err = licence.Open(now)
+		}
 		if err == nil {
 			return nil
 		}
@@ -221,7 +249,7 @@ func (s *Set) Close(ctx context.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.free(ctx)
-	s.loaded, s.packs = true, nil
+	s.closed, s.packs, s.problems = true, nil, nil
 }
 
 func (s *Set) free(ctx context.Context) {
@@ -337,6 +365,12 @@ func (s *Set) ask(ctx context.Context, hook, target string, src ports.Source, ow
 			taken[b.Root] = true
 		}
 		out = append(out, added...)
+	}
+	for _, p := range s.locked() {
+		if p.Runs(hook, target, src.Kind) {
+			issues = append(issues, design.Issue{Path: "add-on/" + p.ID, Code: "addon-locked-" + p.ID, Disposition: "omitted",
+				Message: fmt.Sprintf("The add-on %q is locked, so the export leaves its files out. Renew it on the Add-ons screen to have them again.", p.Name["en"])})
+		}
 	}
 	return out, issues
 }

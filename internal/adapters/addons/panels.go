@@ -23,7 +23,7 @@ func panelFiles(m addon.Manifest, contents map[string][]byte) map[string][]byte 
 // Extras implements ports.AddOnPanels.
 func (s *Set) Extras() ports.AddOnExtras {
 	defer s.hold()()
-	out := ports.AddOnExtras{Panels: []ports.AddOnPanel{}, Permissions: []string{}}
+	out := ports.AddOnExtras{Panels: []ports.AddOnPanel{}, Permissions: []string{}, Locked: []ports.LockedAddOn{}}
 	for _, p := range s.packs {
 		if p.panel != nil {
 			out.Panels = append(out.Panels, ports.AddOnPanel{ID: p.ID, Name: p.Name, Version: p.Version, Place: p.Place,
@@ -33,6 +33,22 @@ func (s *Set) Extras() ports.AddOnExtras {
 			if !slices.Contains(out.Permissions, permission) {
 				out.Permissions = append(out.Permissions, permission)
 			}
+		}
+	}
+	for _, m := range s.locked() {
+		out.Locked = append(out.Locked, ports.LockedAddOn{ID: m.ID, Name: m.Name})
+	}
+	return out
+}
+
+// locked needs mu. It lists each add-on that waits for its licence once.
+func (s *Set) locked() []addon.Manifest {
+	var out []addon.Manifest
+	is := func(id string) func(addon.Manifest) bool { return func(m addon.Manifest) bool { return m.ID == id } }
+	for _, p := range s.problems {
+		if p.Locked() && !slices.ContainsFunc(out, is(p.Pack.ID)) &&
+			!slices.ContainsFunc(s.packs, func(in *pack) bool { return in.ID == p.Pack.ID }) {
+			out = append(out, *p.Pack)
 		}
 	}
 	return out
