@@ -1,5 +1,6 @@
 import { useCallback, useId, useMemo, useState } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { usePrefs } from "../prefs";
 import { Canvas } from "./Canvas";
 import { ToolDraftActions } from "./ToolDialog";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
@@ -10,16 +11,19 @@ import type { GapInsertion } from "./sectionGap";
 import SavedGapSections, { gapLibraryCopy } from "./SavedGapSections";
 import { applySectionFrame, insertSection, heroCompositions, sectionCategories, sectionFrames, type FAQMode, type HeroComposition, type HeroBodyEdit, type SectionCategory, type SectionFrame } from "./sectionModel";
 import { changeHeroCompositionKeepingAuthoredBody, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
-import { heroSecondaryDestinations } from "./heroPatternModel";
+import { isPaidSection, useDesigns } from "./designPack";
+import { DesignsNotHere } from "./DesignsNotHere";
+import { heroSecondaryDestinations } from "./heroDestinations";
 import { HeroExtrasFields } from "./HeroExtrasFields";
 import GalleryFields from "./GalleryFields";
 import { galleryColumnCounts, galleryLayouts, hasGalleryColumns, readGallery, writeGallery, type GalleryDraft } from "./galleryModel";
-import { planLegacyGalleryUpgrade } from "./galleryUpgrade";
+import { legacyGallery as untouchedGallery, planLegacyGalleryUpgrade } from "./galleryUpgrade";
 import PricingComparisonFields from "./PricingComparisonFields";
 import { activePricing, planCounts, pricingIsFrench, readPricing, resizePlans, samplePricing, validPricing } from "./pricingComparison";
 import "./section-library.css";
 
 const noSelection = () => {};
+const paidWord = { en: "paid", fr: "payant" };
 // This copy belongs only to the lazy Section Library.
 const galleryUpgradeCopy = {
   en: {
@@ -48,13 +52,14 @@ function heldTitle(node: DNode): string | undefined {
   }
 }
 
-export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, insertAt, onApply, onClose, onOpenHeroPatterns, trayBusy, onCommitTray }: {
+export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId, existing, insertAt, onApply, onClose, onOpenHeroPatterns, onSeePlans, trayBusy, onCommitTray }: {
   doc: Doc; previewDoc: Doc; projectId: string; pageId: string;
   existing?: { anchor: string; node: DNode; category: SectionCategory; frame: SectionFrame };
   insertAt?: GapInsertion;
   onApply: (plan: (latest: Doc) => { doc: Doc; path?: string } | null) => boolean;
   onClose: () => void;
   onOpenHeroPatterns?: () => void;
+  onSeePlans: () => void;
   trayBusy: boolean;
   onCommitTray: (original: Doc, proposal: SectionWrite) => Promise<SectionWriteStatus>;
 }) {
@@ -64,6 +69,10 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   const ctaCopy = ctaCompositionCopy[language];
   const radioName = useId();
   const [category, setCategory] = useState<SectionCategory>(existing?.category ?? "hero");
+  const designs = useDesigns(), { showPaid } = usePrefs();
+  const sections = designs.state === "ready" ? designs.pack.sections : undefined;
+  // Without the finished designs these kinds can be changed, not added.
+  const missing = !existing && isPaidSection(category) && designs.state !== "ready" ? designs.state : undefined;
   const [frame, setFrame] = useState<SectionFrame>(existing?.frame ?? "stack");
   const [faqMode, setFAQMode] = useState<FAQMode>(existing?.node.props?.faqMode === "single" ? "single" : "multiple");
   const currentHero = useMemo(() => existing?.category === "hero" ? heroCompositionState(doc, pageId, existing.node) : undefined, [doc, existing, pageId]);
@@ -81,7 +90,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   const [originalPricing] = useState(() => readPricing(existing?.node.props?.pricingData));
   const [pricing, setPricing] = useState(() => originalPricing ?? samplePricing(doc, pageId));
   const [planCount, setPlanCount] = useState(pricing.plans.length);
-  const pricingActive = category === "pricing" && (!existing || !!originalPricing);
+  const pricingActive = category === "pricing" && !missing && (!existing || !!originalPricing);
   const frenchPricing = pricingIsFrench(doc, pageId);
   const pricingData = useMemo(() => {
     if (!pricingActive) return;
@@ -94,10 +103,10 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   const [useLegacyUpgrade, setUseLegacyUpgrade] = useState(false);
   const legacyGallery = existing?.category === "gallery" && !existing.node.props?.galleryLayout;
   const canUpgradeGallery = useMemo(() => legacyGallery && !!existing &&
-    !!planLegacyGalleryUpgrade(existing.node, makeSection(doc, pageId, "gallery", "stack"), "grid"),
+    !!planLegacyGalleryUpgrade(existing.node, untouchedGallery(doc, pageId), "grid"),
   [legacyGallery, existing, doc, pageId]);
   const upgradingGallery = !!canUpgradeGallery && useLegacyUpgrade;
-  const galleryActive = category === "gallery" && (!existing || !!originalGallery || upgradingGallery);
+  const galleryActive = category === "gallery" && !missing && (!existing || !!originalGallery || upgradingGallery);
   const [phone, setPhone] = useState(false);
   const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -125,10 +134,11 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
   // The rendered canvas snapshot changes on an edit, not a save receipt.
   // Keep the live Doc for exact tray writes without rebuilding this preview.
   const preview = useMemo(() => {
+    if (missing) return;
     const node = existing
       ? { ...existing.node, props: { ...existing.node.props, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}),
           ...(pricingData ? { pricingData } : {}) } }
-      : makeSection(previewDoc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+      : makeSection(previewDoc, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive, sections);
     const proposed = parkSelected ? planParking(previewDoc) : null;
     const parked = proposed && existing ? getNode(proposed, existing.anchor) : undefined;
     const composed = parked ? { ...parked, props: node.props } :
@@ -136,10 +146,10 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
         changingCta || (!existing && category === "cta" && ctaComposition === "short")
           ? changeCtaComposition(previewDoc, pageId, node, ctaComposition) ?? node : node;
     const arranged = upgradingGallery
-      ? planLegacyGalleryUpgrade(composed, makeSection(previewDoc, pageId, "gallery", "stack"), gallery.layout)
+      ? planLegacyGalleryUpgrade(composed, untouchedGallery(previewDoc, pageId), gallery.layout)
       : galleryActive ? writeGallery(composed, gallery) : composed;
     return arranged ? sectionPreview(previewDoc, pageId, arranged, original) : undefined;
-  }, [previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, upgradingGallery, original, parkSelected, planParking, changingCta, ctaComposition]);
+  }, [missing, sections, previewDoc, pageId, existing, category, frame, faqMode, heroComposition, changingHero, heroBadge, heroSecondary, pricingData, galleryActive, gallery, upgradingGallery, original, parkSelected, planParking, changingCta, ctaComposition]);
 
   const [source, setSource] = useState<"prefabs" | "saved" | "recent">("prefabs");
   const labels = gapLibraryCopy(locale);
@@ -158,7 +168,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           const next = sectionCategories.find(key => key === event.target.value);
           if (next) setCategory(next);
         }}>
-          {sectionCategories.filter(key => key !== "footer" || !!onOpenHeroPatterns || !!existing).map(key => <option key={key} value={key}>{text(`sections.category.${key}`)}</option>)}
+          {sectionCategories.filter(key => (key !== "footer" || !!onOpenHeroPatterns || !!existing) && (showPaid || !!existing || !isPaidSection(key) || designs.state !== "locked")).map(key => <option key={key} value={key}>{text(`sections.category.${key}`)}{isPaidSection(key) && designs.state === "locked" && !existing && ` (${paidWord[language]})`}</option>)}
         </select>
       </label>
       {category === "faq" && <label className="section-library-category">
@@ -250,7 +260,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
       </label>}
       {pricingActive && originalPricing && planCount < originalPricing.plans.length &&
         <p className="section-pricing-hint">{text("sections.pricingTrim")}</p>}
-      <fieldset className="section-library-frames">
+      {!missing && <fieldset className="section-library-frames">
         <legend>{text("sections.layout")}</legend>
         {sectionFrames.map(key => (
           <label className="section-library-frame" key={key}>
@@ -258,7 +268,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
             <span><span className="section-library-sketch" data-frame={key} aria-hidden="true"><i /><i /></span>{text(`sections.frame.${key}`)}</span>
           </label>
         ))}
-      </fieldset>
+      </fieldset>}
     </aside>
     <div className="section-library-detail">
       {activePage && held.length > 0 && <fieldset className="section-gallery-list" disabled={trayBusy}>
@@ -272,7 +282,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           </li>)}
         </ul>
       </fieldset>}
-      <div ref={disableWhileSaving}>
+      {missing ? <DesignsNotHere what="sections" state={missing} onSeePlans={onSeePlans} /> : <div ref={disableWhileSaving}>
         <div className="section-library-toolbar">
           <strong>{text(`sections.category.${category}`)}</strong>
           <div className="section-library-preview-controls">
@@ -296,7 +306,7 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
         {pricingActive && <PricingComparisonFields pricing={pricing} count={planCount} french={frenchPricing} onChange={setPricing} />}
         {pricingActive && !pricingData && <p className="section-library-error" role="status">{text("sections.pricingIncomplete")}</p>}
         <p className="section-library-note">{text(pricingActive ? "sections.pricingSaveHint" : existing ? "sections.preserve" : "sections.samples")}</p>
-      </div>
+      </div>}
       <ToolDraftActions>
         {trayBusy && <p className="section-library-note" role="status">{text("sections.traySaving")}</p>}
         {trayStatus && <p className="section-library-error" role="alert">{text(`sections.tray.${trayStatus}`)}</p>}
@@ -309,14 +319,14 @@ export default function SectionLibraryTool({ doc, previewDoc, projectId, pageId,
           setFailed(!onApply(latest => {
             if (existing) {
               const heroBody: HeroBodyEdit | undefined = upgradingGallery
-                ? (currentDoc, current) => planLegacyGalleryUpgrade(current, makeSection(currentDoc, pageId, "gallery", "stack"), gallery.layout)
+                ? (currentDoc, current) => planLegacyGalleryUpgrade(current, untouchedGallery(currentDoc, pageId), gallery.layout)
                 : changingHero ? (currentDoc, current) => changeHeroCompositionKeepingAuthoredBody(currentDoc, pageId, current, heroComposition)
                 : changingCta ? (currentDoc, current) => changeCtaComposition(currentDoc, pageId, current, ctaComposition) : undefined;
               const arranged = applySectionFrame(latest, existing.anchor, existing.node, frame, category === "faq" ? faqMode : undefined,
                 pricingData, galleryActive && !upgradingGallery ? gallery : undefined, heroBody);
               return arranged ? { doc: arranged } : null;
             }
-            const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive);
+            const node = makeSection(latest, pageId, category, frame, faqMode, heroComposition, { badge: heroBadge, secondaryPage: heroSecondary }, pricingData, galleryActive, sections);
             const prepared = category === "cta" && ctaComposition === "short"
               ? changeCtaComposition(latest, pageId, node, ctaComposition) ?? node
               : galleryActive ? writeGallery(node, gallery) : node;

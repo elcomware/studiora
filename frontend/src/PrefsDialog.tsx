@@ -9,7 +9,7 @@ import { autosaveChoices, setPrefs, usePrefs } from "./prefs";
 export function PrefsDialog(props: { onClose: () => void }) {
   const p = usePrefs();
   const { text, number } = useText();
-  const check = (key: "rulers" | "guides" | "reopenLast" | "confirmDelete", label: string) => (
+  const check = (key: "rulers" | "guides" | "reopenLast" | "confirmDelete" | "showPaid", label: string) => (
     <label className="settings-row">
       <span>{label}</span>
       <input type="checkbox" className="switch" checked={p[key]} onChange={(e) => setPrefs({ [key]: e.target.checked })} />
@@ -64,6 +64,7 @@ export function PrefsDialog(props: { onClose: () => void }) {
           <div className="settings-group">
             {check("reopenLast", text("prefs.reopenLast"))}
             {check("confirmDelete", text("prefs.confirmDelete"))}
+            {check("showPaid", text("prefs.showPaid"))}
           </div>
         </fieldset>
       </div>

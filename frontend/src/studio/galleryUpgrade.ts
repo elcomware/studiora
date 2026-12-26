@@ -1,4 +1,5 @@
-import type {DNode} from "./doc";
+import type {DNode,Doc} from "./doc";
+import {isFrenchPage} from "./designPack";
 import {galleryLayouts, type GalleryLayout} from "./galleryModel";
 
 const defined = (node: DNode) => Object.entries(node.props ?? {}).filter(([,v])=>v!==undefined);
@@ -6,6 +7,19 @@ const sameRole = (a: DNode,b: DNode) => a.type===b.type &&
   defined(a).length===defined(b).length && defined(a).every(([k,v])=>b.props?.[k]===v);
 const slot = (node:DNode, role:string) => (node.children??[]).filter(c=>c.props?.sectionSlot===role);
 const localPhoto = (src:string) => /^assets\/[^/\\?#\p{C}]+$/u.test(src) && !/^assets\/\.{1,2}$/.test(src) && !/%(?:2f|5c|2e)/i.test(src);
+
+// The names under the three empty photos of a gallery made before galleries
+// had layouts. They tell an untouched sample from the author's own words.
+const samples = {en:["Opening image","Detail image","Closing image"], fr:["Image d’ouverture","Image de détail","Image de clôture"]};
+export function legacyGallery(doc:Doc,pageId:string):DNode{
+  const group=(props:DNode["props"],children:DNode[]):DNode=>({type:"group",props,children});
+  const names=samples[isFrenchPage(doc,pageId)?"fr":"en"];
+  return group({tag:"section",sectionCategory:"gallery",sectionFrame:"stack"},[
+    group({sectionSlot:"lead"},[]),
+    group({sectionSlot:"body"},[{type:"columns",props:{gap:"1.2rem"},children:names.map(text=>({type:"column",props:{width:"33.333%"},children:[
+      group({},[{type:"image",props:{src:"",alt:""}},{type:"paragraph",props:{text,sectionSample:"true"}}])]}))}]),
+  ]);
+}
 
 /** Isolated proof: convert only a known generated column scaffold.
  * The caller supplies the built-in from the owning page's exact language.

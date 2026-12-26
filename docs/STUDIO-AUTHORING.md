@@ -70,7 +70,8 @@ deleting them. Drag a guide to move it or select it and use the arrow keys.
 
 ## Insert a hero
 
-On an ordinary page, choose **Components → Hero patterns…**. Cinematic,
+On an ordinary page, choose **Components → Hero patterns…**. They come with an
+add-on; without it the command shows a lock and says which plans hold it. Cinematic,
 split image and text, and editorial are editable sections, not a different
 theme or a slideshow. There is also a separate blank hero command. A
 pattern goes at the start of the current page without removing existing

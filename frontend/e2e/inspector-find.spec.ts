@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 
 test("a setting is found by name across the tabs, and changed settings can be shown alone", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -53,6 +54,7 @@ test("a setting is found by name across the tabs, and changed settings can be sh
 });
 
 test("a section's picture is set in one place, and a folded section says what it holds", async ({ page }) => {
+  await withDesigns(page);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await createProject(page, "One picture");

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test("previews real content in optional layouts and copies one only to the current page", async ({ page }) => {
@@ -55,6 +56,7 @@ test("previews real content in optional layouts and copies one only to the curre
 });
 
 test("checks only wanted sections in a page kit, previews safely and makes one reversible edit", async ({ page }) => {
+  await withDesigns(page);
   await page.setViewportSize({ width: 1024, height: 760 });
   await page.goto("/");
   await createProject(page, "Optional page sections");
@@ -114,6 +116,7 @@ test("checks only wanted sections in a page kit, previews safely and makes one r
 });
 
 test("lists page kits in French without changing the page language", async ({ page }) => {
+  await withDesigns(page);
   await page.setViewportSize({ width: 1024, height: 760 });
   await page.goto("/");
   await createProject(page, "Kits page bilingue");
@@ -138,6 +141,7 @@ test("lists page kits in French without changing the page language", async ({ pa
 });
 
 test("adds a Publication layout with author details and a real managed downloads block", async ({ page }) => {
+  await withDesigns(page);
   await page.setViewportSize({ width: 1540, height: 940 });
   await page.goto("/");
   await createProject(page, "Publication page kit");
@@ -150,13 +154,13 @@ test("adds a Publication layout with author details and a real managed downloads
   await expect(dialog.getByText(/not a CMS post/)).toBeVisible();
   await dialog.getByRole("button", { name: "Preview actual page", exact: true }).click();
   const preview = dialog.frameLocator(".template-preview-frame");
-  await expect(preview.getByRole("heading", { name: "Publication details", exact: true })).toBeVisible();
-  await expect(canvas.getByRole("heading", { name: "Publication details", exact: true })).toHaveCount(0);
+  await expect(preview.getByRole("heading", { name: "Part facts", exact: true })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Part facts", exact: true })).toHaveCount(0);
   await dialog.getByRole("button", { name: "Add selected sections", exact: true }).click();
 
   await expect(canvas.getByRole("heading", { name: "What we do" })).toBeVisible();
-  await expect(canvas.getByText("Author or organisation: Add a name", { exact: true })).toBeVisible();
-  await expect(canvas.getByText("Publication date: Add the date", { exact: true })).toBeVisible();
+  await expect(canvas.getByText("Test author", { exact: true })).toBeVisible();
+  await expect(canvas.getByText("Test date", { exact: true })).toBeVisible();
   const downloads = canvas.locator(".studiora-download-list");
   await expect(downloads).toContainText("No downloads selected.");
   await expect(downloads.getByRole("link")).toHaveCount(0);
@@ -169,6 +173,6 @@ test("adds a Publication layout with author details and a real managed downloads
   await page.keyboard.press("Escape");
   await expect(page.getByText("All changes saved")).toBeVisible();
   await page.reload();
-  await expect(canvas.getByRole("heading", { name: "Downloads", exact: true })).toBeVisible();
+  await expect(canvas.getByRole("heading", { name: "Part files", exact: true })).toBeVisible();
   await expect(downloads).toContainText("No downloads selected.");
 });

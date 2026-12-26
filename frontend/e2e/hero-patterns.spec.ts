@@ -1,7 +1,10 @@
 import { clickRibbonCommand } from "./fixtures/ribbon";
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import type { Doc } from "../src/studio/doc";
+
+test.beforeEach(({ page }) => withDesigns(page));
 
 test("builds three editable hero layouts from a blank project without replacing its content", async ({ page }) => {
   await page.goto("/");
@@ -42,18 +45,18 @@ test("builds three editable hero layouts from a blank project without replacing 
   } finally {
     release();
   }
-  await expect(canvas.getByRole("heading", { name: "Make space for what matters" })).toHaveCount(0);
+  await expect(canvas.getByRole("heading", { name: "Title cinematic" })).toHaveCount(0);
 
   await choose("cinematic");
   const cinematic = canvas.locator('section[data-studiora="page:home/0"]');
-  const heading = cinematic.getByRole("heading", { name: "Make space for what matters" });
+  const heading = cinematic.getByRole("heading", { name: "Title cinematic" });
   const video = cinematic.locator("video.studiora-background-video");
   await expect(heading).toBeVisible();
   await expect(video).toHaveCount(1);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => v.readyState)).toBeGreaterThanOrEqual(1);
   const picture = cinematic.locator(".studiora-background-picture");
   const still = await picture.evaluate((el) => getComputedStyle(el).backgroundImage);
-  expect(still).toContain("cinematic-still");
+  expect(still).toContain("test-still");
   await expect(page.locator(".inspector [data-inspector-tab=layout]")).toHaveAttribute("aria-selected", "true");
   // Select and edit the normal heading, not a pattern-specific form.
   await heading.click();
@@ -71,15 +74,15 @@ test("builds three editable hero layouts from a blank project without replacing 
   await choose("split");
   await page.locator(".device-tabs").getByRole("button", { name: "Mobile", exact: true }).click();
   const split = canvas.locator('section[data-studiora="page:home/0"]');
-  await expect(split.getByRole("heading", { name: "A better way to begin" })).toBeVisible();
+  await expect(split.getByRole("heading", { name: "Title split" })).toBeVisible();
   await expect(split.locator(".columns")).toHaveCSS("flex-direction", "column");
   await expect.poll(() => split.locator("img").evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   await choose("editorial");
-  const editorial = canvas.getByRole("heading", { name: "An idea worth sharing" });
+  const editorial = canvas.getByRole("heading", { name: "Title editorial" });
   await expect(editorial).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(editorial).toHaveCount(0);
-  await expect(split.getByRole("heading", { name: "A better way to begin" })).toBeVisible();
+  await expect(split.getByRole("heading", { name: "Title split" })).toBeVisible();
   await page.getByRole("button", { name: "Redo", exact: true }).click();
   await expect(editorial).toBeVisible();
   await expect(canvas.getByText("Start building here.", { exact: true })).toBeVisible();
@@ -108,11 +111,11 @@ test("offers five complete one-click hero arrangements, with a real heading, cop
   };
   await picker.locator('[data-hero-pattern="centered"]').click();
   await expect(picker).toBeHidden();
-  await expectHero("A place for better work");
+  await expectHero("Title centered");
   await clickRibbonCommand(page, "hero-patterns", "Sections");
   await picker.locator('[data-hero-pattern="statement"]').click();
   await expect(picker).toBeHidden();
-  await expectHero("Start with a clear idea");
+  await expectHero("Title statement");
   await expect(page.getByText("All changes saved")).toBeVisible();
 });
 
@@ -146,7 +149,7 @@ test("the editor preserves authored heights on empty sections, matching the actu
   await expect(page.getByRole("button", { name: "Add Add hero section", exact: true })).toHaveCount(0);
   await clickRibbonCommand(page, "hero-patterns", "Sections");
   await page.locator('[data-hero-pattern="statement"]').click();
-  const assembled = 'section:has(h2:text-is("Start with a clear idea"))';
+  const assembled = 'section:has(h2:text-is("Title statement"))';
   await expect(canvas.locator(assembled)).toBeVisible();
   await expect(page.getByText("All changes saved")).toBeVisible();
   const result = await call("ExportAs", project, "html");
@@ -192,13 +195,13 @@ test("a cinematic Hero can take optional authored badge text and a distinct acti
   await expect(canvas.getByText("OPEN STUDIO WEEK", { exact: true })).toHaveCount(0);
   expect({ uploads, saves }).toEqual({ uploads: 0, saves: 0 });
 
-  await picker.getByRole("button", { name: /^Cinematic video/ }).press("Enter");
+  await picker.getByRole("button", { name: /^Test cinematic/ }).press("Enter");
   await expect(picker).toBeHidden();
   const hero = canvas.locator('section[data-studiora="page:home/0"]');
   const badge = hero.getByText("OPEN STUDIO WEEK", { exact: true });
-  await expect(hero.getByRole("heading", { name: "Make space for what matters" })).toBeVisible();
+  await expect(hero.getByRole("heading", { name: "Title cinematic" })).toBeVisible();
   await expect(badge).toHaveCount(1);
-  await expect(hero.getByText("A new perspective", { exact: true })).toHaveCount(0);
+  await expect(hero.getByText("Test overline", { exact: true })).toHaveCount(0);
   await expect(hero.getByRole("link", { name: "Explore", exact: true })).toHaveAttribute("href", /about/);
   await expect(hero.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", /contact/);
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
@@ -269,18 +272,18 @@ test("an unavailable bundled hero clip does not leave a half-imported poster", a
   await clickRibbonCommand(page, "hero-patterns", "Sections");
   const picker = page.getByRole("dialog", { name: "Hero patterns" });
   const cinematic = picker.locator('[data-hero-pattern="cinematic"]');
-  await page.route("**/cinematic-motion-*.webm", r => r.fulfill({ status: 404, body: "" }), { times: 1 });
+  await page.route("**/test-clip.webm", r => r.fulfill({ status: 404, body: "" }), { times: 1 });
   await cinematic.click();
   await expect(picker.getByRole("alert")).toHaveText(/No section was added/);
   const canvas = page.frameLocator("iframe.canvas");
-  await expect(canvas.getByRole("heading", { name: "Make space for what matters" })).toHaveCount(0);
+  await expect(canvas.getByRole("heading", { name: "Title cinematic" })).toHaveCount(0);
   expect(await assets()).toEqual(before);
 
   await cinematic.click();
   await expect(picker).toBeHidden();
-  await expect(canvas.getByRole("heading", { name: "Make space for what matters" })).toHaveCount(1);
+  await expect(canvas.getByRole("heading", { name: "Title cinematic" })).toHaveCount(1);
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   const names = (await assets()).map((asset: { name: string }) => asset.name).sort();
   expect(names).toEqual([...before.map((asset: { name: string }) => asset.name),
-    "studiora-hero-cinematic-motion.webm", "studiora-hero-cinematic-still.webp"].sort());
+    "test-clip.webm", "test-still.png"].sort());
 });

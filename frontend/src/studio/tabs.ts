@@ -73,6 +73,8 @@ export type TabContext = {
   activateTab?: (id: string) => void;
   viewGroups?: Group[];
   openHeroPatterns?: () => void;
+  // What the finished designs are here: to use, to buy, or not to be seen.
+  designs?: "locked" | "hidden";
   openSectionLibrary?: () => void;
   openDividerGallery?: () => void;
   openSectionArrangement?: () => void;
@@ -2279,8 +2281,8 @@ export function studioTabs(ctx: TabContext): Tab[] {
           if (added) ctx.edit(added.doc, added.path);
         },
       },
-      ...(ctx.openHeroPatterns ? [{
-        id: "hero-patterns", label: "Hero patterns…", icon: "template" as const,
+      ...(ctx.openHeroPatterns && ctx.designs !== "hidden" ? [{
+        id: "hero-patterns", label: "Hero patterns…", icon: "template" as const, paid: ctx.designs === "locked",
         keywords: "hero patterns section banner layout video overlay",
         opensDialog: true, run: ctx.openHeroPatterns,
       }] : []),

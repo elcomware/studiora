@@ -200,6 +200,7 @@ const paths = {
       <path d="M10 9l5 3-5 3z" />
     </>
   ),
+  lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
   star: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" />,
   table: (
     <>
@@ -571,6 +572,7 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
       </>
     ),
   },
+  lock: { ink: "#c48a12", fill: <path d="M6 11h12v9H6z" fill={yellow} /> },
   star: {
     ink: "#c48a12",
     fill: <path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill={yellow} />,

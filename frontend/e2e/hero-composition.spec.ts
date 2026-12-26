@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 8_000 });
+
+test.beforeEach(({ page }) => withDesigns(page));
 
 test("hero composition previews native form or slider without writing and inserts the selected content once", async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1000 });
@@ -231,7 +234,7 @@ test("a new Hero can open the cinematic gallery without uploading or inserting u
   await createProject(page, "Cinematic discovery", "blank");
   const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
   const baseline = canvas.getByText("Start building here.", { exact: true });
-  const title = canvas.getByRole("heading", { name: "Make space for what matters", exact: true });
+  const title = canvas.getByRole("heading", { name: "Title cinematic", exact: true });
   await expect(baseline).toBeVisible();
   let uploads = 0;
   let saves = 0;
@@ -258,7 +261,7 @@ test("a new Hero can open the cinematic gallery without uploading or inserting u
   await expect(patterns.getByRole("button", { name: "Close", exact: true })).toBeFocused();
   await expect(patterns).toHaveAttribute("data-focus-probe", "section-flow");
   await expect(page.locator("dialog[open]")).toHaveCount(1);
-  const choose = patterns.getByRole("button", { name: /^Cinematic video/ });
+  const choose = patterns.getByRole("button", { name: /^Test cinematic/ });
   await expect(choose).toBeVisible();
   await expect(library).toBeHidden();
   expect({ uploads, saves, motion }).toEqual({ uploads: 0, saves: 0, motion: 0 });

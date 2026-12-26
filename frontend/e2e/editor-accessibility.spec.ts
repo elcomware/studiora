@@ -1,26 +1,10 @@
-import axe from "axe-core";
-import type { AxeResults } from "axe-core";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { audit } from "./fixtures/audit";
 import { clickRibbonCommand } from "./fixtures/ribbon";
-
-async function audit(page: Page, state: string) {
-  if (!await page.evaluate(() => "axe" in window)) await page.evaluate(axe.source);
-  // Audit the authoring chrome. The visitor document is generated into a
-  // separately sandboxed iframe, which the editor must not make scriptable.
-  const violations = await page.evaluate(async () => {
-    const runtime = (window as typeof window & {
-      axe: { run: (context: { exclude: string[] }, options: { resultTypes: string[] }) => Promise<AxeResults> };
-    }).axe;
-    const result = await runtime.run({ exclude: ["iframe.canvas"] }, { resultTypes: ["violations"] });
-    return result.violations.map(issue => ({
-      rule: issue.id,
-      nodes: issue.nodes.map(node => ({ target: node.target, summary: node.failureSummary })),
-    }));
-  });
-  expect.soft(violations, state).toEqual([]);
-}
+import { withDesigns } from "./fixtures/designs";
 
 test("launcher, wizard, Studio, inspector and editor windows have no axe violations", async ({ page }) => {
+  await withDesigns(page);
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1366, height: 900 });
   await page.goto("/");

@@ -1,25 +1,16 @@
-import { primaryLanguage, type DNode, type Doc, type Props } from "./doc";
-import { heroDestination, heroSecondaryDestinations, type HeroExtras } from "./heroPatternModel";
+import { type DNode, type Doc, type Props } from "./doc";
+import { isFrenchPage, isPaidSection, type DesignPack, type freeSections, type SectionPieces } from "./designPack";
+import { heroDestination, heroSecondaryDestinations, type HeroExtras } from "./heroDestinations";
 import type { FAQMode, HeroComposition, SectionCategory, SectionFrame } from "./sectionModel";
 
 type Pair = readonly [string, string];
-const content: Record<SectionCategory, readonly [Pair, Pair, Pair, Pair, Pair]> = {
+const content: Record<typeof freeSections[number], readonly [Pair, Pair, Pair, Pair, Pair]> = {
   hero: [["Introduce your work", "Présentez votre travail"], ["A clear idea, close to the people it serves.", "Une idée claire, proche des personnes à qui elle s’adresse."], ["Who you help", "Votre public"], ["What you do", "Votre activité"], ["Where to begin", "Par où commencer"]],
   "image-text": [["Tell the story behind the image", "Racontez l’histoire derrière l’image"], ["Pair a strong image with a short explanation.", "Associez une image forte à une explication courte."], ["The story", "L’histoire"], ["A closer look", "Un regard de près"], ["The next step", "La prochaine étape"]],
-  features: [["What makes this useful", "Ce qui fait la différence"], ["Put the most important benefits first.", "Présentez les avantages les plus importants."], ["Designed for clarity", "Pensé pour la clarté"], ["Easy to use", "Simple à utiliser"], ["Built to last", "Conçu pour durer"]],
   cards: [["Explore the work", "Explorez le travail"], ["Give each item a clear reason to read on.", "Donnez une raison claire de découvrir chaque élément."], ["First project", "Premier projet"], ["Second project", "Deuxième projet"], ["Third project", "Troisième projet"]],
-  gallery: [["Work in pictures", "Le travail en images"], ["Use a small selection of images to tell one story.", "Racontez une histoire avec une sélection d’images."], ["Opening image", "Image d’ouverture"], ["Detail image", "Image de détail"], ["Closing image", "Image de clôture"]],
-  testimonials: [["What people say", "Ce que les gens disent"], ["Make room for real voices and the context behind them.", "Faites place à de vrais témoignages et à leur contexte."], ["First testimonial", "Premier témoignage"], ["Second testimonial", "Deuxième témoignage"], ["Third testimonial", "Troisième témoignage"]],
-  pricing: [["Compare your options", "Comparez les options"], ["Explain who each option is for and what it includes.", "Expliquez à qui chaque option s’adresse et ce qu’elle comprend."], ["Starter", "Essentiel"], ["Standard", "Standard"], ["Advanced", "Avancé"]],
-  team: [["Meet the team", "Rencontrez l’équipe"], ["Show the people behind the work.", "Présentez les personnes derrière le travail."], ["First team member", "Premier membre de l’équipe"], ["Second team member", "Deuxième membre de l’équipe"], ["Third team member", "Troisième membre de l’équipe"]],
-  logos: [["Organisations we work with", "Les organisations avec lesquelles nous travaillons"], ["Use marks you have permission to display.", "Utilisez les logos que vous avez l’autorisation d’afficher."], ["First logo", "Premier logo"], ["Second logo", "Deuxième logo"], ["Third logo", "Troisième logo"]],
-  steps: [["How it works", "Comment ça marche"], ["Guide visitors from the first step to the outcome.", "Guidez les visiteurs de la première étape au résultat."], ["Get in touch", "Prenez contact"], ["Agree on a plan", "Convenez d’un plan"], ["Start the work", "Lancez le travail"]],
   faq: [["Frequently asked questions", "Questions fréquentes"], ["Useful answers before taking the next step.", "Des réponses utiles avant la prochaine étape."], ["How do I get started?", "Comment commencer ?"], ["What should I prepare?", "Que dois-je préparer ?"], ["Where can I get help?", "Où trouver de l’aide ?"]],
   contact: [["Get in touch", "Prenez contact"], ["Tell visitors how and when they can reach you.", "Indiquez comment et quand vous contacter."], ["Address", "Adresse"], ["Opening hours", "Horaires"], ["Contact details", "Coordonnées"]],
   cta: [["Ready for the next step?", "Prêt pour la prochaine étape ?"], ["Give visitors one clear action to take.", "Proposez une seule action claire aux visiteurs."], ["Learn more", "En savoir plus"], ["What happens next", "La suite"], ["Before you start", "Avant de commencer"]],
-  blog: [["Recent articles", "Articles récents"], ["Introduce a few selected reads.", "Présentez quelques articles choisis."], ["First article", "Premier article"], ["Second article", "Deuxième article"], ["Third article", "Troisième article"]],
-  events: [["Upcoming events", "Prochains événements"], ["Share the essentials before people make plans.", "Donnez les informations utiles avant que les visiteurs ne s’organisent."], ["First event", "Premier événement"], ["Second event", "Deuxième événement"], ["Third event", "Troisième événement"]],
-  footer: [["Keep in touch", "Restons en contact"], ["Help visitors find what matters at the end of the page.", "Aidez les visiteurs à retrouver l’essentiel en fin de page."], ["About", "À propos"], ["Useful links", "Liens utiles"], ["Contact", "Contact"]],
 };
 
 const heading = (text: string, level: string): DNode => ({ type: "heading", props: { text, level, sectionSample: "true" } });
@@ -35,16 +26,35 @@ function findLogo(nodes: DNode[] | null | undefined): DNode | undefined {
   }
 }
 
-export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string, gallery = false): DNode {
-  const page = doc.pages?.find(p => p.id === pageId);
-  const french = (page?.language || primaryLanguage(doc)).toLowerCase().split("-")[0] === "fr";
-  const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
+/** Builds a section. The kinds that come with the finished designs need the
+ * add-on's; every kind can be rearranged and edited without it. */
+export function makeSection(doc: Doc, pageId: string, category: SectionCategory, frame: SectionFrame, faqMode: FAQMode = "multiple", heroComposition: HeroComposition = "standard", heroExtras: HeroExtras = {}, pricingData?: string, gallery = false, designs?: DesignPack["sections"]): DNode {
+  const french = isFrenchPage(doc, pageId);
   const examples = french ? "Exemple à remplacer" : "Sample to replace";
   const photo = (): DNode => ({ type: "image", props: { src: "", alt: "" } });
-  const lead: DNode[] = [heading(title, "2"), paragraph(introduction)];
   const target = heroDestination(doc, pageId);
   const link: DNode[] = target && ["hero", "cta", "footer"].includes(category)
     ? [{ type: "button", props: { text: french ? "Découvrir" : "Explore", page: target.id } }] : [];
+  const grid = (entries: DNode[]): DNode => ({
+    type: "columns", props: { gap: "1.2rem" },
+    children: entries.map(entry => ({ type: "column", props: { width: "33.333%" }, children: [entry] })),
+  });
+  if (isPaidSection(category)) {
+    const make = designs?.[category];
+    if (!make) throw new Error(`the finished designs are not here: ${category}`);
+    const logo = category === "footer" ? doc.parts?.map(part => findLogo(part.nodes)).find(Boolean) : undefined;
+    const pieces: SectionPieces = { group, heading, paragraph, photo, grid, logo };
+    const draft = make(french, pieces);
+    const own = (category === "pricing" && pricingData) || (category === "gallery" && gallery);
+    return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame,
+      ...(category === "pricing" && pricingData ? { pricingData } : {}) }, [
+      slot("lead", [...(draft.before ?? []), heading(draft.title, "2"), paragraph(draft.introduction)]),
+      slot("body", own ? [] : draft.body),
+      ...(category === "footer" && link.length ? [slot("action", link)] : []),
+    ]);
+  }
+  const [title, introduction, ...items] = content[category].map(pair => pair[french ? 1 : 0]);
+  const lead: DNode[] = [heading(title, "2"), paragraph(introduction)];
   if (category === "hero") {
     const badge = heroExtras.badge?.trim();
     if (badge) lead.unshift({ type: "paragraph", props: {
@@ -53,25 +63,11 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
     const secondary = heroSecondaryDestinations(doc, pageId).find(page => page.id === heroExtras.secondaryPage);
     if (secondary) link.push({ type: "button", props: { text: secondary.title, page: secondary.id, style: "outline" } });
   }
-  const grid = (entries: DNode[]): DNode => ({
-    type: "columns", props: { gap: "1.2rem" },
-    children: entries.map(entry => ({ type: "column", props: { width: "33.333%" }, children: [entry] })),
-  });
-  const item = (name: string, image = false): DNode => group({}, [
-    ...(image ? [photo()] : []), heading(name, "3"), paragraph(examples),
-  ]);
+  const item = (name: string): DNode => group({}, [heading(name, "3"), paragraph(examples)]);
   let body: DNode[];
   switch (category) {
-    case "pricing":
-      body = pricingData ? [] : [grid(items.map(name => item(name)))];
-      break;
     case "faq":
       body = items.map(summary => ({ type: "details", props: { summary, sectionSample: "true" }, children: [paragraph(examples)] }));
-      break;
-    case "steps":
-    case "features":
-      body = [{ type: "list", props: category === "steps" ? { ordered: "true", listSteps: "circle" } : {},
-        children: items.map(text => ({ type: "list-item", props: { text, sectionSample: "true" } })) }];
       break;
     case "image-text":
       body = [photo()];
@@ -99,34 +95,13 @@ export function makeSection(doc: Doc, pageId: string, category: SectionCategory,
           body = [paragraph(items[0]), paragraph(items[1])];
       }
       break;
-    case "testimonials":
-      body = items.map(citation => ({ type: "quote", props: { text: examples, cite: citation, sectionSample: "true" } }));
-      break;
-    case "gallery":
-      // A legacy Gallery remains the generic layout.
-      body = gallery ? [] : [grid(items.map(name => group({}, [photo(), paragraph(name)])))];
-      break;
-    case "logos":
-      body = [grid(items.map(name => group({}, [photo(), paragraph(name)])))];
-      break;
-    case "team":
-      body = [grid(items.map(name => item(name, true)))];
-      break;
-    case "footer": {
-      const logo = doc.parts?.map(part => findLogo(part.nodes)).find(Boolean);
-      if (logo) lead.unshift(logo);
-      else lead.unshift({ type: "site-title", props: { level: "0" } });
-      body = [grid(items.map(name => item(name)))];
-      break;
-    }
     case "cta":
       body = [paragraph(items[1])];
       break;
     default:
       body = [grid(items.map(name => item(name)))];
   }
-  return group({ tag: category === "footer" ? "footer" : "section", sectionCategory: category, sectionFrame: frame,
-    ...(category === "faq" ? { faqMode } : {}), ...(category === "pricing" && pricingData ? { pricingData } : {}) }, [
+  return group({ tag: "section", sectionCategory: category, sectionFrame: frame, ...(category === "faq" ? { faqMode } : {}) }, [
     slot("lead", lead),
     ...(category === "hero" && heroComposition === "text" ? [] : [slot("body", body)]),
     ...(link.length ? [slot("action", link)] : []),

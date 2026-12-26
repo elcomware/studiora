@@ -799,8 +799,9 @@ project: it opens and exports without the add-on.
 The hook `panel` adds a screen to the Studio and needs no `addon.wasm`. The pack
 holds `ui.js`, a JavaScript module, and `ui.css` if it wants one, served from
 memory at `/add-on/<id>/<version>/`. The manifest's `place` says where the
-Studio offers it; `languages`, beside the language bar, is the only place so
-far, and an unknown place is not shown. The module's default export receives a
+Studio offers it, and an unknown place is not shown.
+
+In the place `languages`, beside the language bar, the module's default export receives a
 host object with `contract`, `React`, `Icon`, `WordEditor`,
 `saveFile(title, name, text)` and `words` (reading and writing translations),
 and returns a React component. `writeWord` takes an optional `from`, the
@@ -809,6 +810,15 @@ finished, so they wait under "Check again". That component receives `doc`, `page
 `open(page, language, word)`. It imports nothing from the app
 (`frontend/src/studio/AddOnPanel.tsx`). A screen that fails is closed off and
 the Studio goes on.
+
+In the place `sections`, the add-on brings finished designs instead of a screen.
+Its default export receives `contract`, `heroDestination`,
+`heroSecondaryDestinations` and `isFrench`, and returns `sections`, `heroes` and
+`kits` (`DesignPack` in `frontend/src/studio/designPack.ts`), which fill the
+section library, the hero patterns and the page kits. They insert ordinary
+elements, so a project never needs the add-on, and the Studio can always change
+or rearrange what is there. Without the add-on the same places say which plans
+hold it.
 
 `permissions` in the manifest lifts a limit of the editor. `languages` lets a
 page hold more than two. It is asked only when a language is added.
@@ -820,7 +830,8 @@ answer `install` and `licence`. Each key has its own licence, and the app keeps
 several. A refusal is a status below 500 with
 `{"error": "<code>"}`. `GET /v1/plans` lists what is on sale: `currency` and
 `plans` with `id`, `title`, `description`, yearly `price`, `computers`,
-`features` and the `https` page to `buy` on. The app holds no price or plan.
+`products` (what the plan unlocks, `pro` for all), `features` and the `https`
+page to `buy` on. The app holds no price or plan.
 
 ## History
 | Date | Change |

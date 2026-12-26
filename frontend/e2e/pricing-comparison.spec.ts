@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 8_000 });
+
+test.beforeEach(({ page }) => withDesigns(page));
 
 test("pricing compares two to five plans against one shared feature row", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -100,7 +103,7 @@ test("reorders shared features and retains plan checks and billing copy after re
   const canvas = page.frameLocator("iframe.canvas:not(.template-preview-frame)");
   const comparison = canvas.getByRole("table", { name: "Compare plans", exact: true });
   await expect(comparison.getByRole("row", { name: /Priority support/ }).getByRole("cell").nth(1)).toHaveText("Included");
-  await canvas.getByRole("heading", { name: "Compare your options", exact: true }).click();
+  await canvas.getByRole("heading", { name: "Test prices", exact: true }).click();
   await ribbon.click();
   await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
   await expect(dialog.getByRole("textbox", { name: "Feature 1", exact: true })).toHaveValue("Priority support");

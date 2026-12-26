@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 8_000 });
+
+test.beforeEach(({ page }) => withDesigns(page));
 
 test("adds local photos directly from a gallery picker", async ({ page }) => {
   await page.goto("/");
@@ -117,7 +120,7 @@ test("gallery manages thirty photos and exports a keyboard-operable viewer", asy
   await expect(gallery.locator('[data-gallery-item]').nth(1)).toHaveAttribute("data-gallery-crop", "square");
   await expect(gallery.locator('[data-gallery-item]').nth(1).getByText("A walk in the harbour", { exact: true })).toBeVisible();
   await expect(gallery.locator('[data-gallery-item]')).toHaveCount(30);
-  await main.getByRole("heading", { name: "Work in pictures", exact: true }).click();
+  await main.getByRole("heading", { name: "Test gallery", exact: true }).click();
   await components.click();
   await clickRibbonCommand(page, "section-arrangement", "Ready-made sections");
   await expect(dialog.getByRole("combobox", { name: "Gallery layout", exact: true })).toHaveValue("filmstrip");
@@ -128,10 +131,10 @@ test("gallery manages thirty photos and exports a keyboard-operable viewer", asy
   await expect(editedGallery.locator('[data-gallery-item]').nth(1)).toHaveAttribute("data-gallery-crop", "square");
 
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  const heading = main.getByRole("heading", { name: "Work in pictures", exact: true });
+  const heading = main.getByRole("heading", { name: "Test gallery", exact: true });
   await heading.click();
   await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Photo exhibition");
-  await main.getByText("Use a small selection of images to tell one story.", { exact: true }).click();
+  await main.getByText("An introduction.", { exact: true }).click();
   await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Thirty photos of the waterfront.");
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "File", exact: true }).click();

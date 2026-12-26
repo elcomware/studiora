@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 
 const clip = readFileSync(new URL("./fixtures/clip.webm", import.meta.url));
+
+test.beforeEach(({ page }) => withDesigns(page));
 
 test("a hero switches between a video, a slideshow, moving colours and a picture without losing files", async ({ page }) => {
   await page.goto("/");
@@ -27,7 +30,7 @@ test("a hero switches between a video, a slideshow, moving colours and a picture
 
   await choose("Slideshow");
   await expect(hero.locator("video")).toHaveCount(0);
-  await inspector.getByLabel("Picture 2", { exact: true }).selectOption("studiora-hero-cinematic-still.webp");
+  await inspector.getByLabel("Picture 2", { exact: true }).selectOption("test-still.png");
   await expect(hero.locator(".studiora-background-picture")).toHaveCount(2);
   await inspector.getByLabel("Seconds per picture").selectOption("10");
   await expect(hero.locator(".studiora-background-media")).toHaveAttribute("data-seconds", "10");

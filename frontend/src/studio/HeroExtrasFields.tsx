@@ -1,6 +1,6 @@
 import { useText } from "../i18n/InterfaceLanguage";
 import type { Page } from "./doc";
-import type { HeroExtras } from "./heroPatternModel";
+import type { HeroExtras } from "./heroDestinations";
 import "./hero-extras.css";
 
 // Both insertion tools use the same local controls. This does not apply to

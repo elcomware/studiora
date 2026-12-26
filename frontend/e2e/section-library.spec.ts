@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withDesigns } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
 
 test.use({ actionTimeout: 8000 });
@@ -387,6 +388,7 @@ test("explains an unavailable private tray while keeping the existing CTA photo 
 });
 
 test("previews and inserts connected, native number markers in new Steps sections", async ({ page, browser, baseURL }) => {
+  await withDesigns(page);
   await page.setViewportSize({ width: 1366, height: 940 });
   await page.goto("/");
   await createProject(page, "Connected Steps section");
@@ -403,7 +405,7 @@ test("previews and inserts connected, native number markers in new Steps section
     const list = frame.contentFrame().locator(".section-category-steps ol");
     await expect(list).toHaveClass(/studiora-steps-circle/);
     const items = list.locator(":scope > li");
-    await expect(items).toHaveText(["Get in touch", "Agree on a plan", "Start the work"]);
+    await expect(items).toHaveText(["Item one", "Item two", "Item three"]);
     const decoration = await items.evaluateAll(rows => rows.map(row => ({
       marker: getComputedStyle(row, "::before").content,
       connector: getComputedStyle(row, "::after").content,
@@ -429,14 +431,14 @@ test("previews and inserts connected, native number markers in new Steps section
   await expect(page.getByText("All changes saved", { exact: true })).toBeVisible();
   await page.reload();
   await expect(list).toHaveClass(/studiora-steps-circle/);
-  await expect(list.locator(":scope > li")).toHaveText(["Get in touch", "Agree on a plan", "Start the work"]);
+  await expect(list.locator(":scope > li")).toHaveText(["Item one", "Item two", "Item three"]);
 
   const section = live.locator(".section-category-steps");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   const review = inspector.getByRole("button", { name: "Keep this text", exact: true });
-  await list.getByText("Get in touch", { exact: true }).click();
+  await list.getByText("Item one", { exact: true }).click();
   await inspector.getByRole("textbox", { name: "Text", exact: true }).fill("Share a workshop brief");
-  for (const label of ["How it works", "Guide visitors from the first step to the outcome.", "Agree on a plan", "Start the work"]) {
+  for (const label of ["Test steps", "An introduction.", "Item two", "Item three"]) {
     await section.getByText(label, { exact: true }).click();
     await review.press("Enter");
     await expect(review).toHaveCount(0);
@@ -455,7 +457,7 @@ test("previews and inserts connected, native number markers in new Steps section
     const guest = await publicContext.newPage();
     await guest.goto("/__e2e__/connected-steps/");
     const exported = guest.locator(".section-category-steps ol.studiora-steps-circle");
-    await expect(exported.locator(":scope > li")).toHaveText(["Share a workshop brief", "Agree on a plan", "Start the work"]);
+    await expect(exported.locator(":scope > li")).toHaveText(["Share a workshop brief", "Item two", "Item three"]);
     await expect.poll(() => exported.locator(":scope > li").first().evaluate(row => getComputedStyle(row, "::after").content)).toBe('""');
   } finally {
     await publicContext.close();

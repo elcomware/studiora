@@ -12,7 +12,7 @@ function sameCommand(a: Command, b: Command): boolean {
   return a.id === b.id && a.label === b.label && a.icon === b.icon &&
     !!a.run === !!b.run && a.unavailable === b.unavailable && a.disabled === b.disabled &&
     a.pressed === b.pressed && a.primary === b.primary && a.small === b.small &&
-    a.keywords === b.keywords && a.action === b.action && a.opensDialog === b.opensDialog &&
+    a.keywords === b.keywords && a.action === b.action && a.opensDialog === b.opensDialog && a.paid === b.paid &&
     a.navigatesRibbon === b.navigatesRibbon && (
       aa === bb || !!aa && !!bb && aa.target === bb.target && aa.support === bb.support &&
       aa.note === bb.note && aa.companion === bb.companion

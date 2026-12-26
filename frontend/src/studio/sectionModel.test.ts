@@ -1,9 +1,16 @@
 import simple from "../../../starters/designs/simple.json?raw";
 import { describe, expect, it } from "vitest";
+import testDesigns from "../../e2e/fixtures/designs-pack.js";
+import { designHost, isPaidSection } from "./designPack";
 import { getNode, setProp, type DNode, type Doc } from "./doc";
 import { readGallery, writeGallery } from "./galleryModel";
-import { changeHeroCompositionKeepingAuthoredBody, changeUnmodifiedHeroComposition, heroCompositionState, makeSection, sectionPreview } from "./sectionCatalog";
+import { changeHeroCompositionKeepingAuthoredBody, changeUnmodifiedHeroComposition, heroCompositionState, makeSection as build, sectionPreview } from "./sectionCatalog";
 import { applySectionFrame, insertSection, sectionCategories, sectionFrames, sectionSelection } from "./sectionModel";
+
+const { sections } = testDesigns(designHost);
+type Build = typeof build extends (...args: [...infer A, designs?: typeof sections]) => DNode ? A : never;
+const makeSection = (...[doc, pageId, category, frame, faq, hero, extras, pricing, gallery]: Build) =>
+  build(doc, pageId, category, frame, faq, hero, extras, pricing, gallery, sections);
 
 describe("section presets use the site's editable content tree", () => {
   it("preserves every role, authored link, image and independent block when a frame changes", () => {
@@ -177,6 +184,20 @@ describe("section presets use the site's editable content tree", () => {
   });
 });
 
+describe("the finished sections of the add-on", () => {
+  it("are the only ones that need it", () => {
+    const doc = JSON.parse(simple) as Doc;
+    const id = doc.pages![0].id;
+    const free = sectionCategories.filter((category) => !isPaidSection(category));
+    expect(free).toEqual(["hero", "image-text", "cards", "faq", "contact", "cta"]);
+    for (const category of sectionCategories) {
+      const alone = () => build(doc, id, category, "stack");
+      if (isPaidSection(category)) expect(alone, category).toThrow(category);
+      else expect(alone()).toEqual(makeSection(doc, id, category, "stack"));
+    }
+  });
+});
+
 describe("testimonial sample review", () => {
   it.each(["en", "fr"])("keeps the whole attributed prefab quote in review after editing its body in %s", language => {
     const start = JSON.parse(simple) as Doc;
@@ -213,8 +234,8 @@ describe("testimonial sample review", () => {
 
 describe("ready-made Steps", () => {
   it.each([
-    ["en", ["Get in touch", "Agree on a plan", "Start the work"]],
-    ["fr", ["Prenez contact", "Convenez d’un plan", "Lancez le travail"]],
+    ["en", ["Item one", "Item two", "Item three"]],
+    ["fr", ["Point un", "Point deux", "Point trois"]],
   ] as const)("uses marked native process steps in %s without changing Features", (language, labels) => {
     const doc = JSON.parse(simple) as Doc;
     const page = doc.pages![0];

@@ -1,0 +1,4 @@
+.designs-not-here { display: grid; justify-items: center; gap: 10px; max-inline-size: 440px; margin: 40px auto; padding: 0 16px; text-align: center; line-height: 1.5; }
+.designs-not-here :is(h3, p) { margin: 0; }
+.designs-not-here-mark { display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 50%; background: var(--accent); color: #fff; }
+.designs-not-here-mark .icon { margin: 0; color: inherit; }

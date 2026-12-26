@@ -6,6 +6,7 @@ import { changeListLevel, nudgeListItem } from "./listEditing";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { askConfirm } from "../dialogs";
 import { getPrefs, setPrefs, usePrefs } from "../prefs";
+import { useAddOnExtras } from "./addOnExtras";
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
@@ -121,6 +122,7 @@ const DividerGallery = lazy(() => import("./DividerGallery"));
 const SectionLibraryTool = lazy(() => import("./SectionLibraryTool"));
 const TemplateLibraryTool = lazy(() => import("./TemplateLibraryTool"));
 const HeroPatterns = lazy(() => import("./HeroPatterns"));
+const PlansInStudio = lazy(() => import("./PlansInStudio"));
 
 // Studio is laid out like a desktop site builder (docs/STUDIO-RIBBON.md):
 // a ribbon of site-region tabs over an outline (pages, templates, parts),
@@ -650,6 +652,11 @@ export function Studio(props: StudioProps) {
     setIssues([]);
   };
 
+  const { known: extrasKnown, panels: extraPanels } = useAddOnExtras();
+  const designsLocked = extrasKnown && !extraPanels.some((panel) => panel.place === "sections");
+  const [plansOpen, setPlansOpen] = useState(false);
+  const closePlans = useCallback(() => setPlansOpen(false), []);
+  const seePlans = () => { setTool(null); setPlansOpen(true); };
   const dismissTool = () => { if (!trayWriting.current) setTool(null); };
 
   const commitSectionTray = async (original: Doc, proposal: SectionWrite) => {
@@ -1306,6 +1313,7 @@ export function Studio(props: StudioProps) {
       openContainers: (columnsOnly, anchor) => setTool({ panel: "containers", columnsOnly, anchor }),
       openShapes: page || selected ? () => setTool({ panel: "shapes" }) : undefined,
       openImageSource: (anchor, fallback, type) => setImageInsert({ anchor, fallback, type }),
+      designs: designsLocked ? prefs.showPaid ? "locked" : "hidden" : undefined,
       openHeroPatterns: page && !postView ? () => setTool({ panel: "hero-patterns", pageId: page.id }) : undefined,
       openDividerGallery: page && !postView ? () => {
         const latest = docRef.current;
@@ -1403,7 +1411,7 @@ export function Studio(props: StudioProps) {
         setSelected("");
       },
     });
-  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteHere, pasteBeside, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles]);
+  }, [doc, home, ws?.manifest.kind, page, selected, edit, setSelected, clip, copySelection, pasteHere, pasteBeside, saveToLibrary, postView, insertionScope, text, viewGroups, showProperties, createPage, openPage, addColumnAt, addRowAt, openColumnDistribution, openPaste, openGridDataConversion, openListStyles, designsLocked, prefs.showPaid]);
 
   // The Structure panel follows the selection into the header and footer the
   // open page shows.
@@ -2020,6 +2028,7 @@ export function Studio(props: StudioProps) {
           </Suspense>
         )}
 
+        {plansOpen && <Suspense fallback={null}><PlansInStudio onClose={closePlans} /></Suspense>}
         {tool && (
           <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
           <ToolDialog
@@ -2082,7 +2091,7 @@ export function Studio(props: StudioProps) {
               }} />
             ) : tool.panel === "hero-patterns" ? (
               tool.pageId && <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
-              <HeroPatterns doc={doc} pageId={tool.pageId} onChoose={(node) => {
+              <HeroPatterns doc={doc} pageId={tool.pageId} onSeePlans={seePlans} onChoose={(node) => {
                 // Media preparation can outlive a save response. Build on the
                 // current draft and the page bound when the dialog opened.
                 const latest = docRef.current;
@@ -2124,8 +2133,8 @@ export function Studio(props: StudioProps) {
             ) : tool.panel === "section-library" ? (
               tool.pageId && <SectionLibraryTool doc={doc} previewDoc={canvasDesign ?? doc} projectId={ws.manifest.id} pageId={tool.pageId}
                 existing={tool.section} insertAt={tool.insertAt} onClose={dismissTool}
-                trayBusy={trayBusy} onCommitTray={commitSectionTray}
-                onOpenHeroPatterns={tool.insertAt ? undefined : () => {
+                trayBusy={trayBusy} onCommitTray={commitSectionTray} onSeePlans={seePlans}
+                onOpenHeroPatterns={tool.insertAt || (designsLocked && !prefs.showPaid) ? undefined : () => {
                   if (!tool.section && tool.pageId && tool.pageId === page?.id)
                     setTool({ panel: "hero-patterns", pageId: tool.pageId, sectionFlow: true });
                 }} onApply={plan => {
@@ -2141,6 +2150,7 @@ export function Studio(props: StudioProps) {
               <Suspense fallback={<p role="status">{text("project.loading")}</p>}>
                 <TemplateLibraryTool doc={doc} latestDoc={() => docRef.current} projectId={ws.manifest.id}
                   pageId={tool.pageId ?? ""}
+                  onSeePlans={seePlans}
                   onBack={() => setTool({ panel: "structure" })}
                   onApply={(next) => { edit(next, ""); setTool(null); }} />
               </Suspense>

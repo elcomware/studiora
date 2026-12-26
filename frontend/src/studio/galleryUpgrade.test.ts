@@ -1,7 +1,6 @@
 import {describe, expect, it} from "vitest";
-import {makeSection} from "./sectionCatalog";
 import {readGallery} from "./galleryModel";
-import {planLegacyGalleryUpgrade} from "./galleryUpgrade";
+import {legacyGallery, planLegacyGalleryUpgrade} from "./galleryUpgrade";
 import simple from "../../../starters/designs/simple.json?raw";
 import type {DNode, Doc} from "./doc";
 
@@ -9,7 +8,7 @@ function fixture(lang = "en") {
   const doc = JSON.parse(simple) as Doc;
   doc.site = {...doc.site, language: lang};
   const id = doc.pages![0].id;
-  const pick = () => makeSection(doc, id, "gallery", "stack");
+  const pick = () => legacyGallery(doc, id);
   const original = pick(), stock = pick();
   const cells = original.children![1].children![0].children!.map(col => col.children![0]);
   return {original, stock, cells};
@@ -24,7 +23,7 @@ describe("DEV-SEC-10 legacy gallery matcher (scratch)", () => {
     cells[0].children![0]=first;
     cells[1].children![0]=second;
     cells[1].children![1]={type:"paragraph",props:{text:"Crédit de la deuxième photo"}};
-    original.children![0].children![0].props={text:"Our authored headline",level:"2",anchor:"author-head"};
+    original.children![0].children=[{type:"heading",props:{text:"Our authored headline",level:"2",anchor:"author-head"}}];
     const direct: DNode={type:"button",props:{text:"Read the field report",page:"about"}};
     original.children!.push(direct);
     const originalBytes=JSON.stringify(original);
