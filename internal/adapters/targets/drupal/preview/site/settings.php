@@ -11,10 +11,12 @@ $databases['default']['default'] = [
   'driver' => 'sqlite',
   'namespace' => 'Drupal\\sqlite\\Driver\\Database\\sqlite',
   'autoload' => 'core/modules/sqlite/src/Driver/Database/sqlite/',
-  'database' => 'sites/default/files/.sqlite',
+  // One worker serves the preview, so SQLite needs no file locks. On Windows
+  // Playground's stand-in for them stops a site that starts again for good.
+  'database' => 'file:/wordpress/sites/default/files/.sqlite?vfs=unix-none',
   'prefix' => '',
-  // The server's workers cannot share the memory a write-ahead log needs.
-  'init_commands' => ['wal' => 'PRAGMA journal_mode=DELETE', 'wait' => 'PRAGMA busy_timeout=20000'],
+  // A write-ahead log needs shared memory, which this PHP does not have.
+  'init_commands' => ['wal' => 'PRAGMA journal_mode=DELETE'],
 ];
 $settings['hash_salt'] = trim((string) @file_get_contents(__DIR__ . '/salt'));
 $settings['config_sync_directory'] = 'sites/default/files/config';
