@@ -35,7 +35,7 @@ func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "WooCommerce", Status: ports.TargetAvailable, ExportOnly: true,
 		Capabilities: capabilities,
-		Description:  "WordPress block theme with native WooCommerce storefront templates.",
+		Description:  "The WordPress export plus shop, product, cart and checkout layouts. Products, orders and shop settings stay in WooCommerce.",
 		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }

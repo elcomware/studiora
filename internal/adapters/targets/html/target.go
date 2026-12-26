@@ -45,7 +45,7 @@ func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "Static HTML", Status: ports.TargetAvailable,
 		Capabilities: capabilities(),
-		Description:  "A plain HTML and CSS site that runs on any web server, no CMS required.",
+		Description:  "A finished website in plain HTML and CSS. Upload it to any web hosting; it needs no CMS.",
 		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }

@@ -465,7 +465,7 @@ func (d Document) UntranslatedIssues() []Issue {
 			})
 			if missing > 0 {
 				out = append(out, Issue{Path: "site.locales", Disposition: "fallback",
-					Message: fmt.Sprintf("%s: %d texts are not translated yet. Visitors see the original words there.", locale.Label, missing)})
+					Message: fmt.Sprintf("%s: texts not translated yet: %d. Visitors see the original words there.", locale.Label, missing)})
 			}
 		}
 	}

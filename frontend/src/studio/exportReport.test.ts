@@ -37,3 +37,13 @@ it("only calls authored native features working when the target has no related r
   ]);
   expect(report.works).toEqual(["site.language"]);
 });
+
+it("keeps what only changes shape apart from what is left out and from tasks", () => {
+  const report = buildExportReport(project, [], [
+    { path: "page:home/0", message: "Shown as a list.", code: "tabs-theme-runtime", disposition: "fallback" },
+    { path: "page:home/1", message: "Install the add-on.", code: "form-delivery-plugin" },
+    { path: "page:about", message: "Not installed.", code: "theme-only", disposition: "omitted" },
+  ]);
+  expect([report.differs, report.setup, report.omitted].map((list) => list.map((entry) => entry.issue.message)))
+    .toEqual([["Shown as a list."], ["Install the add-on."], ["Not installed."]]);
+});

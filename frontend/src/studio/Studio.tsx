@@ -2259,6 +2259,7 @@ export function Studio(props: StudioProps) {
           <ExportDialog
             dir={props.dir}
             targets={ws.targets ?? []}
+            kind={ws.manifest.kind}
             doc={doc}
             dirty={status !== "saved"}
             onJump={(path) => {
