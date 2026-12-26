@@ -27,6 +27,10 @@ func (a *API) RemoveAddOnLicence(ctx context.Context, id string) activation.Stat
 	return a.Activation.Remove(ctx, id)
 }
 
+// UpdateShowcase looks for newer pictures of the starters on sale, and tells
+// whether Starters now lists others.
+func (a *API) UpdateShowcase(ctx context.Context) bool { return a.Activation.Showcase(ctx) }
+
 // AddOnOffer lists the plans on sale, with the shop's prices and words.
 func (a *API) AddOnOffer(ctx context.Context) (ports.AddOnOffer, error) {
 	return a.Activation.Offer(ctx)

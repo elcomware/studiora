@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useText } from "../i18n/InterfaceLanguage";
+import { usePrefs } from "../prefs";
 import { Desktop, errorMessage, type KindOption, type RecentEntry, type StarterInfo, type TargetInfo } from "../api";
 import { shell } from "../shell";
 import { CmsLogo } from "../studio/CmsLogo";
@@ -9,6 +10,7 @@ import { canCreateProject, defaultStarter, folderOf, initialWizard, projectChoic
 import type { Kind as ProjectKind } from "../../bindings/studiora/internal/domain/project/models";
 import "./new-project.css";
 import { StarterCover } from "./StarterCover";
+import { PlanBadge, usePaidStarters } from "./paidStarters";
 import { starterCopy, starterFacts } from "./starterCopy";
 
 type Catalog = { browser: boolean; kinds: KindOption[]; targets: TargetInfo[]; starters: StarterInfo[] };
@@ -32,6 +34,9 @@ function SetupHelp({ label, children }: { label: string; children: ReactNode }) 
   </details>;
 }
 
+// Blank comes first, then the complete websites, then the bare ones.
+const place = ({ id, bare }: StarterInfo) => id === "blank" ? 0 : bare ? 2 : 1;
+
 // The outline of an empty page: a header, an open middle and a footer.
 function BlankPage() {
   return <span className="setup-blank-page"><i /><i /><i /></span>;
@@ -53,6 +58,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
 }) {
   const { text, locale } = useText();
   const words = copy[locale];
+  const paid = usePaidStarters(), { showPaid } = usePrefs();
   const [draft, setDraft] = useState(() => ({ ...initialWizard, starterId: startingStarter ?? initialWizard.starterId,
     parentDir: folderOf(recent[0]?.dir) }));
   const [catalog, setCatalog] = useState<Catalog>();
@@ -71,9 +77,9 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
       if (active) setCatalog({ browser: sh.browser, kinds: kinds ?? [], targets: targets ?? [], starters: starters ?? [] });
     }, (reason) => { if (active) setLoadError(errorMessage(reason)); });
     return () => { active = false; };
-  }, [reload]);
+  }, [reload, paid.version]);
 
-  const starters = useMemo(() => (catalog?.starters ?? []).map((item) => starterCopy(locale, item)), [catalog, locale]);
+  const starters = useMemo(() => (catalog?.starters ?? []).filter((item) => showPaid || !item.product).sort((a, b) => place(a) - place(b)).map((item) => starterCopy(locale, item)), [catalog, locale, showPaid]);
   const { forKind, fitting, target, starter } = projectChoices(draft, catalog?.targets ?? [], starters);
   const kind = draft.kind, name = draft.name.trim(), parentDir = draft.parentDir.trim();
   const targetId = target?.id ?? "", starterId = starter?.id ?? "";
@@ -129,7 +135,12 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
     }
   }
 
+  const submit = useRef<HTMLButtonElement>(null);
   async function createAndOpen() {
+    if (starter?.product && !created) {
+      if (submit.current) paid.show(starter, submit.current);
+      return;
+    }
     if (busy || starting.current || (!valid && !created)) return;
     starting.current = true;
     if (!created) await typingArrived(); // before the fields are disabled
@@ -173,7 +184,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
           </div>
           <div className="setup-caption">
             <div>
-              <strong>{starter?.name ?? text("wizard.noStarter")}</strong>
+              <strong>{starter?.name ?? text("wizard.noStarter")}</strong>{starter && <PlanBadge starter={starter} />}
               {starter && <p>{[starterFacts(locale, starter), starter.description].filter(Boolean).join(" · ")}</p>}
             </div>
             {fitting.length > 1 && <div className="setup-pager">
@@ -190,6 +201,7 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
                 onChange={() => pick(item.id)} />
               <span className="setup-strip-picture" aria-hidden="true">{item.id === "blank" ? <BlankPage /> : <StarterCover starter={item} />}</span>
               <span className="setup-strip-name">{item.name}</span>
+              <PlanBadge starter={item} />
             </label>)}
           </div>}
         </section>
@@ -273,8 +285,9 @@ export default function NewProject({ onCancel, onCreated, startingStarter, recen
             </div>
             <div className="setup-actions">
               <button type="button" onClick={onCancel} disabled={busy}>{text("common.cancel")}</button>
-              <button type="submit" className="primary" disabled={busy || picking || (!valid && !created)}>
-                {text(busy ? (created ? "wizard.opening" : "wizard.creating") : created ? "wizard.openAgain" : "wizard.createAndOpen")}
+              <button type="submit" className="primary" ref={submit} disabled={busy || picking || (!valid && !created && !starter?.product)}
+                aria-haspopup={starter?.product && !created ? "dialog" : undefined}>
+                {starter?.product && !created && <Icon name="lock" size={14} />}{text(busy ? (created ? "wizard.opening" : "wizard.creating") : created ? "wizard.openAgain" : "wizard.createAndOpen")}
               </button>
             </div>
           </footer>

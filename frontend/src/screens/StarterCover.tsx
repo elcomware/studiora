@@ -11,8 +11,9 @@ const covers = import.meta.glob<string>("./starter-covers/**/*.webp", {
   eager: true, query: "?url&no-inline", import: "default",
 });
 
-export function StarterCover({ starter: { id, addOn }, large }: { starter: Pick<StarterInfo, "id" | "addOn">; large?: boolean }) {
-  const src = addOn ? `/starter-preview/${encodeURIComponent(id)}/cover${large ? "-large" : ""}.webp`
+// "view" is the number of a picture of another page, 0 for the cover.
+export function StarterCover({ starter: { id, addOn }, large, view = 0 }: { starter: Pick<StarterInfo, "id" | "addOn">; large?: boolean; view?: number }) {
+  const src = addOn ? `/starter-preview/${encodeURIComponent(id)}/${view ? `view-${view}` : large ? "cover-large" : "cover"}.webp`
     : covers[`./starter-covers/${large ? "large/" : ""}${id}.webp`];
   const [failed, setFailed] = useState<string>();
   if (!src || failed === src) {

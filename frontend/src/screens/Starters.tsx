@@ -3,6 +3,7 @@ import type { StarterInfo } from "../api";
 import { useText } from "../i18n/InterfaceLanguage";
 import { Icon } from "../studio/icons";
 import { StarterCover } from "./StarterCover";
+import { PlanBadge } from "./paidStarters";
 import { StarterPreview } from "./StarterPreview";
 import { starterFacts } from "./starterCopy";
 import { useStarters } from "./useStarters";
@@ -77,13 +78,14 @@ export default function Starters({ onStart }: { onStart: (starter: string) => vo
                     <strong>{item.name}</strong>
                     <small>{starterFacts(locale, item)}</small>
                   </span>
+                  <PlanBadge starter={item} />
                 </button>
               </li>)}
             </ul>
           </section>)}
         </div>
         <div className="desk-project-details desk-starter-details" role="region" tabIndex={-1} ref={details} aria-label={words.preview}>
-          <StarterPreview starter={current} heading="h2" onUse={() => onStart(current.id)} />
+          <StarterPreview key={current.id} starter={current} heading="h2" onUse={() => onStart(current.id)} />
         </div>
       </div>}
   </section>;

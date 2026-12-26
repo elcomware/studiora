@@ -28,6 +28,8 @@ type entry struct {
 	// file is a design JSON or a plugin's folder, inside from.
 	file string
 	from fs.FS
+	// order places a design in the gallery, lowest first.
+	order int
 }
 
 // Catalog implements ports.Starters.
@@ -37,6 +39,10 @@ type Catalog struct {
 	// designs/<id>/cover.webp (640x360) and cover-large.webp (1280x720). It
 	// is asked every time, because add-ons come and go while the app runs.
 	Added func() []fs.FS
+	// Showcase returns what can be bought, laid out the same but without the
+	// designs, and with view-1.webp and up of other pages (1280x720). A
+	// starter that Added brings too is not shown twice.
+	Showcase func() []fs.FS
 }
 
 var _ ports.Starters = (*Catalog)(nil)
@@ -52,45 +58,59 @@ func New(designs, plugins fs.FS) *Catalog {
 		Pages: 1, Languages: []string{"en"},
 		Description: "A header, a footer and an empty home page. You design the rest.",
 		Translations: map[string]ports.StarterText{"fr": {Name: "Page vierge",
-			Description: "Un en-tête, un pied de page et une page d’accueil vide. Le reste est à vous."}}}, "designs/blank.json", designs}
+			Description: "Un en-tête, un pied de page et une page d’accueil vide. Le reste est à vous."}}}, "designs/blank.json", designs, 0}
 	plugin := entry{ports.StarterInfo{ID: "wp-block-plugin", Kind: project.StarterBlank, Name: "Block plugin",
 		Kinds: []project.Kind{project.KindPlugin}, Targets: []string{"wordpress"},
 		Description: "A WordPress plugin with one working block: a notice with a heading, a tone and any content inside. No build step.",
 		Translations: map[string]ports.StarterText{"fr": {Name: "Extension de bloc",
-			Description: "Une extension WordPress avec un bloc prêt à l’emploi : un avis avec un titre, un ton et le contenu de votre choix. Aucune compilation."}}}, "plugins/wordpress/basic-block", plugins}
+			Description: "Une extension WordPress avec un bloc prêt à l’emploi : un avis avec un titre, un ton et le contenu de votre choix. Aucune compilation."}}}, "plugins/wordpress/basic-block", plugins, 0}
 	return &Catalog{designs: append([]entry{blank}, designEntries(designs)...), plugin: []entry{plugin}}
 }
 
 // card is designs/<id>/starter.json.
 type card struct {
 	// Order places the starter in the gallery, lowest first.
-	Order        int                          `json:"order"`
-	Name         string                       `json:"name"`
-	Category     string                       `json:"category"`
-	Description  string                       `json:"description"`
-	Pages        int                          `json:"pages"`
-	Languages    []string                     `json:"languages"`
-	Bare         bool                         `json:"bare"`
+	Order       int      `json:"order"`
+	Name        string   `json:"name"`
+	Category    string   `json:"category"`
+	Description string   `json:"description"`
+	Pages       int      `json:"pages"`
+	Languages   []string `json:"languages"`
+	Bare        bool     `json:"bare"`
+	// Product is what must be bought, in a showcase only.
+	Product      string                       `json:"product"`
 	Translations map[string]ports.StarterText `json:"translations"`
 }
 
 // entries lists every starter in gallery order: the built-in designs, those
 // of add-ons, then plugins. A built-in starter is never replaced.
 func (c *Catalog) entries() []entry {
-	out := slices.Clone(c.designs)
-	if c.Added != nil {
-		taken := map[string]bool{}
-		for _, e := range slices.Concat(c.designs, c.plugin) {
-			taken[e.info.ID] = true
+	taken := map[string]bool{}
+	for _, e := range slices.Concat(c.designs, c.plugin) {
+		taken[e.info.ID] = true
+	}
+	var more []entry
+	add := func(from func() []fs.FS, shown bool) {
+		if from == nil {
+			return
 		}
-		for _, e := range designEntries(c.Added()...) {
+		for _, e := range designEntries(from()...) {
+			if !shown {
+				e.info.Product = ""
+			} else if e.info.Product == "" {
+				continue
+			}
 			if !taken[e.info.ID] {
 				taken[e.info.ID], e.info.AddOn = true, true
-				out = append(out, e)
+				more = append(more, e)
 			}
 		}
 	}
-	return append(out, c.plugin...)
+	add(c.Added, false)
+	add(c.Showcase, true)
+	// Buying one does not move it.
+	slices.SortStableFunc(more, byOrder)
+	return slices.Concat(c.designs, more, c.plugin)
 }
 
 func (c *Catalog) find(id string) (entry, error) {
@@ -106,11 +126,7 @@ func (c *Catalog) find(id string) (entry, error) {
 // be read is left out here, rather than keeping Studiora from starting; the
 // tests report it for the built-in ones.
 func designEntries(sources ...fs.FS) []entry {
-	type placed struct {
-		order int
-		entry
-	}
-	var found []placed
+	var out []entry
 	for _, from := range sources {
 		files, _ := fs.Glob(from, "designs/*/starter.json")
 		for _, file := range files {
@@ -120,18 +136,17 @@ func designEntries(sources ...fs.FS) []entry {
 				continue
 			}
 			dir := path.Dir(file)
-			found = append(found, placed{c.Order, entry{ports.StarterInfo{ID: path.Base(dir), Kind: project.StarterTemplate,
+			views, _ := fs.Glob(from, dir+"/view-*.webp")
+			out = append(out, entry{ports.StarterInfo{ID: path.Base(dir), Kind: project.StarterTemplate,
 				Name: c.Name, Description: c.Description, Kinds: designKinds, Category: c.Category,
-				Pages: c.Pages, Languages: c.Languages, Bare: c.Bare, Translations: c.Translations}, dir + ".json", from}})
+				Pages: c.Pages, Languages: c.Languages, Bare: c.Bare, Product: c.Product, Views: len(views), Translations: c.Translations}, dir + ".json", from, c.Order})
 		}
 	}
-	slices.SortStableFunc(found, func(a, b placed) int { return cmp.Compare(a.order, b.order) })
-	out := make([]entry, len(found))
-	for i, p := range found {
-		out[i] = p.entry
-	}
+	slices.SortStableFunc(out, byOrder)
 	return out
 }
+
+func byOrder(a, b entry) int { return cmp.Compare(a.order, b.order) }
 
 func (c *Catalog) List() []ports.StarterInfo {
 	entries := c.entries()
@@ -146,6 +161,9 @@ func (c *Catalog) Open(id string) (ports.Starter, error) {
 	e, err := c.find(id)
 	if err != nil {
 		return ports.Starter{}, err
+	}
+	if e.info.Product != "" {
+		return ports.Starter{}, fmt.Errorf("starter %q is part of a paid plan", id)
 	}
 	dir, isDesign := strings.CutSuffix(e.file, ".json")
 	if !isDesign {
@@ -181,14 +199,10 @@ func (c *Catalog) Open(id string) (ports.Starter, error) {
 }
 
 // Picture implements ports.Starters.
-func (c *Catalog) Picture(id string, large bool) ([]byte, error) {
+func (c *Catalog) Picture(id, name string) ([]byte, error) {
 	e, err := c.find(id)
 	if err != nil {
 		return nil, err
-	}
-	name := "cover.webp"
-	if large {
-		name = "cover-large.webp"
 	}
 	return fs.ReadFile(e.from, path.Join(strings.TrimSuffix(e.file, ".json"), name))
 }

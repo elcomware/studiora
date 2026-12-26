@@ -35,6 +35,10 @@ const HookLanguages = "languages"
 // the only hook that needs no code.
 const HookStarters = "starters"
 
+// HookShowcase tells what other packs bring: names, words and pictures of their
+// starters, never the designs. Such a pack runs nothing and needs no licence.
+const HookShowcase = "showcase"
+
 // HookPanel adds a screen to the Studio: PanelFile, a JavaScript module, and
 // PanelStyle if it has one. It needs no other code.
 const HookPanel = "panel"
@@ -127,6 +131,11 @@ func (m Manifest) Validate() error {
 		return fmt.Errorf("the add-on has no valid release date: %w", err)
 	}
 	return nil
+}
+
+// Free reports whether the pack is only a showcase, which everyone may see.
+func (m Manifest) Free() bool {
+	return len(m.Hooks) == 1 && m.Hooks[0] == HookShowcase && len(m.Permissions) == 0
 }
 
 // Runs reports whether the pack takes part in hook for a target and a kind of

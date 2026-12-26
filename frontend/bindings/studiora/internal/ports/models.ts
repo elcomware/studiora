@@ -240,6 +240,17 @@ export interface StarterInfo {
     "addOn"?: boolean;
 
     /**
+     * Product is set for a starter that is only shown, because it has yet to
+     * be bought: what a plan must hold to open it.
+     */
+    "product"?: string;
+
+    /**
+     * Views is how many pictures of its other pages it comes with.
+     */
+    "views"?: number;
+
+    /**
      * Translations holds the catalogue text by interface language.
      */
     "translations"?: { [_ in string]?: StarterText } | null;

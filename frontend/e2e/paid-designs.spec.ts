@@ -9,7 +9,7 @@ import { clickRibbonCommand } from "./fixtures/ribbon";
 const onSale = async (page: Page) => {
   await page.route("**/call/2433714775", (route) => route.fulfill({ json: { available: true, online: true, page: "", licences: [], addOns: [], leftOut: [], problem: "" } }));
   await page.route("**/call/821008632", (route) => route.fulfill({ json: { currency: "USD", plans: [["Starter", "sections"], ["Translator", "translator"], ["Pro", "pro"]].map(([title, product], id) => (
-    { id: `${id}`, title, description: "", price: 10, computers: 3, features: [], products: [product], buy: "" })) } }));
+    { id: `${id}`, title, description: "", price: 10, computers: 3, features: [], products: product === "sections" ? ["tools", product] : [product], buy: "" })) } }));
 };
 
 test("shows what a plan adds, leads to the plans, and hides it on request", async ({ page }) => {
@@ -21,7 +21,7 @@ test("shows what a plan adds, leads to the plans, and hides it on request", asyn
   await expect(heroes.locator(".paid-mark")).toBeVisible();
   await heroes.click();
   const patterns = page.getByRole("dialog", { name: "Hero patterns", exact: true });
-  await expect(patterns).toContainText("Included in Starter and Pro.");
+  await expect(patterns).toContainText("Only available with Starter or Pro.");
   await audit(page, "designs that a plan adds");
   await patterns.getByRole("button", { name: "See plans" }).click();
   await expect(patterns).toBeHidden();
@@ -34,7 +34,7 @@ test("shows what a plan adds, leads to the plans, and hides it on request", asyn
   await expect(kinds.getByRole("option", { name: /\(paid\)$/ })).toHaveCount(10);
   await kinds.selectOption("pricing");
   const note = library.getByRole("dialog", { name: "Finished sections", exact: true });
-  await expect(note).toContainText("Included in Starter and Pro.");
+  await expect(note).toContainText("Only available with Starter or Pro.");
   await page.keyboard.press("Escape");
   await expect(note).toBeHidden();
   await expect(kinds).toHaveValue("hero");
