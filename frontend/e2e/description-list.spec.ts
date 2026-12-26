@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
 import { clickRibbonCommand } from "./fixtures/ribbon";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("adds an editable description list while keeping each term and its explanation together", async ({page})=>{
   await page.setViewportSize({width:1560,height:950});

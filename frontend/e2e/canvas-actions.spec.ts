@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
 import type { Doc, DNode } from "../src/studio/doc";
+
+test.beforeEach(({ page }) => withTools(page));
 
 test("left-click selects and right-click opens block actions, without reloading", async ({ page }) => {
   await page.goto("/");

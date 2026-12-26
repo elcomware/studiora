@@ -1,7 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createProject } from "./fixtures/create-project";
+import { withTools } from "./fixtures/designs";
 import type { Doc } from "../src/studio/doc";
+
+test.beforeEach(({ page }) => withTools(page));
 
 const pdf = Buffer.from(readFileSync(new URL("./fixtures/managed-download.pdf.b64", import.meta.url), "utf8"), "base64");
 

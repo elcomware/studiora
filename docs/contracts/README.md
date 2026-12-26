@@ -857,7 +857,7 @@ hold it.
 
 `permissions` in the manifest lifts a limit of the editor, and needs no hook.
 `languages` lets a page hold more than two. It is asked only when a language is
-added. `tools` opens the eighteen advanced tools listed in
+added. `tools` opens the advanced tools listed in
 `frontend/src/studio/paidTools.ts`. Without it their menus and settings show a
 lock and say which plans hold them, or are left out when someone turns off paid
 tools in the preferences. Only the editor asks: a design that uses them opens,
