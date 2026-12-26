@@ -20,4 +20,4 @@
 | [0016](0016-tool-led-ribbon.md) | The ribbon follows tools, and the selection brings its own tab | Accepted |
 | [0017](0017-own-window-bar.md) | Studiora draws its own window bar on Linux and Windows | Accepted |
 | [0019](0019-agpl-licence.md) | The app is licensed under the AGPL, version 3; exports belong to their makers | Accepted |
-| [0020](0020-languages-on-the-page.md) | A page can hold its words in several languages; targets get one page for each | Accepted |
+| [0021](0021-languages-on-the-page.md) | A page can hold its words in several languages; targets get one page for each | Accepted |

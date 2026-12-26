@@ -9,7 +9,7 @@ separate editing and live-preview evidence. See [HANDOFF](HANDOFF.md) and
 ## One page in several languages (25 December 2026)
 
 A page can hold its words in a second language, so its design exists once
-([ADR 0020](adr/0020-languages-on-the-page.md), schema 29).
+([ADR 0021](adr/0021-languages-on-the-page.md), schema 29).
 
 - **Website settings, Language** adds a language on the same page or, as before,
   on separate pages. The code fills in the name and the reading direction.

@@ -41,7 +41,7 @@ project copy before enabling this option on projects shared with older builds.
 
 **Languages on the page (protected schema 29).** A node, page or menu item may
 carry `translations`: an object by language tag, each with `words` and `from`
-(ADR 0020). A project moves to schema 29 only when it uses them.
+(ADR 0021). A project moves to schema 29 only when it uses them.
 
 - `words` holds what the language says instead of the original. Node keys are
   the translatable props of its type, listed in

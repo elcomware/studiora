@@ -1,4 +1,4 @@
-# 0020: A page can hold its words in several languages
+# 0021: A page can hold its words in several languages
 
 **Context.** A second language used to mean a copy of every page, layout,
 header, footer and menu. A change of look had to be made once per language,
