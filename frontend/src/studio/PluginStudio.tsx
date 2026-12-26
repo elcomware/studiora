@@ -23,7 +23,7 @@ export default function PluginStudio(props: { ws: Workspace; onBack: () => void 
         <strong>{ws.manifest.name}</strong>
         <span className="badge">{text("studio.pluginBadge", { cms: home?.name ?? ws.manifest.target })}</span>
         <div className="grow" />
-        {home?.live && <LiveButtons live={live} />}
+        {home?.live && <LiveButtons live={live} cms={home.name} />}
         <button className="primary" onClick={() => setExporting(true)}>
           {text("export.title")}
         </button>

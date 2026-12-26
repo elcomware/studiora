@@ -1,9 +1,11 @@
 === Studiora Starter ===
+Tags: block, notice
 Requires at least: 6.6
 Tested up to: 7.2
 Requires PHP: 7.4
 Stable tag: 0.1.0
 License: GPLv2 or later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
 A plugin made with Studiora. It adds one block, a notice with a heading and any content inside it.
 

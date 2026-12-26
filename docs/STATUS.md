@@ -76,6 +76,12 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   mouse, the keyboard or a link to something inside. Without JavaScript they
   are expandable sections. Every style matched within a pixel in static HTML
   and a fresh WordPress at 1300 and 390 px, left to right and right to left.
+- **Exported WordPress themes and plugins** carry full details: name, version,
+  author, description, licence and a readme. Appearance > Themes shows a picture
+  drawn from the home page, unless the project has a thumbnail. Installed from
+  the exported zip on a stock WordPress 7.2 and 6.6.
+- A running live preview has a **"WordPress dashboard" button** that opens its
+  administration, already signed in.
 - **WordPress page languages:** an imported page shows its own language, reading
   direction and, when it translates the home page, the home layout, without a
   translation plugin. Before, Arabic pages followed the site's language.

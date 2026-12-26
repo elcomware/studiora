@@ -74,6 +74,11 @@ export interface Site {
     "target": string;
     "state": SiteState;
     "url": string;
+
+    /**
+     * AdminURL is the CMS's own administration, when the runtime has one.
+     */
+    "adminUrl"?: string;
     "error"?: string;
     "refreshing"?: boolean;
     "refreshError"?: string;

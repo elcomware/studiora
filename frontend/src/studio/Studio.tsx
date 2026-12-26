@@ -1471,7 +1471,7 @@ export function Studio(props: StudioProps) {
       >
         <Icon name="redo" size={18} />
       </button>
-      {home?.live && <LiveQuick live={live} />}
+      {home?.live && <LiveQuick live={live} cms={home.name} />}
     </>
   );
 
