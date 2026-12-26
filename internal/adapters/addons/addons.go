@@ -42,16 +42,16 @@ const (
 
 // Set implements ports.AddOns with the packs that may run on this computer.
 type Set struct {
-	// Dir holds the packs, Licence is the licence file, and Computer the
+	// Dir holds the packs, Licences the licence files, and Computer is the
 	// file with this computer's code.
-	Dir, Licence, Computer string
-	Keys                   addon.Keys
+	Dir, Licences, Computer string
+	Keys                    addon.Keys
 
 	// mu is held for reading while packs run, and for writing while what is
 	// installed changes.
 	mu       sync.RWMutex
 	loaded   bool
-	licence  *addon.Licence
+	licences []addon.Licence
 	packs    []*pack
 	problems []ports.AddOnProblem
 }
@@ -115,7 +115,7 @@ func (s *Set) Starters() []fs.FS {
 // Installed lists what is in use and what was left out.
 func (s *Set) Installed() ports.InstalledAddOns {
 	defer s.hold()()
-	out := ports.InstalledAddOns{Licence: s.licence, Problems: slices.Clone(s.problems)}
+	out := ports.InstalledAddOns{Licences: slices.Clone(s.licences), Problems: slices.Clone(s.problems)}
 	for _, p := range s.packs {
 		out.Packs = append(out.Packs, p.Manifest)
 	}
@@ -124,7 +124,7 @@ func (s *Set) Installed() ports.InstalledAddOns {
 
 // read needs mu for writing.
 func (s *Set) read() {
-	s.loaded, s.licence, s.packs, s.problems = true, nil, nil, nil
+	s.loaded, s.licences, s.packs, s.problems = true, nil, nil, nil
 	fail := func(file string, err error) {
 		s.problems = append(s.problems, ports.AddOnProblem{File: filepath.Base(file), Err: err})
 	}
@@ -138,23 +138,13 @@ func (s *Set) read() {
 			files = append(files, filepath.Join(s.Dir, entry.Name()))
 		}
 	}
-	data, err := os.ReadFile(s.Licence)
-	if errors.Is(err, fs.ErrNotExist) {
-		if len(files) > 0 {
-			fail(s.Licence, ports.ErrNoLicence)
+	s.readLicences(fail)
+	if len(s.licences) == 0 {
+		if len(files) > 0 && len(s.problems) == 0 {
+			fail(s.Licences, ports.ErrNoLicence)
 		}
 		return
 	}
-	var licence addon.Licence
-	if err == nil {
-		computer, _ := os.ReadFile(s.Computer)
-		licence, err = addon.ReadLicence(data, strings.TrimSpace(string(computer)), s.Keys)
-	}
-	if err != nil {
-		fail(s.Licence, err)
-		return
-	}
-	s.licence = &licence
 	newest := map[string]*pack{}
 	for _, file := range files {
 		contents, archive, err := readPack(file)
@@ -164,7 +154,7 @@ func (s *Set) read() {
 		}
 		m, err := addon.VerifyFiles(contents, s.Keys)
 		if err == nil {
-			err = licence.Allows(m)
+			err = allowed(s.licences, m)
 		}
 		if err != nil {
 			fail(file, err)
@@ -184,6 +174,46 @@ func (s *Set) read() {
 		s.packs = append(s.packs, p)
 	}
 	slices.SortFunc(s.packs, func(a, b *pack) int { return strings.Compare(a.ID, b.ID) })
+}
+
+func (s *Set) readLicences(fail func(file string, err error)) {
+	entries, err := os.ReadDir(s.Licences)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		fail(s.Licences, err)
+	}
+	code, _ := os.ReadFile(s.Computer)
+	computer := strings.TrimSpace(string(code))
+	for _, entry := range entries {
+		if !strings.HasSuffix(entry.Name(), licenceExt) {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(s.Licences, entry.Name()))
+		var licence addon.Licence
+		if err == nil {
+			licence, err = addon.ReadLicence(data, computer, s.Keys)
+		}
+		if err != nil {
+			fail(entry.Name(), err)
+			continue
+		}
+		s.licences = append(s.licences, licence)
+	}
+}
+
+// allowed reports whether one of the licences covers a pack. An ended licence
+// for it says more than one that never had it.
+func allowed(licences []addon.Licence, m addon.Manifest) error {
+	reason := addon.ErrNotCovered
+	for _, licence := range licences {
+		err := licence.Allows(m)
+		if err == nil {
+			return nil
+		}
+		if err != addon.ErrNotCovered {
+			reason = err
+		}
+	}
+	return reason
 }
 
 // Close frees the prepared code. Nothing runs afterwards.

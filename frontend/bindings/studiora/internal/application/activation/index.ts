@@ -4,5 +4,6 @@
 export type {
     AddOn,
     LeftOut,
+    Licence,
     State
 } from "./models.js";

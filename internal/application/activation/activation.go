@@ -54,6 +54,17 @@ type AddOn struct {
 	Version string            `json:"version"`
 }
 
+// Licence is one purchase in use on this computer.
+type Licence struct {
+	ID string `json:"id"`
+	// KeyEnd is the last four characters of the key, "" without one.
+	KeyEnd string `json:"keyEnd"`
+	// UpdatesUntil is the last release day covered, YYYY-MM-DD.
+	UpdatesUntil string `json:"updatesUntil"`
+	// AddOns are the ids of the packs in use that it covers.
+	AddOns []string `json:"addOns"`
+}
+
 // LeftOut is a file that is not in use, and why.
 type LeftOut struct {
 	File    string `json:"file"`
@@ -65,15 +76,11 @@ type State struct {
 	// Available: this build accepts add-ons. Online: it can use a key.
 	Available bool `json:"available"`
 	Online    bool `json:"online"`
-	Active    bool `json:"active"`
 	// Page is the address a request file is taken to, "" when there is none.
-	Page string `json:"page"`
-	// UpdatesUntil is the last release day covered, YYYY-MM-DD.
-	UpdatesUntil string `json:"updatesUntil"`
-	// KeyEnd is the last four characters of the key, "" without one.
-	KeyEnd  string    `json:"keyEnd"`
-	AddOns  []AddOn   `json:"addOns"`
-	LeftOut []LeftOut `json:"leftOut"`
+	Page     string    `json:"page"`
+	Licences []Licence `json:"licences"`
+	AddOns   []AddOn   `json:"addOns"`
+	LeftOut  []LeftOut `json:"leftOut"`
 	// Problem says why the last action did not finish, "" when it did.
 	Problem string `json:"problem"`
 }
@@ -82,17 +89,23 @@ type State struct {
 func (s *Service) State() State { return s.state(nil) }
 
 func (s *Service) state(err error) State {
-	out := State{Available: s.Trusted, Online: s.Trusted && s.Shop != nil, AddOns: []AddOn{}, LeftOut: []LeftOut{}, Problem: problem(err)}
+	out := State{Available: s.Trusted, Online: s.Trusted && s.Shop != nil, Licences: []Licence{}, AddOns: []AddOn{}, LeftOut: []LeftOut{}, Problem: problem(err)}
 	if !s.Trusted {
 		return out
 	}
 	out.Page = s.Page
 	installed := s.Store.Installed()
-	if l := installed.Licence; l != nil {
-		out.Active, out.UpdatesUntil = true, l.UpdatesUntil
-	}
-	if place, ok := s.Store.Place(); ok {
-		out.KeyEnd = place.Key[max(0, len(place.Key)-4):]
+	for _, l := range installed.Licences {
+		licence := Licence{ID: l.ID, UpdatesUntil: l.UpdatesUntil, AddOns: []string{}}
+		if place, ok := s.Store.Place(l.ID); ok {
+			licence.KeyEnd = place.Key[max(0, len(place.Key)-4):]
+		}
+		for _, m := range installed.Packs {
+			if l.Allows(m) == nil {
+				licence.AddOns = append(licence.AddOns, m.ID)
+			}
+		}
+		out.Licences = append(out.Licences, licence)
 	}
 	for _, m := range installed.Packs {
 		out.AddOns = append(out.AddOns, AddOn{ID: m.ID, Name: m.Name, Version: m.Version})
@@ -169,28 +182,19 @@ func (s *Service) activate(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	old, had := s.Store.Place()
-	if had && old.Key == key {
-		return s.refresh(ctx)
+	for _, l := range s.Store.Installed().Licences {
+		if place, ok := s.Store.Place(l.ID); ok && place.Key == key {
+			return s.refresh(ctx, l.ID, computer)
+		}
 	}
 	install, licence, err := s.Shop.Activate(ctx, key, computer)
 	if err != nil {
 		return asked(err)
 	}
 	place := ports.LicencePlace{Key: key, Install: install}
-	// The place is saved first: a licence without it could never be given back.
-	if err = s.Store.SavePlace(place); err == nil {
-		_, err = s.Store.SaveLicence(licence)
-	}
-	if err != nil {
-		if s.Shop.Deactivate(ctx, place, computer) == nil && had {
-			_ = s.Store.SavePlace(old)
-		}
+	if _, err = s.Store.SaveLicence(licence, &place); err != nil {
+		_ = s.Shop.Deactivate(ctx, place, computer)
 		return err
-	}
-	if had {
-		// Another key took over, so the old one gets its place back.
-		_ = s.Shop.Deactivate(ctx, old, computer)
 	}
 	return s.download(ctx, licence)
 }
@@ -209,7 +213,8 @@ func (s *Service) download(ctx context.Context, licence []byte) error {
 	}
 	have := s.Store.Installed().Packs
 	for _, p := range newest {
-		if slices.ContainsFunc(have, func(m addon.Manifest) bool { return m.ID == p.ID && m.Version == p.Version }) {
+		// Another licence may have brought a newer version already.
+		if slices.ContainsFunc(have, func(m addon.Manifest) bool { return m.ID == p.ID && m.Released >= p.Released }) {
 			continue
 		}
 		data, fetchErr := s.Shop.Pack(ctx, licence, p.File)
@@ -227,34 +232,47 @@ func (s *Service) download(ctx context.Context, licence []byte) error {
 	return err
 }
 
-// Refresh asks for a renewed licence and new versions. No answer changes
+// Refresh asks for renewed licences and new versions. No answer changes
 // nothing; only a withdrawn licence is removed.
 func (s *Service) Refresh(ctx context.Context) State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.state(s.refresh(ctx))
+	return s.state(s.refreshAll(ctx))
 }
 
-func (s *Service) refresh(ctx context.Context) error {
+func (s *Service) refreshAll(ctx context.Context) error {
 	if err := s.ready(); err != nil {
 		return err
-	}
-	place, ok := s.Store.Place()
-	if !ok {
-		return ports.ErrNoLicence
 	}
 	computer, err := s.Store.ComputerCode()
 	if err != nil {
 		return err
 	}
+	err = ports.ErrNoLicence
+	var first error
+	for _, l := range s.Store.Installed().Licences {
+		if _, ok := s.Store.Place(l.ID); !ok {
+			continue
+		}
+		err = nil
+		// One that fails does not keep the others from their news.
+		if failed := s.refresh(ctx, l.ID, computer); first == nil {
+			first = failed
+		}
+	}
+	return errors.Join(err, first)
+}
+
+func (s *Service) refresh(ctx context.Context, id, computer string) error {
+	place, _ := s.Store.Place(id)
 	licence, err := s.Shop.Refresh(ctx, place, computer)
 	if err != nil {
 		if errors.Is(err, ports.LicenceWithdrawn) {
-			return errors.Join(err, s.Store.RemoveLicence())
+			return errors.Join(err, s.Store.RemoveLicence(id))
 		}
 		return asked(err)
 	}
-	if _, err := s.Store.SaveLicence(licence); err != nil {
+	if _, err := s.Store.SaveLicence(licence, &place); err != nil {
 		return err
 	}
 	return s.download(ctx, licence)
@@ -265,25 +283,27 @@ func (s *Service) RefreshWhenOld(ctx context.Context) {
 	if s.ready() != nil {
 		return
 	}
-	licence := s.Store.Installed().Licence
-	if _, ok := s.Store.Place(); !ok || licence == nil {
-		return
-	}
-	issued, err := time.Parse(time.DateOnly, licence.Issued)
-	if age := s.Clock.Now().Sub(issued); err != nil || age >= refreshEvery || age < -48*time.Hour {
-		s.Refresh(ctx)
+	for _, licence := range s.Store.Installed().Licences {
+		if _, ok := s.Store.Place(licence.ID); !ok {
+			continue
+		}
+		issued, err := time.Parse(time.DateOnly, licence.Issued)
+		if age := s.Clock.Now().Sub(issued); err != nil || age >= refreshEvery || age < -48*time.Hour {
+			s.Refresh(ctx)
+			return
+		}
 	}
 }
 
-// Remove takes the licence off this computer and frees its place.
-func (s *Service) Remove(ctx context.Context) State {
+// Remove takes a licence off this computer and frees its place.
+func (s *Service) Remove(ctx context.Context, id string) State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.state(s.remove(ctx))
+	return s.state(s.remove(ctx, id))
 }
 
-func (s *Service) remove(ctx context.Context) error {
-	if place, ok := s.Store.Place(); ok && s.ready() == nil {
+func (s *Service) remove(ctx context.Context, id string) error {
+	if place, ok := s.Store.Place(id); ok && s.ready() == nil {
 		computer, err := s.Store.ComputerCode()
 		if err != nil {
 			return err
@@ -295,7 +315,7 @@ func (s *Service) remove(ctx context.Context) error {
 			return err
 		}
 	}
-	return s.Store.RemoveLicence()
+	return s.Store.RemoveLicence(id)
 }
 
 // AddFile takes a licence or a pack that was brought here as a file.
@@ -307,7 +327,7 @@ func (s *Service) AddFile(data []byte) State {
 	}
 	var err error
 	if bytes.HasPrefix(bytes.TrimSpace(data), []byte("{")) {
-		_, err = s.Store.SaveLicence(data)
+		_, err = s.Store.SaveLicence(data, nil)
 	} else {
 		_, err = s.Store.SavePack(data)
 	}

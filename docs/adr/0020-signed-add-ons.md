@@ -24,7 +24,7 @@ targets instead would hide their optional interfaces.
   environment; releases never use that tag.
 - The code is prepared in memory at each start, in the background. Keeping the
   prepared code on disk would be faster, but it would run without a check.
-- `STUDIORA_ADDONS_DIR` and `STUDIORA_LICENCE_FILE` choose other places, for
+- `STUDIORA_ADDONS_DIR` and `STUDIORA_LICENCES_DIR` choose other places, for
   servers.
 
 **Screens.** A pack can bring a screen as a JavaScript module. Unlike its other
@@ -40,5 +40,10 @@ and nothing about projects. About once a month it asks for a renewed licence.
 Only the service's own word "withdrawn" removes a licence; no answer, a fault
 or another refusal changes nothing. Without internet, the licence and the packs
 come as files. This build knows no service, so it sends nothing and hides the
-Add-ons screen. The key is kept in `activation.json` beside the licence, in a
-file only the user can read, because the service keeps no record.
+Add-ons screen. The key is kept beside its licence, in a file only the user can
+read, because the service keeps no record.
+
+**Several licences.** A plan and add-ons bought alone each have a key, so the
+app keeps any number of licences, by id, in the `licences` folder. A pack runs
+when one of them covers it. A new key never replaces another; each is removed
+by itself, which frees its place.

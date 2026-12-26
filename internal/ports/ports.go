@@ -174,19 +174,21 @@ type AddOnPanel struct {
 	Styled  bool              `json:"styled"`
 }
 
-// AddOnStore keeps the packs and the licence on this computer.
+// AddOnStore keeps the packs and the licences on this computer.
 type AddOnStore interface {
 	// ComputerCode names this computer to the licence service. It is random
 	// and made on first use.
 	ComputerCode() (string, error)
-	// SaveLicence checks a licence file and puts it in use.
-	SaveLicence(data []byte) (addon.Licence, error)
-	RemoveLicence() error
+	// SaveLicence checks a licence file and puts it in use beside the others,
+	// or in place of the one with the same id. Its place on a key is kept with
+	// it; without one, a place known already stays.
+	SaveLicence(data []byte, place *LicencePlace) (addon.Licence, error)
+	RemoveLicence(id string) error
 	// SavePack checks a pack's signature and puts it in use.
 	SavePack(data []byte) (addon.Manifest, error)
-	// Place is this computer's place on a key; ok is false without one.
-	Place() (place LicencePlace, ok bool)
-	SavePlace(place LicencePlace) error
+	// Place is this computer's place on a licence's key; ok is false for a
+	// licence that came as a file.
+	Place(licence string) (place LicencePlace, ok bool)
 	Installed() InstalledAddOns
 }
 
@@ -195,7 +197,7 @@ var ErrNoLicence = errors.New("there is no licence on this computer")
 
 // InstalledAddOns is what this computer has.
 type InstalledAddOns struct {
-	Licence  *addon.Licence // nil without a valid one
+	Licences []addon.Licence // the valid ones, by id
 	Packs    []addon.Manifest
 	Problems []AddOnProblem
 }

@@ -804,7 +804,8 @@ page hold more than two. It is asked only when a language is added.
 The licence service (`internal/adapters/licences`) takes JSON by `POST`:
 `/v1/activate` (`key`, `computer`), `/v1/refresh` and `/v1/deactivate` (also
 `install`), `/v1/packs` and `/v1/packs/<file>` (`licence`). The first two
-answer `install` and `licence`. A refusal is a status below 500 with
+answer `install` and `licence`. Each key has its own licence, and the app keeps
+several. A refusal is a status below 500 with
 `{"error": "<code>"}`.
 
 ## History
