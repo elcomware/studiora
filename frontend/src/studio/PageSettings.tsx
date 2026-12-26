@@ -47,6 +47,8 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
   const builtIn = choices.filter((layout) => defaultLayouts.has(layout.id));
   const savedLayouts = choices.filter((layout) => !defaultLayouts.has(layout.id));
   const missing = missingLanguages(doc, page);
+  // Languages that older projects keep on pages of their own, and the page's.
+  const apart = (doc.site?.locales ?? []).filter(({ tag, onPage }) => !onPage || tag === locale);
   const seo = page.seo ?? {};
   const held = languagesOn(doc, page);
   const inLanguages = (fields: { field: string; label: string }[]) => held.map(({ tag, label }) =>
@@ -141,7 +143,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
             <small id={`${tabId}-own-regions`} className="muted">{text("studio.ownRegionsHelp")}</small>
           </div>
         </PropertySection>
-        {(!page.home && !!doc.site?.locales?.length || missing.length > 0) && (
+        {(!page.home && apart.length > 0 || missing.length > 0) && (
           <PropertySection title={text("studio.contentLanguage")} icon="defaults" open>
             {missing.length > 0 && <div className="field compact">
               <div className="tool-row">{missing.map(({ tag, label }) => <button key={tag} type="button" aria-describedby={`${tabId}-version-help`}
@@ -156,7 +158,7 @@ export function PageSettings(props: { doc: Doc; pageId: string; projectId: strin
               <select id="pg-language" value={locale} disabled={translations.length > 0}
                 onChange={(e) => props.onChange(updatePage(doc, page.id, { language: e.target.value, translationOf: "" }))}>
                 <option value="">{text("studio.primaryLanguage", { language: primaryLanguage(doc) })}</option>
-                {doc.site?.locales?.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
+                {apart.map(({ tag, label }) => <option key={tag} value={tag}>{label}</option>)}
               </select>
               {!!translations.length && <small className="muted">{text("studio.languageHasTranslations")}</small>}
             </div>}

@@ -1392,7 +1392,7 @@ function baseTabs(ctx: TabContext): Tab[] {
               label: "Duplicate page",
               icon: "duplicate",
               run: ctx.duplicatePage,
-              keywords: "copy clone translation language version",
+              keywords: "copy clone",
               disabled: page ? undefined : "No page is open",
             },
             {
