@@ -23,6 +23,7 @@ import {
   findFirst,
   insertNear,
   setDescription,
+  setThemeDetail,
   setSiteTitle,
   setSidebar,
   productFields,
@@ -741,6 +742,33 @@ export function SiteIdentity({ doc, onChange }: Pick<PanelProps, "doc" | "onChan
   </>;
 }
 
+// What a CMS lists beside the theme's name. A theme always has a version, so
+// an unfinished one is not kept.
+function ThemeDetails({ doc, onChange }: Pick<PanelProps, "doc" | "onChange">) {
+  const { text } = useText();
+  const [version, setVersion] = useState<string>();
+  const valid = version === undefined || /^\d+(\.\d+){1,3}$/.test(version.trim());
+  return <>
+    <div className="field compact">
+      <label htmlFor="theme-author">{text("panel.themeAuthor")}</label>
+      <input id="theme-author" maxLength={120} placeholder="Studiora" value={doc.meta.author} aria-describedby="theme-author-help"
+        onChange={(event) => onChange(setThemeDetail(doc, "author", event.target.value))} />
+      <small className="muted" id="theme-author-help">{text("panel.themeAuthorAdvice")}</small>
+    </div>
+    <div className="field compact">
+      <label htmlFor="theme-version">{text("panel.themeVersion")}</label>
+      <input id="theme-version" maxLength={20} value={version ?? doc.meta.version} aria-invalid={!valid} aria-describedby="theme-version-help"
+        onChange={(event) => {
+          setVersion(event.target.value);
+          const next = event.target.value.trim();
+          if (/^\d+(\.\d+){1,3}$/.test(next) && next !== doc.meta.version) onChange(setThemeDetail(doc, "version", next));
+        }}
+        onBlur={() => setVersion(undefined)} />
+      <small className="muted" id="theme-version-help">{text("panel.themeVersionAdvice")}</small>
+    </div>
+  </>;
+}
+
 function websiteTabForField(field?: string): WebsiteTab {
   if (!field || field === "site-title" || field === "site-description") return "general";
   if (field === "site-icon" || field === "site-thumbnail") return "branding";
@@ -825,6 +853,7 @@ function SiteSettingsPanel({ doc, onChange, focusId }: PanelProps & { focusId?: 
           <ImageField id="site-thumbnail" value={site.thumbnail ?? ""} onChange={(v) => set({ thumbnail: v })} />
           <small className="muted">{text("panel.themeThumbnailAdvice")}</small>
         </div>
+        <ThemeDetails doc={doc} onChange={onChange} />
         <SiteScrollbarSettings doc={doc} onChange={onChange} />
         <BackToTopSettings doc={doc} onChange={onChange} />
       </>)}

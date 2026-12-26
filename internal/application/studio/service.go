@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 
@@ -212,7 +213,29 @@ func (s *Service) prepareInlineMedia(ctx context.Context, l project.Layout, targ
 		return nil
 	}
 	src.Assets = map[string][]byte{}
-	for _, name := range inline.InlineMediaNames(*src) {
+	return s.readMedia(ctx, l, src, inline.InlineMediaNames(*src))
+}
+
+// prepareCompileMedia adds the media a target draws with, leaving out any
+// that are missing or too large to hold.
+func (s *Service) prepareCompileMedia(ctx context.Context, l project.Layout, target ports.Target, src *ports.Source) error {
+	draws, ok := target.(ports.CompileMediaTarget)
+	if !ok || src.Design == nil {
+		return nil
+	}
+	if src.Assets == nil {
+		src.Assets = map[string][]byte{}
+	}
+	names := slices.DeleteFunc(draws.CompileMediaNames(*src), func(name string) bool {
+		size, _ := src.AssetSize(name)
+		return size > MaxAssetSize
+	})
+	return s.readMedia(ctx, l, src, names)
+}
+
+// readMedia puts the bytes of the named assets in src.Assets.
+func (s *Service) readMedia(ctx context.Context, l project.Layout, src *ports.Source, names []string) error {
+	for _, name := range names {
 		size, exists := src.AssetSize(name)
 		if !exists || size == 0 {
 			continue
@@ -415,6 +438,9 @@ func (s *Service) ExportTo(ctx context.Context, dir, targetID string, opt Export
 		}
 	}
 	layout := project.Layout{Root: dir}
+	if err := s.prepareCompileMedia(ctx, layout, target, &src); err != nil {
+		return res, err
+	}
 	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
 		return res, err
 	}
@@ -485,6 +511,9 @@ func (s *Service) build(ctx context.Context, m project.Manifest, dir string) err
 		return err
 	}
 	src.Live = true
+	if err := s.prepareCompileMedia(ctx, layout, target, &src); err != nil {
+		return err
+	}
 	if err := s.prepareImageExport(ctx, target, layout, &src); err != nil {
 		return err
 	}

@@ -290,6 +290,7 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 	put := func(p string, b []byte) { files[path.Join(root, p)] = b }
 
 	put("style.css", []byte(styleCSS(src)))
+	put("readme.txt", []byte(themeReadme(src)))
 	videos := collectThemeVideos(src)
 	tj, err := themeJSON(d, src.AssetSize, videos.any() || d.ChoosesBackground())
 	if err != nil {
@@ -352,6 +353,9 @@ func compileTheme(src ports.Source) (export.Bundle, error) {
 		put(consent.Script, []byte(consent.JS))
 	}
 	site := shipSiteFiles(put, src)
+	if err := shipPreviewPicture(put, src); err != nil {
+		return export.Bundle{}, err
+	}
 	currentMenu := ""
 	if d.MarksActiveMenuItems() {
 		currentMenu = menuActivePHP(d)
@@ -429,24 +433,6 @@ func themeVersion(src ports.Source) string {
 		return v
 	}
 	return "0.1.0"
-}
-
-func styleCSS(src ports.Source) string {
-	version := themeVersion(src)
-	clean := func(s string) string { return strings.NewReplacer("*/", "", "\n", " ", "\r", " ").Replace(s) }
-	return fmt.Sprintf(`/*
-Theme Name: %s
-Description: %s
-Author: %s
-Version: %s
-Requires at least: 6.6
-Tested up to: 7.2
-Requires PHP: 7.4
-License: GNU General Public License v2 or later
-License URI: https://www.gnu.org/licenses/gpl-2.0.html
-Text Domain: %s
-*/
-`, clean(src.Name), clean(src.Design.Meta.Description), clean(src.Design.Meta.Author), clean(version), src.Slug)
 }
 
 // themeJSON maps design tokens onto theme.json version 3.
