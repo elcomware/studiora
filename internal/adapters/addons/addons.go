@@ -300,6 +300,8 @@ type bundlesAnswer struct {
 		Root    string            `json:"root"`
 		Version string            `json:"version"`
 		Files   map[string][]byte `json:"files"`
+		// Activate is optional: the file a live preview switches on.
+		Activate string `json:"activate"`
 	} `json:"bundles"`
 }
 
@@ -355,8 +357,11 @@ func (p *pack) bundles(ctx context.Context, target string, src ports.Source, tak
 				return nil, fmt.Errorf("the path %q is not allowed", name)
 			}
 		}
+		if _, ok := b.Files[b.Activate]; b.Activate != "" && !ok {
+			return nil, fmt.Errorf("it has no file %q to activate", b.Activate)
+		}
 		mine[b.Root] = true
-		out = append(out, export.Bundle{Kind: b.Kind, Root: b.Root, Name: b.Root, Version: b.Version, Files: b.Files})
+		out = append(out, export.Bundle{Kind: b.Kind, Root: b.Root, Name: b.Root, Version: b.Version, Files: b.Files, Activate: b.Activate})
 	}
 	return out, nil
 }

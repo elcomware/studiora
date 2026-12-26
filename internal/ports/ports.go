@@ -147,7 +147,7 @@ type PluginTarget interface {
 // missing, not covered or broken never makes a call fail: the result is what
 // the app does without it, plus an issue the user can read.
 type AddOns interface {
-	// Bundles returns what add-ons add to an export, after the bundles the
+	// Bundles returns what add-ons add to an export or a live preview, after the bundles the
 	// target compiled itself.
 	Bundles(ctx context.Context, target string, src Source, own []export.Bundle) ([]export.Bundle, []design.Issue)
 }
@@ -264,7 +264,14 @@ type SiteSpec struct {
 	BuildDir string
 	Pins     map[string]string
 	Port     int // 0 picks a free port
+	// Plugins are folders in BuildDir that add-ons added. The CMS gets them
+	// beside the project and switches them on at every start.
+	Plugins []LivePlugin
 }
+
+// LivePlugin is one plugin of an add-on: its folder, and the file that the
+// CMS knows it by.
+type LivePlugin struct{ Root, Activate string }
 
 // SiteState is the lifecycle of a running site.
 type SiteState string

@@ -771,8 +771,11 @@ a JSON answer on standard output, within 10 seconds and 256 MiB.
 The hook `bundles` receives `contract`, `hook`, `target`, `kind`, `live`,
 `name`, `slug`, `siteTitle` and `design`. It answers
 `{"bundles": [{"kind": "plugin", "root", "version", "files"}]}`, with file
-paths under `root` and contents in base64. Only exports call it so far; the
-live preview does not.
+paths under `root` and contents in base64. Exports call it, and so does the live
+preview (`live` is true), at its start and after each save. A plugin with
+`"activate": "<root>/<file>.php"` is put in the preview's WordPress and switched
+on at each start; one without it is left out there. An add-on that is new or
+removed shows at the next start.
 
 The hook `starters` makes no call and needs no `addon.wasm`. Its designs are
 laid out like `starters/designs`: `designs/<id>.json`, and in `designs/<id>/`
