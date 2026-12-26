@@ -5,7 +5,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"runtime"
 )
 
 // npmTransfer observes only the shallow directory of in-flight npm cache
@@ -19,19 +18,7 @@ type npmTransfer struct {
 func (r *Runtime) watchNpmTransfer(engine Engine, workDir string) npmTransfer {
 	cache := r.CacheDir
 	if engine == EngineNode {
-		cache = os.Getenv("npm_config_cache")
-		if cache == "" {
-			cache = os.Getenv("NPM_CONFIG_CACHE")
-		}
-		if cache == "" {
-			if runtime.GOOS == "windows" {
-				if local := os.Getenv("LOCALAPPDATA"); local != "" {
-					cache = filepath.Join(local, "npm-cache")
-				}
-			} else if home, err := os.UserHomeDir(); err == nil {
-				cache = filepath.Join(home, ".npm")
-			}
-		}
+		cache = hostNpmCache()
 	}
 	if cache == "" {
 		return npmTransfer{}

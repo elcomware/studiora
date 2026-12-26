@@ -1,7 +1,6 @@
 package playground
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -9,7 +8,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -383,101 +381,6 @@ func TestHTTPReadinessDoesNotTriggerPlaygroundAutoLogin(t *testing.T) {
 	if !httpReady(t.Context(), server.URL) || requests.Load() != 2 {
 		t.Fatal("want PHP readiness without creating a login session")
 	}
-}
-
-func TestArchiveProgressIgnoresUnchangedPartialFile(t *testing.T) {
-	cache := t.TempDir()
-	dir := filepath.Join(cache, "wordpress")
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	// SHA-256 of the direct WordPress 7.2 release URL.
-	partial := filepath.Join(dir, "custom-66fafecbf5e2657b3e6b810633838bfeaea4d87df4e9e492269d83418d906c7c.zip.partial")
-	if err := os.WriteFile(partial, []byte("old"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	r := &Runtime{CacheDir: cache}
-	download := r.watchArchive(EngineDocker, "7.2")
-	var log bytes.Buffer
-	download.record(&log)
-	if log.Len() != 0 {
-		t.Fatalf("old archive bytes count as progress: %q", log.String())
-	}
-	if err := os.WriteFile(partial, []byte("growth"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	download.record(&log)
-	download.record(&log)
-	if got := log.String(); got != "studiora: downloaded 6 bytes of WordPress\n" {
-		t.Fatalf("want exactly one report of archive growth, got %q", got)
-	}
-}
-
-func TestConcurrentColdArchiveFillWaitsForFirst(t *testing.T) {
-	download := archiveDownload{path: filepath.Join(t.TempDir(), "wordpress.zip.partial")}
-	synctest.Test(t, func(t *testing.T) {
-		unlockFirst, err := download.lock(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer unlockFirst()
-		ctx, cancel := context.WithCancel(t.Context())
-		defer cancel()
-		result := make(chan error, 1)
-		go func() {
-			unlock, err := download.lock(ctx)
-			if err == nil {
-				unlock()
-			}
-			result <- err
-		}()
-		synctest.Wait()
-		select {
-		case err := <-result:
-			t.Fatalf("second startup entered the same partial download: %v", err)
-		default:
-		}
-		cancel()
-		if err := <-result; !errors.Is(err, context.Canceled) {
-			t.Fatalf("waiting for the first download returned %v, want cancellation", err)
-		}
-	})
-}
-
-func TestStopAllPreventsStartupWaitingForWordPressArchive(t *testing.T) {
-	spec := testSpec(t)
-	spec.Pins["wordpress"] = "7.2"
-	spec.Port = 0
-	cache := t.TempDir()
-	synctest.Test(t, func(t *testing.T) {
-		var launched atomic.Bool
-		rt := &Runtime{
-			Engine: EngineDocker, Docker: "true", CacheDir: cache,
-			DockerCheck: func(context.Context) error { return nil },
-			Launch: func(string, []string, string, io.Writer) (Process, error) {
-				launched.Store(true)
-				return nil, errors.New("unexpected launch")
-			},
-		}
-		unlock, err := rt.watchArchive(EngineDocker, "7.2").lock(t.Context())
-		if err != nil {
-			t.Fatal(err)
-		}
-		started := make(chan error, 1)
-		go func() {
-			_, err := rt.Start(t.Context(), spec)
-			started <- err
-		}()
-		synctest.Wait()
-		err = rt.StopAll(t.Context())
-		unlock()
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := <-started; !errors.Is(err, context.Canceled) || launched.Load() {
-			t.Fatalf("startup after StopAll returned %v, launched=%t", err, launched.Load())
-		}
-	})
 }
 
 func TestTailBufferKeepsEnd(t *testing.T) {

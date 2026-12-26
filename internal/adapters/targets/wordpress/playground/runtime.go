@@ -229,9 +229,9 @@ func (r *Runtime) previewKey(engine Engine, pin string) previewCacheKey {
 	return previewCacheKey{engine, pin, r.Package, r.Image}
 }
 
-// Preflight is conservative: an archive by itself doesn't prove the engine
-// can also start from local tooling. Only a successful start with the same
-// engine and version in this app session proves the runtime was prepared.
+// Preflight is conservative: the CMS by itself doesn't prove the engine can
+// also start from local tooling. A successful start with the same engine and
+// version in this app session does, and so does the program npx installed.
 func (r *Runtime) Preflight(ctx context.Context, spec ports.SiteSpec) (ports.LivePreparation, error) {
 	engine, err := r.engine(ctx)
 	if err != nil {
@@ -250,22 +250,13 @@ func (r *Runtime) Preflight(ctx context.Context, spec ports.SiteSpec) (ports.Liv
 		}
 		return ports.LivePreparation{}, &ports.LiveProblem{Code: ports.LiveRuntimeRequired, Err: err, Tools: tools}
 	}
-	pin := spec.Pins["wordpress"]
 	r.mu.Lock()
-	proven := r.prepared[r.previewKey(engine, pin)]
+	proven := r.prepared[r.previewKey(engine, spec.Pins["wordpress"])]
+	pkg := r.Package
 	r.mu.Unlock()
-	archive, legacy := r.archivePaths(engine, pin)
+	proven = proven || engine == EngineNode && installedCLI(hostNpmCache(), pkg) != ""
 	if proven && r.kit().Ready(spec) {
-		// Aliases use the engine's resolver and do not have a predictable
-		// URL-cache path. A successful start is the best local evidence.
-		if archive == "" && pinnedReleaseURL(pin) == "" {
-			return ports.LivePreparation{}, nil
-		}
-		for _, path := range append([]string{archive}, legacy...) {
-			if path != "" && completeArchive(path) {
-				return ports.LivePreparation{}, nil
-			}
-		}
+		return ports.LivePreparation{}, nil
 	}
 	return ports.LivePreparation{Kind: "download"}, nil
 }
@@ -371,28 +362,21 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		}
 		return ports.Site{}, fmt.Errorf("Prepare %s for the live preview: %w", kit.Name(), err)
 	}
-	download := r.watchArchive(engine, spec.Pins["wordpress"])
-	unlockArchive, err := download.lock(readyCtx)
-	if err != nil {
-		logFile.Close()
-		return ports.Site{}, fmt.Errorf("Wait for the WordPress archive download: %w", err)
-	}
 	booted.RecordProgress()
 	npm := r.watchNpmTransfer(engine, l.Root)
-	args := append(npxArgs(r.Package), kit.Args(spec, port, bpPath)...)
+	server := kit.Args(spec, port, bpPath)
+	args := append(npxArgs(r.Package), server...)
 	// Register the launch under the same lock that StopAll uses for its
-	// snapshot. It can invalidate starts that were waiting on an archive.
+	// snapshot. It can invalidate starts that were still preparing.
 	r.mu.Lock()
 	if generation != r.stopGeneration || readyCtx.Err() != nil {
 		r.mu.Unlock()
-		unlockArchive()
 		logFile.Close()
 		return ports.Site{}, fmt.Errorf("Live preview startup canceled: %w", context.Canceled)
 	}
 	if active := r.sites[spec.ProjectID]; active != nil && active.state.State != ports.SiteFailed && active.state.State != ports.SiteStopped {
 		state := active.state
 		r.mu.Unlock()
-		unlockArchive()
 		logFile.Close()
 		return state, nil
 	}
@@ -401,12 +385,13 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 		binds := append([]string{l.Internal()}, kit.Binds()...)
 		fmt.Fprintf(logW, "studiora: running Playground in Docker (%s)\n", r.Image)
 		proc, err = r.launchDocker(ContainerName(spec.ProjectID), args, binds, l.Root, logW)
+	} else if cli := installedCLI(hostNpmCache(), r.Package); cli != "" {
+		proc, err = r.Launch(r.Node, append(directArgs(cli), server...), l.Root, logW)
 	} else {
 		proc, err = r.Launch(r.Npx, args, l.Root, logW)
 	}
 	if err != nil {
 		r.mu.Unlock()
-		unlockArchive()
 		logFile.Close()
 		return ports.Site{}, fmt.Errorf("start Playground: %w", err)
 	}
@@ -421,7 +406,6 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 	var exitErr error
 	go func() {
 		exitErr = proc.Wait()
-		unlockArchive()
 		logFile.Close()
 		r.mu.Lock()
 		if s.state.State != ports.SiteFailed {
@@ -454,9 +438,6 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 			}
 			return r.fail(s, fmt.Errorf("Live preview did not become ready within %s: %s", r.ReadyTimeout, log))
 		}
-		if download.record(rawLog) {
-			booted.RecordProgress()
-		}
 		if booted.NpmPreparing() && npm.record(rawLog) {
 			booted.RecordProgress()
 		}
@@ -481,7 +462,6 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 				r.prepared[r.previewKey(engine, spec.Pins["wordpress"])] = true
 				st := s.state
 				r.mu.Unlock()
-				unlockArchive()
 				return st, nil
 			}
 			r.mu.Unlock()
@@ -498,34 +478,6 @@ func (r *Runtime) Start(ctx context.Context, spec ports.SiteSpec) (ports.Site, e
 // alone could also be an HTTP or configuration failure.
 var networkDownloadFailure = regexp.MustCompile(`(?im)^[\t ]*(?:npm (?:error|ERR!) code|Error: (?:caused by: )?(?:getaddrinfo|connect)) (?:EAI_AGAIN|ENOTFOUND|ENETUNREACH|EHOSTUNREACH|ECONNREFUSED)\b`)
 
-type archiveDownload struct {
-	path  string
-	bytes int64
-}
-
-// The CLI uses a single partial path for a given URL. A second startup in
-// this process can reuse a completed ZIP, but must not write the same partial.
-var archiveFills sync.Map // partial path -> owner completion channel
-
-func (d archiveDownload) lock(ctx context.Context) (func(), error) {
-	for d.path != "" && !exists(strings.TrimSuffix(d.path, ".partial")) {
-		done := make(chan struct{})
-		active, loaded := archiveFills.LoadOrStore(d.path, done)
-		if !loaded {
-			return sync.OnceFunc(func() {
-				archiveFills.Delete(d.path)
-				close(done)
-			}), nil
-		}
-		select {
-		case <-active.(chan struct{}):
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		}
-	}
-	return func() {}, nil
-}
-
 func (r *Runtime) archivePaths(engine Engine, pin string) (string, []string) {
 	url := pinnedReleaseURL(pin)
 	if url == "" {
@@ -540,44 +492,10 @@ func (r *Runtime) archivePaths(engine Engine, pin string) (string, []string) {
 	if cache == "" {
 		return "", nil
 	}
-	// Playground 3.1.68 caches direct URLs by SHA-256 and appends .partial
-	// until the download completes. Older starts cached the ZIP by version.
+	// Playground 3.1.68 caches direct URLs by SHA-256. Older starts cached the
+	// ZIP by version.
 	zipPath := filepath.Join(cache, fmt.Sprintf("custom-%x.zip", sha256.Sum256([]byte(url))))
 	return zipPath, []string{filepath.Join(cache, pin+".zip"), filepath.Join(cache, fixedReleaseVersion(pin)+".zip")}
-}
-
-func (r *Runtime) watchArchive(engine Engine, pin string) archiveDownload {
-	zipPath, legacyPaths := r.archivePaths(engine, pin)
-	if zipPath == "" {
-		return archiveDownload{}
-	}
-	for _, legacy := range legacyPaths {
-		if completeArchive(legacy) && os.Link(legacy, zipPath) == nil {
-			break
-		}
-	}
-	download := archiveDownload{path: zipPath + ".partial"}
-	if info, err := os.Stat(download.path); err == nil {
-		download.bytes = info.Size()
-	}
-	return download
-}
-
-func (d *archiveDownload) record(log io.Writer) bool {
-	if d.path == "" {
-		return false
-	}
-	// The CLI hides progress bars on pipes. Log at most one update per
-	// poll when real archive bytes arrive, so a slow transfer counts.
-	if info, err := os.Stat(d.path); err == nil {
-		grew := info.Size() > d.bytes
-		d.bytes = info.Size()
-		if grew {
-			_, err := fmt.Fprintf(log, "studiora: downloaded %d bytes of WordPress\n", d.bytes)
-			return err == nil
-		}
-	}
-	return false
 }
 
 func (r *Runtime) fail(s *site, err error) (ports.Site, error) {
