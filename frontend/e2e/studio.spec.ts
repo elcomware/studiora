@@ -1377,7 +1377,7 @@ test("create a website, design it in Studio and export it", async ({ page }) => 
   await dialog.getByRole("radio", { name: /^WordPress/ }).check();
   await dialog.getByRole("button", { name: "Export", exact: true }).click();
   await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-theme-0.1.0.zip" })).toBeVisible();
-  await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-plugin-0.2.0.zip" })).toBeVisible();
+  await expect(dialog.locator("code", { hasText: "e2e-bakery-wordpress-studiora-contact-0.2.1.zip" })).toBeVisible();
   await expect(dialog.locator("code", { hasText: /e2e-bakery-wordpress-content-\d{8}-\d{6}\.zip/ })).toBeVisible();
   // Saved as a folder (atlas screen 26), never over an existing one.
   await dialog.getByRole("radio", { name: "Folder" }).check();

@@ -143,6 +143,10 @@ func BlueprintPath(l project.Layout) string {
 // SiteURL is the loopback URL of a site on port.
 func SiteURL(port int) string { return fmt.Sprintf("http://127.0.0.1:%d", port) }
 
+// AdminURL is where the running site is managed. The server signs the browser
+// in on its first visit (--login).
+func AdminURL(port int) string { return SiteURL(port) + "/wp-admin/" }
+
 type step map[string]any
 
 // Blueprint returns the boot blueprint. Steps that would overwrite the

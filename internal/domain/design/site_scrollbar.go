@@ -27,11 +27,20 @@ func (d Document) ScrollbarColours() (thumb, track string, ok bool) {
 	if !hexRe.MatchString(thumb) || !hexRe.MatchString(track) {
 		return "", "", false
 	}
-	a, b := scrollbarLuminance(thumb), scrollbarLuminance(track)
-	if (math.Max(a, b)+0.05)/(math.Min(a, b)+0.05) < 3 {
+	if ContrastRatio(thumb, track) < 3 {
 		return "", "", false
 	}
 	return thumb, track, true
+}
+
+// ContrastRatio is the WCAG contrast of two #rrggbb colours, from 1 to 21. It
+// is 1, the worst, when either is not such a colour.
+func ContrastRatio(a, b string) float64 {
+	if !hexRe.MatchString(a) || !hexRe.MatchString(b) {
+		return 1
+	}
+	x, y := scrollbarLuminance(a), scrollbarLuminance(b)
+	return (math.Max(x, y) + 0.05) / (math.Min(x, y) + 0.05)
 }
 
 func scrollbarLuminance(hex string) float64 {

@@ -65,7 +65,7 @@ them.
 apart (`html.TakeApart`), so both exports share their markup and styles. Where
 Drupal knows better, the markup holds a word such as `[studiora-menu|…]`, which
 the theme's `includes/Fill.php` fills. `content/src/Importer.php` writes the
-content. See [ADR 0020](adr/0020-drupal-content-module.md).
+content. See [ADR 0022](adr/0022-drupal-content-module.md).
 
 `go test -tags fresh_drupal ./tests/drupal` checks an export on a disposable
 Drupal; `.github/workflows/fresh-drupal.yml` shows how to make one.

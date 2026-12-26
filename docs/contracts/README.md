@@ -481,7 +481,9 @@ Defined in `design.go`, `style.go` and `validate.go`; tests in
 - `direction`: `ltr` (default) or `rtl`, the `dir` of every page;
 - `icon`: favicon, a `.png`, `.svg` or `.ico` under `assets/`;
 - `thumbnail`: the theme's preview picture where the CMS shows one
-  (WordPress `screenshot.png`), a `.png` or `.jpg` under `assets/`;
+  (WordPress `screenshot.png`), a `.png` or `.jpg` under `assets/`. Without
+  one, WordPress exports carry a picture drawn from the home page
+  (`screenshot.jpg`, ADR 0023);
 - `customCss`: added after the generated styles on every page, at most
   64 KiB, never containing `</`;
 - `customJs`: loaded on every page of the export (never on the canvas,
@@ -734,6 +736,20 @@ output. Live content format 1 can additionally carry page SEO.
 [Font source](local-fonts.md) is optional on a design font token and
 travels with the export. Existing system-only stacks are unchanged.
 
+## 10. Add-on packs, contract 1
+Defined in `internal/domain/addon` and `internal/adapters/addons`
+([ADR 0020](../adr/0020-signed-add-ons.md)). A pack is a zip named
+`<id>-<version>.studiora-addon`: `manifest.json`, `addon.wasm`, any other
+files, `files.json` (the SHA-256 of each) and `files.sig` (Ed25519). One call
+is one run of `addon.wasm` (WASI preview 1): a JSON request on standard input,
+a JSON answer on standard output, within 10 seconds and 256 MiB.
+
+The hook `bundles` receives `contract`, `hook`, `target`, `kind`, `live`,
+`name`, `slug`, `siteTitle` and `design`. It answers
+`{"bundles": [{"kind": "plugin", "root", "version", "files"}]}`, with file
+paths under `root` and contents in base64. Only exports call it so far; the
+live preview does not.
+
 ## History
 | Date | Change |
 |---|---|
@@ -751,6 +767,7 @@ travels with the export. Existing system-only stacks are unchanged.
 | 2026-12-13 | Design schema 1, batch S2 (additive): `site-logo`, `site-tagline`, `social-links`, `social-link`, `copyright` nodes; menu `orientation`, `overlay`, `submenu`; part `sticky`; `Source.Year`. |
 | 2026-12-14 | Design schema 1, additive: optional `@mobile` style and layout overrides only below 600px; existing base, tablet and desktop rules are unchanged. |
 | 2026-12-25 | Additive: `data-studiora-text` canvas markers; optional `title` in live content format 1; `meta.name` is the site title on every target. Schemas unchanged. |
+| 2026-12-25 | Additive: `meta.author` and `meta.version` are edited in Website settings and printed in every WordPress theme header. A running site may carry `adminUrl`, the CMS's own administration. Extra plugins export as `<slug>-<target>-<plugin>-<version>.zip`. No schema change. |
 
 ### Box alignment (schema 1, optional)
 

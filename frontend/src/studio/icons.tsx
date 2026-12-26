@@ -46,6 +46,7 @@ const paths = {
   live: <path d="M4 5h16v11H4zM9 20h6M12 16v4M10 8.5l4 2-4 2z" />,
   stop: <rect x="6" y="6" width="12" height="12" rx="1" />,
   external: <path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6" />,
+  dashboard: <path d="M4 18a8 8 0 1 1 16 0zM12 18l4-6" />,
   undo: <path d="M9 7L4 12l5 5M4 12h11a5 5 0 010 10h-2" />,
   redo: <path d="M15 7l5 5-5 5M20 12H9a5 5 0 000 10h2" />,
   palette: (
@@ -420,6 +421,7 @@ const art: Record<IconName, { ink: string; fill?: JSX.Element }> = {
   },
   stop: { ink: "#a3302a", fill: <rect x="6" y="6" width="12" height="12" rx="1" fill={red} /> },
   external: { ink: blue },
+  dashboard: { ink: blue },
   undo: { ink: blue },
   redo: { ink: blue },
   palette: {

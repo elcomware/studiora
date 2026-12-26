@@ -19,13 +19,18 @@ var formsPlugin []byte
 //go:embed contact/contact.css
 var contactCSS []byte
 
+//go:embed contact/readme.txt
+var contactReadme []byte
+
 func contactBundle() export.Bundle {
 	return export.Bundle{
-		Kind: export.KindPlugin, Root: contactPluginRoot, Version: "0.2.0",
+		Kind: export.KindPlugin, Root: contactPluginRoot, Name: contactPluginRoot,
+		Version: HeaderValue(contactPlugin, "Version"),
 		Files: map[string][]byte{
 			contactPluginRoot + "/studiora-contact.php": contactPlugin,
 			contactPluginRoot + "/forms.php":            formsPlugin,
 			contactPluginRoot + "/contact.css":          contactCSS,
+			contactPluginRoot + "/readme.txt":           contactReadme,
 		},
 	}
 }

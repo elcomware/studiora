@@ -63,6 +63,9 @@ const DownloadMediaPrefix = "download:"
 type Bundle struct {
 	Kind Kind   `json:"kind"`
 	Root string `json:"root"`
+	// Name tells an extra bundle (a plugin that comes with a site) from the
+	// project's own, so that two zips of one kind never replace each other.
+	Name string `json:"name,omitempty"`
 	// Version is what the CMS will show for the bundle (theme or plugin
 	// header); the target fills it because only it knows where it lives.
 	Version string              `json:"version"`
@@ -153,6 +156,15 @@ func FileName(slug, target string, kind Kind, version string, at time.Time) stri
 		version = "0.0.0"
 	}
 	return fmt.Sprintf("%s-%s-%s-%s.zip", slug, target, kind, version)
+}
+
+// FileName returns the bundle's zip name. A named bundle puts its name where
+// others have their kind: <slug>-<target>-<name>-<version>.zip.
+func (b Bundle) FileName(slug, target string, at time.Time) string {
+	if b.Name != "" {
+		return FileName(slug, target, Kind(b.Name), b.Version, at)
+	}
+	return FileName(slug, target, b.Kind, b.Version, at)
 }
 
 // Excluded reports whether a source path must stay out of an export

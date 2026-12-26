@@ -1,0 +1,66 @@
+/* Studiora's own top bar (WindowBar.tsx). Everything here waits for
+   data-window-bar: "linux", "windows" or "browser". macOS keeps its own bar. */
+.window-mark { display: none; }
+
+:root[data-window-bar] {
+  --window-bar: 36px;
+  --window-button: 46px;
+  --window-buttons: calc(3 * var(--window-button));
+}
+:root[data-window-bar="browser"] { --window-buttons: 0px; }
+[data-window-bar] #root { padding-block-start: var(--window-bar); }
+[data-window-bar] .shell { height: calc(100vh - var(--window-bar)); }
+[data-window-bar] .project-desk > .sidebar .brand { display: none; }
+
+/* The parts that move the window. WindowBar.tsx reads --window-area. On Windows
+   app-region makes them a real title bar, and Wails' property serves a WebView2
+   too old for it. */
+.window-bar, .window-bar-modal, [data-window-bar] .studio > .quickbar { --window-area: drag; app-region: drag; }
+.window-buttons, [data-window-bar] .studio > .quickbar :is(button, a, input, select, [role="status"]) { --window-area: none; app-region: no-drag; }
+
+[data-window-bar="windows"] :is(.window-bar, .window-bar-modal, .studio > .quickbar) { --wails-draggable: drag; }
+[data-window-bar="windows"] :is(.window-buttons, .studio > .quickbar :is(button, a, input, select, [role="status"])) { --wails-draggable: no-drag; }
+.window-bar {
+  position: fixed; inset: 0 0 auto; box-sizing: border-box; block-size: var(--window-bar);
+  display: flex; align-items: center; padding-inline: 14px var(--window-buttons);
+  background: var(--surface); border-block-end: 1px solid var(--line); user-select: none;
+}
+.window-bar img, .window-mark { pointer-events: none; }
+
+/* Studio: the project header is the bar. */
+[data-window-bar] .studio { margin-block-start: calc(-1 * var(--window-bar)); position: relative; }
+[data-window-bar] .studio-project-loading { flex-basis: var(--window-bar); }
+[data-window-bar] .studio > .quickbar {
+  flex: none; box-sizing: border-box; block-size: var(--window-bar); min-block-size: 0;
+  padding-block: 0; user-select: none;
+}
+[data-window-bar] .studio.plugin > .quickbar { padding-inline-end: calc(var(--window-buttons) + 10px); }
+[data-window-bar] .studio-project-bar { grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1fr); }
+[data-window-bar] .studio-project-bar .project-save-state { padding-inline-end: var(--window-buttons); }
+[data-window-bar] .studio-project-bar .window-mark { display: block; flex: none; margin-inline: 4px 2px; }
+[data-window-bar] .studio-project-bar .app-icon { display: none; }
+
+.window-buttons { position: fixed; inset-block-start: 0; inset-inline-end: 0; z-index: 60; display: flex; block-size: calc(var(--window-bar) - 1px); }
+.modal .window-buttons button.window-button, .window-buttons .window-button {
+  display: grid; place-items: center; inline-size: var(--window-button); block-size: 100%; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: transparent; color: #3c4353; cursor: default;
+}
+.window-button path { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.modal .window-buttons button.window-button:hover, .window-buttons .window-button:hover { background: rgb(26 35 126 / 10%); color: var(--accent); }
+.modal .window-buttons button.window-button:active, .window-buttons .window-button:active { background: rgb(26 35 126 / 18%); }
+.modal .window-buttons button.window-close:hover, .window-buttons .window-close:hover { background: #c42b1c; color: #fff; }
+.modal .window-buttons button.window-close:active, .window-buttons .window-close:active { background: #a42317; color: #fff; }
+[data-window-inactive] :is(.window-bar img, .window-mark, .window-button, .project-identity) { opacity: .55; }
+
+/* Windows sizes the window from its top edge only where no title bar is. */
+.window-edge { display: none; }
+[data-window-bar="windows"]:not([data-window-maximised]) .window-edge {
+  display: block; position: fixed; inset: 0 0 auto; z-index: 61; block-size: 5px;
+  app-region: no-drag; --window-area: none; --wails-draggable: no-drag;
+}
+
+/* Over a dialog's shade: the same strip, still able to move the window. */
+.window-bar-modal { position: fixed; inset: 0 0 auto; block-size: var(--window-bar); }
+[data-window-bar] .modal.managed-dialog { inset-block-start: var(--window-bar); }
+[data-window-bar] dialog.file-menu.file-backstage { inset-block-start: var(--window-bar); height: calc(100% - var(--window-bar)); }
+[data-window-bar] dialog.file-menu.file-backstage::backdrop { background: rgb(18 24 31 / 6%); }

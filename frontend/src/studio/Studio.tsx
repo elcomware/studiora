@@ -57,7 +57,7 @@ import { isPageItem, openItemKey, outlineItems, outlineLanguages, pageShowing, t
 import { useLive, type LiveProblem } from "./live";
 import { continuesDrag } from "./dragEdit";
 import { snapshotKey, stageEditorDraft, useAutosave, type SaveState } from "./useAutosave";
-import { nativeInputQuietMs, settleNativeInput } from "./nativeInput";
+import { closeSettleMs, nativeInputQuietMs, settleNativeInput } from "./nativeInput";
 import { giveShutdownSaveOpportunity } from "./shutdownSave";
 import { draftPrefix, readBrowserDrafts, writeBrowserDraft, type BrowserDraft } from "./browserDrafts";
 import { Ribbon, type Group } from "./Ribbon";
@@ -516,7 +516,7 @@ export function Studio(props: StudioProps) {
       const recent = () => performance.now() - lastAuthoredAt.current < nativeInputQuietMs;
       const nativeInput = origin === "native" && (recent() ||
         (active instanceof HTMLElement && active.matches('input, textarea, iframe, [contenteditable="true"]')));
-      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current))) {
+      if (!expandedWriting.current && nativeInput && !(await settleNativeInput(() => lastAuthoredAt.current, closeSettleMs, Desktop.NativeCloseReady))) {
         setCloseNotice(text("studio.nativeCloseWhileTyping"));
         return false;
       }
@@ -1449,8 +1449,8 @@ export function Studio(props: StudioProps) {
     </button>
   );
 
-  // Keep editing actions stable across save states. The desktop reserves a
-  // separate area for document identity and recovery; the web uses its own tabs.
+  // Keep editing actions stable across save states. The bar reserves a separate
+  // area for document identity and recovery, on the desktop and on the web.
   const shortcuts = (
     <>
       <button
@@ -1471,7 +1471,7 @@ export function Studio(props: StudioProps) {
       >
         <Icon name="redo" size={18} />
       </button>
-      {home?.live && <LiveQuick live={live} />}
+      {home?.live && <LiveQuick live={live} cms={home.name} />}
     </>
   );
 
@@ -1501,9 +1501,9 @@ export function Studio(props: StudioProps) {
   return (
     <AssetsContext.Provider value={assets}>
       <div className="studio">
-        {browser === false && (
+        {browser !== null && (
           <Suspense fallback={<div className="studio-project-loading" aria-hidden="true" />}>
-            <DesktopProjectHeader name={ws.manifest.name} target={home?.name ?? ws.manifest.target}
+            <DesktopProjectHeader name={ws.manifest.name}
               onBack={props.onBack} shortcuts={shortcuts} status={saveSlot} drafts={browserDraftButton}
               onSaveRecovered={status === "recovered" && !tool ? requestSave : undefined} />
           </Suspense>
@@ -1526,16 +1526,6 @@ export function Studio(props: StudioProps) {
             setTab(id);
             setFileOpen(false);
           }}
-          trailing={
-            browser && (
-              <div className="quick-inline">
-                {saveSlot}
-                {browserDraftButton}
-                {shortcuts}
-                <BackButton onBack={props.onBack} />
-              </div>
-            )
-          }
           palette={palette}
           onPalette={setPalette}
           fileMenu={

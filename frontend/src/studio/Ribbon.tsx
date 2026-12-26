@@ -86,8 +86,6 @@ export function Ribbon(props: {
   // palette: the command finder (Ctrl+K, or File › Find a command).
   palette: boolean;
   onPalette: (open: boolean) => void;
-  // trailing sits at the end of the tab row.
-  trailing?: React.ReactNode;
   // onHelp shows the "?" button at the right end of the tab row.
   onHelp?: () => void;
 }) {
@@ -212,7 +210,6 @@ export function Ribbon(props: {
           ))}
         </div>
         <div className="grow" />
-        {props.trailing}
         {props.onHelp && (
           <button className="ribbon-help" aria-label={text("common.help")} title={text("ribbon.help")} onClick={() => { setPeek(false); props.onHelp?.(); }}>
             ?
