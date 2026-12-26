@@ -181,6 +181,13 @@ them. The contract is schema 28 in [the contracts](contracts/README.md).
   own, once or repeated, and a distance from an edge. **Tables** can head rows.
 - **Cards** in a group can carry labels, and visitors filter them with one button
   per label. Without JavaScript every card stays visible.
+- **Photos** of a group or Gallery section can open large on a click, in one of
+  four looks. The author's own buttons can filter a group, and a text can count
+  what is visible. On 26 December 2026 four website galleries were tried in
+  Chromium at 1366 and 390 px as static HTML and in a fresh WordPress (SQLite),
+  three of them in the Drupal live preview: click, tap, keys, swipe, filter,
+  and one gallery right to left. Not tried in Safari, Firefox, on a real phone
+  or with a screen reader.
 - **Buttons** can download a project file, or open it in a new tab. A **download
   list** takes words of its own per file, hides size or date, and has no
   bullets. Both matched in static HTML and a fresh WordPress, where the file is

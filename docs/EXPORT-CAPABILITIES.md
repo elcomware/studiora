@@ -9,6 +9,7 @@ Generated from the application registry. This describes the destination export, 
 | `container.background` | emulated | native | emulated | native |
 | `container.filter` | emulated | native | emulated | native |
 | `container.grid` | emulated | native | emulated | native |
+| `container.photoViewer` | emulated | native | emulated | native |
 | `element.dividerGallery` | emulated | native | emulated | native |
 | `element.inlineList` | emulated | native | emulated | native |
 | `element.listColumns` | emulated | native | emulated | native |

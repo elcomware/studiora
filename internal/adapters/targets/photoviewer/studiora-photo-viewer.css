@@ -1,0 +1,86 @@
+.studiora-viewer-opens { cursor: pointer; }
+.studiora-viewer img[role="button"], .studiora-viewer [data-gallery-open] { cursor: zoom-in; }
+.studiora-viewer img[role="button"]:focus-visible { outline: 3px solid #fff; outline-offset: -5px; box-shadow: 0 0 0 3px #111; }
+.studiora-viewer-mark {
+  position: absolute; z-index: 1; display: grid; place-items: center; inline-size: 2rem; block-size: 2rem; margin: 0 !important; translate: calc(-100% - .375rem) calc(-100% - .375rem);
+  background: #fff; color: #111; pointer-events: none;
+}
+[dir="rtl"] .studiora-viewer-mark { translate: .375rem calc(-100% - .375rem); }
+.studiora-viewer-opens:hover .studiora-viewer-mark, .studiora-viewer-opens:hover + .studiora-viewer-mark { background: #111; color: #fff; }
+.studiora-viewer-mark svg, .studiora-viewer-dialog svg { inline-size: 1.125rem; block-size: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.studiora-viewer-dialog {
+  --viewer-line: color-mix(in srgb, currentColor 35%, transparent);
+  box-sizing: border-box; position: fixed; inset: 0; margin: auto !important; padding: 0; border: 0; block-size: fit-content; max-block-size: calc(100dvh - 1.25rem); overflow: auto; overscroll-behavior: contain;
+  background: var(--viewer-background, #1b1d21); color: var(--viewer-color, #fff);
+}
+.studiora-viewer-dialog[open] { display: grid; align-items: center; }
+.studiora-viewer-dialog::backdrop { background: rgb(14 18 21 / .86); background: color-mix(in srgb, color-mix(in srgb, var(--viewer-mat, #0e1215) 70%, #000) 86%, transparent); }
+.studiora-viewer-dialog [hidden], .studiora-viewer-dialog .viewer-count:empty { display: none; }
+.studiora-viewer-dialog > *, .studiora-viewer-dialog .viewer-words > * { margin: 0; }
+.studiora-viewer-dialog .viewer-picture {
+  grid-area: picture; display: block; box-sizing: border-box; inline-size: 100%; max-inline-size: none; object-fit: contain; touch-action: pan-y pinch-zoom;
+  background: var(--viewer-mat, color-mix(in srgb, var(--viewer-background, #1b1d21) 80%, #000));
+}
+.studiora-viewer-dialog .viewer-words { grid-area: words; min-inline-size: 0; overflow-wrap: anywhere; }
+.studiora-viewer-dialog .viewer-title { color: inherit; text-align: inherit; }
+.studiora-viewer-dialog .viewer-text { font-size: .8125rem; line-height: 1.5; opacity: .9; }
+.studiora-viewer-dialog .viewer-count { grid-area: count; font-size: .75rem; font-weight: 700; letter-spacing: .08em; color: var(--viewer-accent, inherit); }
+.studiora-viewer-dialog button {
+  box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-inline-size: 2.75rem; min-block-size: 2.75rem; padding: .25rem .5rem;
+  border: 1px solid var(--viewer-line); border-radius: 0; background: none; color: inherit; font: inherit; font-size: .8125rem; cursor: pointer;
+}
+.studiora-viewer-dialog button:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.studiora-viewer-dialog :is(button, a):focus-visible { outline: 2px solid var(--viewer-accent, currentColor); outline-offset: 2px; }
+.studiora-viewer-dialog button > span { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.studiora-viewer-dialog:dir(rtl) :is(.viewer-previous, .viewer-next) svg { scale: -1 1; }
+.studiora-viewer-dialog .viewer-previous { grid-area: previous; }
+.studiora-viewer-dialog .viewer-next { grid-area: next; }
+.studiora-viewer-dialog .viewer-close { grid-area: close; }
+.studiora-viewer-dialog .viewer-original { grid-area: original; justify-self: start; font-size: .8125rem; color: var(--viewer-accent, inherit); }
+
+.studiora-viewer-dialog.is-viewer-panel {
+  inline-size: min(57.5rem, calc(100% - 1.25rem)); max-inline-size: none; padding: .875rem 1.0625rem; gap: .5rem .3125rem;
+  grid-template: "count count close" "picture picture picture" "words previous next" "original original original" / minmax(0, 1fr) auto auto;
+}
+.is-viewer-panel .viewer-close { justify-self: end; }
+.is-viewer-panel .viewer-picture { block-size: min(53dvh, 33.75rem); }
+.is-viewer-panel .viewer-words { padding-inline-end: .6rem; }
+.is-viewer-panel .viewer-title { font-size: clamp(1.6rem, 5vw, 2.3rem) !important; line-height: 1 !important; }
+.is-viewer-panel .viewer-text { margin-block-start: .35rem; }
+
+.studiora-viewer-dialog.is-viewer-wide {
+  inline-size: min(80rem, 94vw); max-inline-size: none; border: 1px solid var(--viewer-line); column-gap: 1rem;
+  grid-template: "picture picture picture" "previous words next" "original original original" / auto minmax(0, 1fr) auto;
+}
+.is-viewer-wide .viewer-picture { max-block-size: 75dvh; }
+.is-viewer-wide .viewer-words { padding-block: .62rem; text-align: center; }
+.is-viewer-wide .viewer-title { font-size: clamp(1rem, 2.6vw, 1.65rem) !important; line-height: 1.05 !important; }
+.is-viewer-wide .viewer-text { margin-block-start: .2rem; }
+.is-viewer-wide .viewer-close { grid-area: picture; place-self: start end; z-index: 1; margin: .6rem; background: var(--viewer-background, #1b1d21); }
+.is-viewer-wide .viewer-close:hover { background: var(--viewer-background, #1b1d21); border-color: currentColor; }
+.is-viewer-wide .viewer-previous { margin-inline-start: .62rem; font-weight: 700; }
+.is-viewer-wide .viewer-next { margin-inline-end: .62rem; font-weight: 700; }
+.is-viewer-wide :is(.viewer-previous, .viewer-next) svg { color: var(--viewer-accent, inherit); }
+.is-viewer-wide .viewer-original { justify-self: center; margin-block-end: .62rem; }
+@media (min-width: 40rem) { .is-viewer-wide :is(.viewer-previous, .viewer-next) > span { position: static; inline-size: auto; block-size: auto; clip-path: none; } }
+
+.studiora-viewer-dialog.is-viewer-toolbar {
+  inline-size: min(96vw, 110rem); max-inline-size: none; border: 1px solid var(--viewer-line); column-gap: .35rem;
+  grid-template: "original previous next close" "picture picture picture picture" "words words words words" / minmax(0, 1fr) auto auto auto;
+}
+.is-viewer-toolbar :is(.viewer-previous, .viewer-next, .viewer-close, .viewer-original) { margin-block: .48rem; }
+.is-viewer-toolbar .viewer-close { margin-inline-end: .48rem; }
+.is-viewer-toolbar .viewer-original { display: flex; align-items: center; box-sizing: border-box; min-block-size: 2.75rem; margin-inline-start: .48rem; padding: .4rem .7rem; border: 1px solid var(--viewer-line); text-decoration: none; }
+.is-viewer-toolbar .viewer-picture { max-block-size: calc(96dvh - 7.5rem); }
+.is-viewer-toolbar .viewer-words { padding: .65rem 1rem; }
+
+.studiora-viewer-dialog.is-viewer-simple {
+  inline-size: min(53.125rem, calc(100% - 1.25rem)); max-inline-size: none; padding: .625rem; gap: .4375rem .3125rem;
+  grid-template: "close count previous next" "picture picture picture picture" "words words words words" "original original original original" / auto minmax(0, 1fr) auto auto;
+}
+.is-viewer-simple .viewer-close { padding-inline: .75rem; border-color: transparent; border-radius: 3px; background: var(--viewer-accent, color-mix(in srgb, currentColor 16%, transparent)); font-weight: 700; font-size: .875rem; }
+.is-viewer-simple .viewer-close > span { position: static; inline-size: auto; block-size: auto; clip-path: none; }
+.is-viewer-simple .viewer-close > svg { display: none; }
+.is-viewer-simple :is(.viewer-count, .viewer-original) { color: inherit; }
+.is-viewer-simple .viewer-count { justify-self: end; padding-inline-end: .4rem; }
+.is-viewer-simple .viewer-picture { block-size: min(64dvh, 36.875rem); }

@@ -42,6 +42,7 @@ export function capabilityLabel(feature: string, text: (message: Message) => str
   if (feature === "element.visitorList") return locale === "fr" ? "Outils de liste pour les visiteurs" : "Visitor list tools";
   if (feature === "container.background") return locale === "fr" ? "Fond : image, diaporama, couleurs ou vidéo" : "Background: picture, slideshow, colours or video";
   if (feature === "container.filter") return locale === "fr" ? "Filtre par étiquette" : "Filter by label";
+  if (feature === "container.photoViewer") return locale === "fr" ? "Photos qui s’ouvrent au clic" : "Photos that open on a click";
   if (feature === "node.common.filterLabels") return locale === "fr" ? "Étiquettes de filtre" : "Filter labels";
   if (features[feature]) return text(features[feature]);
   const [group, key] = feature.split(".", 2);

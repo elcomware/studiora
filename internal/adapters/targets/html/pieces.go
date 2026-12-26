@@ -11,6 +11,7 @@ import (
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/form"
+	"studiora/internal/adapters/targets/photoviewer"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -146,6 +147,7 @@ func (r *renderer) collectFiles(out *Pieces) {
 	add(r.shows > 0, slideshow.Script, slideshow.JS)
 	add(r.hasGallery, galleryScript, galleryJS)
 	add(r.hasCardFilter, cardfilter.Script, cardfilter.JS)
+	add(r.opensPhotos, photoviewer.Script, photoviewer.JS)
 	add(r.choices > 0, choice.Script, choice.JS)
 	add(r.hasForm, form.Script, form.JS)
 	add(r.hasTabs, tabs.Script, tabs.JS)

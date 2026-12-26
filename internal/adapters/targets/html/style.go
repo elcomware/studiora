@@ -9,6 +9,7 @@ import (
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/form"
+	"studiora/internal/adapters/targets/photoviewer"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -301,6 +302,9 @@ a { color: inherit; text-decoration: underline; }
 	}
 	if d.FiltersCards() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, cardfilter.CSS)
+	}
+	if d.OpensPhotos() {
+		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, photoviewer.CSS)
 	}
 	if d.ListsDownloads() {
 		fmt.Fprintf(&b, "@layer %s {\n%s}\n", layerBase, stylecss.DownloadListCSS)

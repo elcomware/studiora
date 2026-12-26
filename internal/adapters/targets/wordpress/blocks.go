@@ -369,7 +369,7 @@ func (w *blockWriter) group(n design.Node) {
 			render = func() {
 				for i, child := range n.Children {
 					if i == body {
-						w.groupWithContent(child, func() { w.nativeGallery(child.Children, sources, n.Prop("galleryColumns")) })
+						w.groupWithContent(child, func() { w.nativeGallery(child.Children, sources, n.Prop("galleryColumns"), n.OpensPhotos()) })
 					} else {
 						w.node(child)
 					}

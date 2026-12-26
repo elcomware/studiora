@@ -19,6 +19,7 @@ import (
 	"studiora/internal/adapters/targets/choice"
 	"studiora/internal/adapters/targets/consent"
 	"studiora/internal/adapters/targets/form"
+	"studiora/internal/adapters/targets/photoviewer"
 	"studiora/internal/adapters/targets/slideshow"
 	"studiora/internal/adapters/targets/stylecss"
 	"studiora/internal/adapters/targets/tabs"
@@ -124,6 +125,9 @@ func (Target) Compile(src ports.Source) ([]export.Bundle, error) {
 		if r.hasCardFilter {
 			files[path.Join(root, cardfilter.Script)] = []byte(cardfilter.JS)
 		}
+		if r.opensPhotos {
+			files[path.Join(root, photoviewer.Script)] = []byte(photoviewer.JS)
+		}
 		if r.choices > 0 {
 			files[path.Join(root, choice.Script)] = []byte(choice.JS)
 		}
@@ -194,6 +198,7 @@ type renderer struct {
 	hasGallery        bool
 	hasVisitorList    bool
 	hasCardFilter     bool
+	opensPhotos       bool
 	hasTabs           bool
 	choices           int // on this page so far
 	fields            int // of forms, on this page so far
@@ -254,6 +259,7 @@ func (r *renderer) startPage(p design.Page, tpl design.Template, root string, po
 	r.hasGallery = false
 	r.hasVisitorList = false
 	r.hasCardFilter = false
+	r.opensPhotos = false
 	r.hasTabs = false
 	r.choices = 0
 	r.fields = 0
@@ -330,6 +336,9 @@ func (r *renderer) renderPage(p design.Page, tpl design.Template, file string, p
 	}
 	if r.hasCardFilter {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), cardfilter.Script)
+	}
+	if r.opensPhotos {
+		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), photoviewer.Script)
 	}
 	if r.choices > 0 && !r.src.Preview {
 		r.w("<script src=\"%s%s\" defer></script>\n", r.rel(), choice.Script)
@@ -589,8 +598,9 @@ func (r *renderer) nodeWithGridSlot(np string, n design.Node, position *design.G
 		}
 		r.w("<%s%s%s%s>\n", tag, classAttr(classes...), styleAttr(style), m)
 		if n.FiltersCards() {
-			r.cardFilter(n)
+			r.cardFilter(np, n)
 		}
+		r.opensPhotos = r.opensPhotos || n.OpensPhotos() && !r.src.Preview
 		if pricing, ok := n.Pricing(); ok && (!pricing.Sample || r.src.Preview) {
 			placed := false
 			for i, child := range n.Children {

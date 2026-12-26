@@ -28,7 +28,7 @@ func (n Node) usesAuthoringControls() bool {
 	}
 	switch n.Type {
 	case NodeButton:
-		return n.Prop("pageAnchor") != "" || n.Prop("sendChoices") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
+		return n.Prop("pageAnchor") != "" || n.Prop("sendChoices") != "" || n.Prop("filterShow") != "" || n.Prop("download") != "" || n.Prop("labelIconPosition") == "edge" || n.TextButton()
 	case NodeTable:
 		return n.Prop("lines") != "" || n.Prop("lineColor") != "" || n.Prop("captionPlacement") != "" || n.Prop("captionAlign") != ""
 	case NodeTabs, NodeTab, NodeChoice, NodeChoiceOption, NodeForm, NodeFormField:
@@ -40,7 +40,9 @@ func (n Node) usesAuthoringControls() bool {
 	case NodeColumns:
 		return n.StacksOnTablets() || n.Prop("cardHeights") != ""
 	case NodeGroup:
-		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != "" || n.usesBackgroundChoice()
+		return n.Prop("galleryColumns") != "" || n.Prop("filterCards") != "" || n.Prop("filterAll") != "" || n.usesPhotoViewer() || n.usesBackgroundChoice()
+	case NodeParagraph, NodeHeading:
+		return n.Prop("filterCount") != "" || n.Prop("labelIconPosition") == "edge"
 	case NodeMenu:
 		return n.MarksActiveItem() || n.MenuInRows() || n.Prop("panelBackdrop") != "" || n.Prop("panelPlacement") != "" || n.Prop("overlay") == "tablet" || n.Prop("itemGap") != ""
 	case NodeLanguageSwitcher:
@@ -126,6 +128,7 @@ func (v *validator) checkAuthoringControls(path string, n Node) {
 		}
 	}
 	v.cardFilter(path, n)
+	v.photoViewer(path, n)
 	v.choice(path, n)
 	v.form(path, n)
 	v.backgroundChoice(path, n)

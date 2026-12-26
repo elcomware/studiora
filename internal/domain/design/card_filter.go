@@ -7,6 +7,11 @@ import (
 
 // A Group can let visitors filter its direct children by label. Each child
 // carries its own labels; the buttons follow the order they first appear in.
+// Buttons the author placed near the group can do it instead: filterShow names
+// the label one shows, or everything.
+
+// FilterEverything is the filterShow of a button that brings everything back.
+const FilterEverything = "*"
 
 const (
 	maxFilterLabels = 8
@@ -48,7 +53,14 @@ func (v *validator) cardFilter(path string, n Node) {
 	if len(labels) > maxFilterLabels {
 		v.add(path, "use at most %d filter labels on one element", maxFilterLabels)
 	}
-	for _, label := range append(labels, strings.TrimSpace(n.Prop("filterAll"))) {
+	own := []string{strings.TrimSpace(n.Prop("filterAll"))}
+	if show := n.Prop("filterShow"); n.Type == NodeButton && show != FilterEverything {
+		own = append(own, show)
+		if strings.Contains(show, ",") {
+			v.add(path, "a button shows one filter label")
+		}
+	}
+	for _, label := range append(labels, own...) {
 		if label != "" && !validListDetailText(label, maxFilterLabel, false) {
 			v.add(path, "a filter label must be plain text of at most %d characters", maxFilterLabel)
 		}
@@ -56,4 +68,25 @@ func (v *validator) cardFilter(path string, n Node) {
 	if n.Prop("filterAll") != "" && !n.FiltersCards() {
 		v.add(path, "filterAll belongs only to a group visitors can filter")
 	}
+}
+
+// FilteredByButtons reports whether the Group at indexes has buttons of the
+// author's own: the nearest ones around it, unless they lie past another
+// filtered Group. The visitors' script looks for them the same way.
+func FilteredByButtons(nodes []Node, indexes []int) bool {
+	if len(indexes) == 0 || indexes[0] < 0 || indexes[0] >= len(nodes) {
+		return false
+	}
+	if FilteredByButtons(nodes[indexes[0]].Children, indexes[1:]) {
+		return true
+	}
+	groups, buttons := 0, false
+	anyNode(nodes, func(n Node) bool {
+		if n.FiltersCards() {
+			groups++
+		}
+		buttons = buttons || n.Type == NodeButton && n.Prop("filterShow") != ""
+		return false
+	})
+	return buttons && groups == 1
 }

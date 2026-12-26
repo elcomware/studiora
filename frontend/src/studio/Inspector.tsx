@@ -5,7 +5,6 @@ import { PrecisionColour } from "./PrecisionColour";
 import { colourToken } from "./customColour";
 import { GridFollowField } from "./GridFollowField";
 import { AnchorField } from "./AnchorField";
-import { CardFilterFields } from "./CardFilterFields";
 import { DownloadButtonField, DownloadListFields } from "./DownloadFields";
 import { allowsInlineList } from "./listLayout";
 import { applyListItemDetails } from "./listItemDetailsEdit";
@@ -83,6 +82,7 @@ const LanguageWords = lazy(() => import("./LanguageWords"));
 const ChoiceEditing = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.ChoiceEditing })));
 const FormEditing = lazy(() => import("./FormEditing").then((module) => ({ default: module.FormEditing })));
 const SendChoicesField = lazy(() => import("./ChoiceEditing").then((module) => ({ default: module.SendChoicesField })));
+const GalleryTools = lazy(() => import("./GalleryTools"));
 const TabsEditing = lazy(() => import("./TabsEditing").then((module) => ({ default: module.TabsEditing })));
 const ListItemDetailsDialog = lazy(() => import("./ListItemDetailsDialog"));
 const VisitorListDialog = lazy(() => import("./VisitorListDialog"));
@@ -555,7 +555,9 @@ export default function NodeInspector(props: {
         {node.type === "button" && (node.props?.sendChoices || choiceNames(props.doc).size > 0) && <Suspense fallback={null}>
           <SendChoicesField key={path} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
         </Suspense>}
-        <CardFilterFields key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
+        <Suspense fallback={null}>
+          <GalleryTools key={`${path}:filter`} doc={doc} path={path} node={node} latest={props.latestDoc} onChange={props.onChange} />
+        </Suspense>
         {["button", "heading", "paragraph", "details"].includes(node.type) && <LabelIconControls
           value={node.props?.labelIcon ?? ""} position={node.props?.labelIconPosition ?? ""}
           gap={node.props?.labelIconGap ?? ""} size={node.props?.labelIconSize ?? ""} type={node.type}
@@ -778,7 +780,7 @@ function LabelIconControls({ value, position, gap, size, type, edit }: {
         <select value={position} onChange={event => edit("labelIconPosition", event.target.value)}>
           <option value="">{text("inspector.labelIconBefore")}</option>
           <option value="end">{text("inspector.labelIconAfter")}</option>
-          {type === "button" && <option value="edge">{text("inspector.labelIconEdge")}</option>}
+          {type !== "details" && <option value="edge">{text("inspector.labelIconEdge")}</option>}
         </select>
       </label>}
       <label htmlFor="f-labelIconGap">{text("inspector.labelIconGap")}</label>

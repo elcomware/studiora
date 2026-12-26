@@ -217,7 +217,7 @@ export function scopeLabel(doc: Doc, p: Path): string {
   return doc.templates?.find((x) => x.id === p.id)?.name ?? p.id;
 }
 
-function nodesInScope(doc: Doc, { scope, id }: Path): DNode[] {
+export function nodesInScope(doc: Doc, { scope, id }: Path): DNode[] {
   const list = scope === "page" ? doc.pages : scope === "part" ? doc.parts : doc.templates;
   return list?.find((owner) => owner.id === id)?.nodes ?? [];
 }

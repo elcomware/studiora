@@ -45,6 +45,7 @@ export const iconLabels: Record<string, readonly [string, string]> = {
   "graduation-cap": ["Graduation cap", "Toque de diplômé"],
   "school": ["School", "École"],
   "image": ["Picture", "Image"],
+  "expand": ["Expand", "Agrandir"],
   "camera": ["Camera", "Appareil photo"],
   "video": ["Video camera", "Caméra"],
   "play": ["Play", "Lecture"],
