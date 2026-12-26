@@ -45,7 +45,10 @@ are indications:
   once by hand in a network namespace.
 - Pages and the dashboard loaded as fast in Chromium with two workers as with
   three. Eight visitors writing at once left the database whole.
-- Not run: Windows, the Docker engine, and a computer with little memory.
+- `TestLivePreviewStartsAgain` starts the same project three times. It passed on
+  Linux and, in the installed-alpha workflow, on Windows Server 2025 (22 s,
+  then 13 s and 12 s) and macOS 15.
+- Not run: the Docker engine, and a computer with little memory.
 
 ## Drupal live preview and home CMS (26 December 2026)
 
