@@ -17,7 +17,7 @@ func contactIssues(d *design.Document) []design.Issue {
 				if node.Prop("formEmail") == "" {
 					message = "This form has no email address for static sites, so the exported page shows a note instead of the form."
 				}
-				out = append(out, design.Issue{Path: owner, Code: "form-static-email", Message: message})
+				out = append(out, design.Issue{Path: owner, Code: "form-static-email", Disposition: "fallback", Message: message})
 			}
 			if node.Type == design.NodeContactForm {
 				out = append(out, design.Issue{

@@ -27,7 +27,7 @@ func (Target) Info() ports.TargetInfo {
 	return ports.TargetInfo{
 		ID: ID, Name: "Drupal", Status: ports.TargetAvailable, ExportOnly: true,
 		Capabilities: capabilities(),
-		Description:  "Theme only for Drupal 11: includes regions and styles. Pages and menus stay in Drupal.",
+		Description:  "Theme only: the look of the site, with your colours, fonts and page regions, for Drupal 11. Pages and menus are not in it, so you make those in Drupal.",
 		Kinds:        []project.Kind{project.KindSite, project.KindTheme},
 	}
 }
