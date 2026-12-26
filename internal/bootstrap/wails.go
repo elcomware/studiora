@@ -27,12 +27,21 @@ const writingKeyEvent = "studiora:writing-key"
 // a drag. Only Linux needs it.
 const windowMoveEvent = "studiora:window-move"
 
+// closeHeardEvent comes from the page as soon as it takes a close or shutdown
+// request, before anything is saved or asked.
+const closeHeardEvent = "studiora:close-heard"
+
+// unheardClose is how long a page may take to notice such a request. A page
+// that is only busy notices much sooner; after this it has stopped working.
+const unheardClose = 15 * time.Second
+
 const nativeShutdownEvent = "studiora:shutdown-request"
 
 func init() {
 	application.RegisterEvent[int](nativeCloseEvent)
 	application.RegisterEvent[string](writingKeyEvent)
 	application.RegisterEvent[int](nativeShutdownEvent)
+	application.RegisterEvent[int](closeHeardEvent)
 }
 
 // checkpointBindings never exposes native draft APIs through the server
@@ -128,6 +137,11 @@ func Run(assets fs.FS) error {
 		frameOptions(&options)
 		ui.main = app.Window.NewWithOptions(options)
 		serveWindowBar(app, ui.main)
+		app.Event.On(closeHeardEvent, func(event *application.CustomEvent) {
+			if token, ok := event.Data.(int); ok {
+				ui.close.hear(token)
+			}
+		})
 		ui.main.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 			if !ui.requestClose() {
 				event.Cancel()
@@ -171,10 +185,25 @@ func (u *wailsUI) writingKeys(names ...string) map[string]func(application.Windo
 
 func (u *wailsUI) requestClose() bool {
 	allowed, token := u.close.request()
+	if !allowed && token == 0 {
+		token = u.close.waiting()
+	}
 	if token != 0 {
-		u.app.Event.Emit(nativeCloseEvent, token)
+		u.askPage(nativeCloseEvent, token)
 	}
 	return allowed
+}
+
+// askPage sends a close question, and closes without an answer when the page no
+// longer takes it. Otherwise a failed page could never be closed.
+func (u *wailsUI) askPage(event string, token int) {
+	question := u.close.ask()
+	u.app.Event.Emit(event, token)
+	time.AfterFunc(unheardClose, func() {
+		if u.close.giveUp(token, question) {
+			u.app.Quit()
+		}
+	})
 }
 
 // listenForShutdown owns only the native shell's signal subscription.
@@ -190,7 +219,7 @@ func (u *wailsUI) listenForShutdown() func() {
 			case <-incoming:
 				allowed, token := u.close.requestShutdown()
 				if token != 0 {
-					u.app.Event.Emit(nativeShutdownEvent, token)
+					u.askPage(nativeShutdownEvent, token)
 				} else if allowed {
 					u.app.Quit()
 				}

@@ -25,6 +25,24 @@ only. [DRUPAL-EXPORT](DRUPAL-EXPORT.md) says what becomes what.
 - Looks were not compared on 11.4 and 12.0, nor in other browsers than
   Chromium. Not tried on a hosting provider or a large site.
 
+## The window never stays empty (26 December 2026)
+
+Clicking a link that was open for writing on the canvas could blank the whole
+window, which then could not be closed. Why and how it is prevented:
+[ADR 0027](adr/0027-the-app-never-goes-blank.md).
+
+- Seen in the real Linux window (WebKitGTK 2.52) on a private starter: the third
+  click on a menu link replaced the page on the canvas, and with pictures delayed
+  on purpose
+  the window went blank. After the change, left, middle, Ctrl, Shift and Alt
+  clicks load nothing, and WebKit's own "Open Link" brings the canvas back.
+- In the same window a fault set off on purpose kept an unsaved edit, offered it
+  on reopening, and closed at once. With WebKit's page process killed the
+  window closed after 15 seconds.
+- `close_smoke.py --canvas-link` repeats the clicks in the real window, and
+  `app-stays.spec.ts` covers the rest in Chromium. Both fail on the code before.
+- Not tried on Windows, whose web view reports these clicks to the editor.
+
 ## Menus that open on a click (26 December 2026)
 
 - The words of a submenu under a dark header take the page's text colour. On

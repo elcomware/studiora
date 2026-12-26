@@ -12,6 +12,8 @@ import { PaidTools, toolsPermission, type PaidThing, type ToolLock } from "./pai
 import { previewStyleDevice, type InspectorView } from "./styles";
 import { copyNode, portableDividerCopy, readClipboard } from "./clipboard";
 import { Desktop, errorMessage, fromDoc, toDoc, type Issue, type Workspace } from "../api";
+import { unsavedWork } from "../CrashGuard";
+import type { CloseOrigin } from "../nativeClose";
 import { shell } from "../shell";
 import { AssetsContext, useAssets } from "./assets";
 import { FileMenu, LiveQuick, type Pane } from "./FileMenu";
@@ -135,7 +137,6 @@ const PlansInStudio = lazy(() => import("./PlansInStudio"));
 
 // LeaveGuard resolves true when Studio may close: pending edits are saved,
 // or the user agreed to leave changes that cannot be saved.
-type CloseOrigin = "native" | "shutdown";
 type WriterAnchor = { path: string; node: DNode; base: Doc };
 type WriterDraft = WriterAnchor & { write: WriterEdit };
 
@@ -605,6 +606,20 @@ export function Studio(props: StudioProps) {
       guard.current = null;
     };
   }, [browser, failedWriteSerial, guard, props.dir, requestSave, statusRef, text]);
+
+  // Should the screen fail, what was not saved yet is kept as a private copy.
+  // Opening the project again offers it.
+  useEffect(() => {
+    const keep = async () => {
+      const staged = expandedWriting.current, latest = docRef.current, state = statusRef.current;
+      if (!latest || (!staged && (state === "saved" || (state === "recovered" && recoveredOriginal.current === latest)))) return;
+      if (browser) { keepBrowserDraft(); return; }
+      await Desktop.KeepInterruptedDraft(props.dir, text("studio.conflictLocalCopy"),
+        fromDoc(staged ? writerSnapshot(latest, staged) : latest));
+    };
+    unsavedWork.keep = keep;
+    return () => { if (unsavedWork.keep === keep) unsavedWork.keep = undefined; };
+  }, [browser, keepBrowserDraft, props.dir, statusRef, text]);
 
   const load = useCallback(async () => {
     try {

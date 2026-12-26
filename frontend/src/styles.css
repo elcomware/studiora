@@ -584,3 +584,7 @@ button.primary.danger-fill { background: #c42b1c; border-color: #c42b1c; color: 
   background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23566476' stroke-width='1.4'%3E%3Cpath d='m1 1 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center;
 }
 .studio select:dir(rtl) { background-position-x: 9px; }
+
+/* CrashGuard.tsx: shown in place of a screen that failed. */
+.crash-screen { display: grid; place-content: center; justify-items: center; gap: 14px; min-block-size: calc(100vh - var(--window-bar, 0px)); padding: 24px; box-sizing: border-box; text-align: center; }
+.crash-screen :is(h1, p) { margin: 0; max-inline-size: 46ch; }

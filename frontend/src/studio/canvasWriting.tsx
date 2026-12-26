@@ -100,7 +100,7 @@ export function useCanvasWriting(onCommit: (path: string, field: string, value: 
     if (session.current?.element === element) return;
     if (!finish()) return;
     const doc = element.ownerDocument;
-    const win = doc.defaultView;
+    const host = doc.defaultView?.parent.document;
     const remember = () => {
       const selection = doc.getSelection();
       if (selection?.rangeCount && element.contains(selection.anchorNode) && element.contains(selection.focusNode))
@@ -150,8 +150,8 @@ export function useCanvasWriting(onCommit: (path: string, field: string, value: 
         element.removeEventListener("input", input);
         element.removeEventListener("compositionstart", compositionStart);
         element.removeEventListener("compositionend", compositionEnd);
-        win?.parent.document.removeEventListener("pointerdown", outside, true);
-        win?.parent.document.removeEventListener("click", outside, true);
+        host?.removeEventListener("pointerdown", outside, true);
+        host?.removeEventListener("click", outside, true);
       },
     };
     session.current = writing;
@@ -175,8 +175,8 @@ export function useCanvasWriting(onCommit: (path: string, field: string, value: 
     element.addEventListener("input", input);
     element.addEventListener("compositionstart", compositionStart);
     element.addEventListener("compositionend", compositionEnd);
-    win?.parent.document.addEventListener("pointerdown", outside, true);
-    win?.parent.document.addEventListener("click", outside, true);
+    host?.addEventListener("pointerdown", outside, true);
+    host?.addEventListener("click", outside, true);
     setFormatted(copy.formatted);
     setActive(true);
   };

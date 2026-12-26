@@ -1,9 +1,9 @@
-import { Events } from "@wailsio/runtime";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { askText } from "./dialogs";
 import { useText } from "./i18n/InterfaceLanguage";
 import { getPrefs } from "./prefs";
 import { Desktop, errorMessage, type RecentEntry } from "./api";
+import { onNativeClose } from "./nativeClose";
 import { shell, studioDirFromURL, studioPath } from "./shell";
 import { Studio, type LeaveGuard, type StudioNav } from "./studio/Studio";
 import type { DeskView } from "./screens/ProjectDesk";
@@ -52,28 +52,14 @@ export default function App() {
   }, [refresh]);
 
   useEffect(() => {
-    const respond = async (token: unknown, origin: "native" | "shutdown") => {
-      if (typeof token !== "number" || !Number.isSafeInteger(token) || token < 1) return;
-      let leave = viewRef.current.kind !== "studio";
-      try {
-        if (leaveGuard.current) leave = await leaveGuard.current(origin);
-      } catch (cause) {
-        setError(errorMessage(cause));
-        leave = false;
-      }
-      try {
-        await Desktop.CompleteNativeClose(token, leave);
-      } catch (cause) {
-        setError(errorMessage(cause));
-      }
-    };
-    const unsubscribe = Events.On("studiora:close-request", (event) => { void respond(event.data, "native"); });
-    const unsubscribeShutdown = Events.On("studiora:shutdown-request", (event) => { void respond(event.data, "shutdown"); });
+    const unsubscribe = onNativeClose(async (origin) =>
+      leaveGuard.current ? leaveGuard.current(origin) : viewRef.current.kind !== "studio",
+    (cause) => setError(errorMessage(cause)));
     let active = true;
     void shell().then((info) => {
       if (active && !info.browser) return Desktop.NativeCloseReady();
     }).catch((cause) => { if (active) setError(errorMessage(cause)); });
-    return () => { active = false; unsubscribe(); unsubscribeShutdown(); };
+    return () => { active = false; unsubscribe(); };
   }, []);
 
   const openStudio = useCallback((dir: string) => {

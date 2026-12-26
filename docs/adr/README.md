@@ -26,3 +26,4 @@
 | [0023](0023-drawn-theme-picture.md) | A theme's preview picture is drawn from the design, in Go | Accepted |
 | [0025](0025-drupal-live-preview.md) | Drupal's live preview runs in the WordPress preview's engine | Accepted |
 | [0026](0026-light-live-preview.md) | Studiora prepares WordPress itself, once, and previews run with two workers | Accepted |
+| [0027](0027-the-app-never-goes-blank.md) | A link, a fault or a stopped page never leaves an empty window that cannot close | Accepted |
